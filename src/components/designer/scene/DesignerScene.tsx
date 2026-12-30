@@ -9,13 +9,15 @@ import { useSceneTextures } from '@/components/three-v2/assets'
 import { useHouseMaterials } from '@/components/three-v2/materials'
 import { Landscape } from '@/components/three-v2/Landscape'
 import { Interior } from '@/components/three-v2/Interior'
-import { RollerDoor, SectionalDoor, TiltDoor } from '@/components/three-v2/Doors'
+import { RollerDoor, SectionalDoor, TiltDoor, type Drive } from '@/components/three-v2/Doors'
 import { doorMetres, type DoorLook } from '@/components/three-v2/GarageScene'
 import { GateScene } from '@/components/three-v2/GateScene'
 import { Stage } from '@/components/three-v2/Stage'
 import { CameraBus, type CameraView } from '@/components/three-v2/CameraRig'
 import { detectTier, TIERS, type Tier } from '@/components/three-v2/quality'
 import { ModernHome, modernLayout } from './ModernHome'
+import type { MotionDrive } from '@/lib/motion/drive'
+import { useDriveSnapshot } from '@/components/remote/useDrive'
 import { DesignerRig, RigBus, type ViewMode } from './DesignerRig'
 import { garageFraming, gateFraming } from './framing'
 
@@ -29,7 +31,7 @@ export { RigBus, type ViewMode } from './DesignerRig'
 
 const PLACEHOLDER_VIEWS: Record<string, CameraView> = { angle: { position: [3, 2, 11], target: [0, 1.2, 0] } }
 
-function GarageContents({ look, isOpen, tier }: { look: DoorLook; isOpen: boolean; tier: Tier }) {
+function GarageContents({ look, isOpen, drive, tier }: { look: DoorLook; isOpen: boolean; drive?: Drive; tier: Tier }) {
   const textures = useSceneTextures()
   const m = useHouseMaterials(textures)
   const settings = TIERS[tier]
@@ -41,7 +43,7 @@ function GarageContents({ look, isOpen, tier }: { look: DoorLook; isOpen: boolea
       <ModernHome layout={layout} m={m} />
       <Interior layout={layout} m={m} />
       <Landscape layout={layout} m={m} tufts={settings.grassTufts} foliageShadows={settings.foliageShadows} bins={false} />
-      <Door key={look.kind} look={look} W={W} H={H} isOpen={isOpen} t={textures} m={m} />
+      <Door key={look.kind} look={look} W={W} H={H} isOpen={isOpen} drive={drive} t={textures} m={m} />
     </group>
   )
 }
@@ -49,6 +51,7 @@ function GarageContents({ look, isOpen, tier }: { look: DoorLook; isOpen: boolea
 const GarageView = memo(function GarageView({
   look,
   isOpen,
+  drive,
   mode,
   rigBus,
   tier,
@@ -59,6 +62,7 @@ const GarageView = memo(function GarageView({
 }: {
   look: DoorLook
   isOpen: boolean
+  drive?: Drive
   mode: ViewMode
   rigBus: RigBus
   tier: Tier
@@ -85,23 +89,33 @@ const GarageView = memo(function GarageView({
       onReady={onReady}
       rig={<DesignerRig mode={mode} framing={framing} bus={rigBus} />}
     >
-      <GarageContents look={look} isOpen={isOpen} tier={tier} />
+      <GarageContents look={look} isOpen={isOpen} drive={drive} tier={tier} />
     </Stage>
   )
 })
 
+/** Without WebGL: the drawn preview, moved by the same drive. */
+function DrawnFallback({ preview, drive }: { preview: Preview; drive: MotionDrive }) {
+  const { percent } = useDriveSnapshot(drive)
+  const isOpen = percent > 50
+  const onToggle = isOpen ? drive.close : drive.open
+  return preview.scene === 'garage' ? (
+    <GarageDoorFallback isOpen={isOpen} progress={percent / 100} onToggle={onToggle} look={preview.look} showControls={false} />
+  ) : (
+    <GatePreviewFallback look={preview.look} isOpen={isOpen} progress={percent / 100} onToggle={onToggle} />
+  )
+}
+
 export const DesignerScene = memo(function DesignerScene({
   preview,
-  isOpen,
+  drive,
   mode,
   rigBus,
-  onToggle,
 }: {
   preview: Preview
-  isOpen: boolean
+  drive: MotionDrive
   mode: ViewMode
   rigBus: RigBus
-  onToggle: () => void
 }) {
   const [supported, setSupported] = useState<boolean | null>(null)
   const maxTier = useMemo<Tier>(() => detectTier(), [])
@@ -142,11 +156,7 @@ export const DesignerScene = memo(function DesignerScene({
   if (supported === false) {
     return (
       <div ref={wrapper} className="dz-scene-fallback">
-        {preview.scene === 'garage' ? (
-          <GarageDoorFallback isOpen={isOpen} onToggle={onToggle} look={preview.look} showControls={false} />
-        ) : (
-          <GatePreviewFallback look={preview.look} isOpen={isOpen} onToggle={onToggle} />
-        )}
+        <DrawnFallback preview={preview} drive={drive} />
       </div>
     )
   }
@@ -157,7 +167,7 @@ export const DesignerScene = memo(function DesignerScene({
         (preview.scene === 'garage' ? (
           <GarageView
             look={preview.look}
-            isOpen={isOpen}
+            isOpen={false} drive={drive}
             mode={mode}
             rigBus={rigBus}
             tier={tier}
@@ -168,7 +178,7 @@ export const DesignerScene = memo(function DesignerScene({
           />
         ) : (
           <GateScene
-            isOpen={isOpen}
+            isOpen={false} drive={drive}
             look={preview.look}
             bus={gateBus}
             rig={<DesignerRig mode={mode} framing={gateFraming(preview.look)} bus={rigBus} />}

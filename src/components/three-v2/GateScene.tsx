@@ -16,6 +16,8 @@ import { addDistantTree, addGumTree, addShrub, addTuft, emptyPlantSet, Plants } 
 import { Stage } from './Stage'
 import { CameraBus, type CameraView, type ViewName } from './CameraRig'
 import { TIERS, type Tier } from './quality'
+import type { Drive } from './Doors'
+import { leafPosition } from '@/lib/motion/leaves'
 
 /**
  * Demo copy of src/components/three/GateScene.tsx. The gates, fences and
@@ -408,10 +410,12 @@ function SlidingMotor({ position }: { position: [number, number, number] }) {
 export function SlidingGate({
   look,
   isOpen,
+  drive,
   material,
 }: {
   look: GateLook
   isOpen: boolean
+  drive?: Drive
   material: THREE.Material
 }) {
   const { widthM: w, heightM: h } = look
@@ -422,7 +426,7 @@ export function SlidingGate({
 
   useFrame((_, delta) => {
     if (!leaf.current) return
-    progress.current = THREE.MathUtils.damp(progress.current, isOpen ? 1 : 0, 1.1, delta)
+    progress.current = drive ? drive.position : THREE.MathUtils.damp(progress.current, isOpen ? 1 : 0, 1.1, delta)
     leaf.current.position.x = -w / 2 - 0.05 + progress.current * (w + 0.1)
   })
 
@@ -494,6 +498,8 @@ function Leaf({
   side,
   look,
   isOpen,
+  drive,
+  pair,
   material,
   hingeZ,
 }: {
@@ -502,6 +508,9 @@ function Leaf({
   side: 1 | -1
   look: GateLook
   isOpen: boolean
+  drive?: Drive
+  /** One of two leaves that meet in the middle. */
+  pair: boolean
   material: THREE.Material
   hingeZ: number
 }) {
@@ -533,10 +542,12 @@ function Leaf({
   useFrame((_, delta) => {
     const leaf = group.current
     if (!leaf) return
-    progress.current = THREE.MathUtils.damp(progress.current, isOpen ? 1 : 0, 1.3, delta)
+    const travel = drive ? drive.position : THREE.MathUtils.damp(progress.current, isOpen ? 1 : 0, 1.3, delta)
+    progress.current = travel
+    const turned = pair ? leafPosition(travel, side === 1 ? 'first' : 'second') : travel
     // Leaves open inward, towards the camera: about 90°, a little short
     // of it as a real stop would leave them.
-    leaf.rotation.y = -side * progress.current * (Math.PI / 2) * 0.94
+    leaf.rotation.y = -side * turned * (Math.PI / 2) * 0.94
     leaf.updateMatrixWorld()
     if (!showMotor) return
 
@@ -657,11 +668,13 @@ function Leaf({
 export function SwingGate({
   look,
   isOpen,
+  drive,
   material,
   posts,
 }: {
   look: GateLook
   isOpen: boolean
+  drive?: Drive
   material: THREE.Material
   posts: boolean
 }) {
@@ -678,9 +691,10 @@ export function SwingGate({
         width={leafWidth}
         side={1}
         look={look}
-        isOpen={isOpen}
+        isOpen={isOpen} drive={drive}
         material={material}
         hingeZ={hingeZ}
+        pair={leaves === 2}
       />
       {leaves === 2 && (
         <Leaf
@@ -688,9 +702,10 @@ export function SwingGate({
           width={leafWidth}
           side={-1}
           look={look}
-          isOpen={isOpen}
+          isOpen={isOpen} drive={drive}
           material={material}
           hingeZ={hingeZ}
+          pair
         />
       )}
     </group>
@@ -702,7 +717,7 @@ export function SwingGate({
  * window, or — for a shop shutter — a shopfront at street level with a
  * deeper hood and a heavier curtain.
  */
-function WindowShutter({ look, isOpen }: { look: GateLook; isOpen: boolean }) {
+function WindowShutter({ look, isOpen, drive }: { look: GateLook; isOpen: boolean; drive?: Drive }) {
   const textures = useSceneTextures()
   const material = usePanelMaterial(look)
   const { widthM: w, heightM: h, slatM } = look
@@ -725,7 +740,7 @@ function WindowShutter({ look, isOpen }: { look: GateLook; isOpen: boolean }) {
   useFrame((_, delta) => {
     const group = curtain.current
     if (!group) return
-    progress.current = THREE.MathUtils.damp(progress.current, isOpen ? 1 : 0, 1.0, delta)
+    progress.current = drive ? drive.position : THREE.MathUtils.damp(progress.current, isOpen ? 1 : 0, 1.0, delta)
     const bottom = sill + progress.current * (h - 0.02)
     group.position.y = bottom
     // Slats above the box's underside are rolled up inside it.
@@ -880,7 +895,7 @@ function WindowShutter({ look, isOpen }: { look: GateLook; isOpen: boolean }) {
   )
 }
 
-function GateLayout({ look, isOpen }: { look: GateLook; isOpen: boolean }) {
+function GateLayout({ look, isOpen, drive }: { look: GateLook; isOpen: boolean; drive?: Drive }) {
   const material = usePanelMaterial(look)
   const { widthM: w, heightM: h, kind } = look
 
@@ -933,9 +948,9 @@ function GateLayout({ look, isOpen }: { look: GateLook; isOpen: boolean }) {
       <FenceRun fromX={edge + sideRun} toX={frontHalf} height={h} look={look} material={material} />
       <Boundary left={-frontHalf} right={frontHalf} height={h} cornerPosts={posts} material={material} pillars={!posts} />
       {kind === 'sliding' ? (
-        <SlidingGate look={look} isOpen={isOpen} material={material} />
+        <SlidingGate look={look} isOpen={isOpen} drive={drive} material={material} />
       ) : (
-        <SwingGate look={look} isOpen={isOpen} material={material} posts={posts} />
+        <SwingGate look={look} isOpen={isOpen} drive={drive} material={material} posts={posts} />
       )}
     </group>
   )
@@ -1049,6 +1064,7 @@ function gateViews(look: GateLook): Record<ViewName, CameraView> {
 export function GateScene({
   look,
   isOpen,
+  drive,
   bus,
   tier = 'medium',
   maxTier = 'medium',
@@ -1060,6 +1076,7 @@ export function GateScene({
 }: {
   look: GateLook
   isOpen: boolean
+  drive?: Drive
   bus?: CameraBus
   tier?: Tier
   maxTier?: Tier
@@ -1100,11 +1117,11 @@ export function GateScene({
         />
         {shutter ? (
           <>
-            <WindowShutter look={look} isOpen={isOpen} />
+            <WindowShutter look={look} isOpen={isOpen} drive={drive} />
             <ShutterBuilding look={look} />
           </>
         ) : (
-          <GateLayout look={look} isOpen={isOpen} />
+          <GateLayout look={look} isOpen={isOpen} drive={drive} />
         )}
         {!shutter && <Backdrop z={-11} />}
       </SceneMaterialsProvider>

@@ -32,6 +32,9 @@ import { DoorGlyph, icons, Stars } from '@/components/designer/glyphs'
 import { DoorlinkLogo } from '@/components/brand/DoorlinkLogo'
 import { CARD_GROUPS, OptionGlyph, ProductGlyph } from '@/components/designer/productGlyphs'
 import { RigBus, type ViewMode } from '@/components/designer/scene/DesignerRig'
+import { RemoteControl } from '@/components/remote/RemoteControl'
+import { useDrive } from '@/components/remote/useDrive'
+import { motionProfile } from '@/lib/motion/profile'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Textarea } from '@/components/ui/Field'
 import { MotorShortlist } from './MotorShortlist'
@@ -92,11 +95,11 @@ const TAB_GROUPS: Record<ProductFamily, Partial<Record<TabId, string[]>>> = {
   shutter: { type: ['slat'], hardware: ['control', 'operation', 'motorBrand'] },
 }
 
-const FAMILY_WORDS: Record<ProductFamily, { noun: string; open: string; close: string; saveAs: string; width: string }> = {
-  garage: { noun: 'door', open: 'Open door', close: 'Close door', saveAs: 'My garage door', width: 'Width' },
-  gate: { noun: 'gate', open: 'Open gate', close: 'Close gate', saveAs: 'My gate', width: 'Width' },
-  fence: { noun: 'fence', open: '', close: '', saveAs: 'My fence', width: 'Run length' },
-  shutter: { noun: 'shutter', open: 'Raise shutter', close: 'Lower shutter', saveAs: 'My shutter', width: 'Width' },
+const FAMILY_WORDS: Record<ProductFamily, { noun: string; saveAs: string; width: string }> = {
+  garage: { noun: 'door', saveAs: 'My garage door', width: 'Width' },
+  gate: { noun: 'gate', saveAs: 'My gate', width: 'Width' },
+  fence: { noun: 'fence', saveAs: 'My fence', width: 'Run length' },
+  shutter: { noun: 'shutter', saveAs: 'My shutter', width: 'Width' },
 }
 
 const QUICK_COLOURS = ['charcoal', 'black', 'chalk', 'sand', 'walnut']
@@ -145,7 +148,6 @@ export function Designer({
   const [spec, setSpec] = useState<DoorSpec>(initialSpec ?? DESIGNER_START_SPEC)
   const [mode, setMode] = useState<ViewMode>('3d')
   const [expanded, setExpanded] = useState(false)
-  const [open, setOpen] = useState(false)
   const [tab, setTab] = useState<TabId>('type')
   const [sheet, setSheet] = useState<null | 'menu' | 'size' | 'location' | 'save'>(null)
   const [location, setLocation] = useState<CustomerLocation | null>(initialLocation)
@@ -164,6 +166,9 @@ export function Designer({
   const tabs = TABS[family]
   const activeTab = tabs.some((t) => t.id === tab) ? tab : 'type'
   const groups = useMemo(() => groupsFor(effective.productType), [effective.productType])
+  const motion = useMemo(() => motionProfile(effective), [effective])
+  const drive = useDrive(motion)
+  const addMotor = motion?.addMotor
   const specJson = useMemo(() => JSON.stringify(effective), [effective])
 
   // A design in progress survives a refresh, a sign-in round trip and the
@@ -200,8 +205,8 @@ export function Designer({
         ? { ...next, widthMm: DESIGNER_START_SPEC.widthMm, heightMm: DESIGNER_START_SPEC.heightMm }
         : next
     })
-    setOpen(false)
-  }, [])
+    drive.jumpTo(0)
+  }, [drive])
 
   // The expanded viewer is the same canvas laid over the screen, so the
   // design and the camera carry straight across. The page behind is locked.
@@ -517,7 +522,7 @@ export function Designer({
       <div className="dz-main">
         <div className={`dz-stage${expanded ? ' is-expanded' : ''}`}>
           <div className="dz-viewer" role={expanded ? 'dialog' : undefined} aria-label={expanded ? 'Your design, full screen' : undefined}>
-            <DesignerScene preview={scenePreview} isOpen={open} mode={mode} rigBus={rigBus} onToggle={() => setOpen((v) => !v)} />
+            <DesignerScene preview={scenePreview} drive={drive} mode={mode} rigBus={rigBus} />
 
             <div className="dz-mode" role="group" aria-label="View">
               <button type="button" aria-pressed={mode === '2d'} onClick={() => setMode('2d')}>
@@ -534,17 +539,15 @@ export function Designer({
                   <button type="button" className="dz-pill-button" onClick={() => setExpanded(false)}>
                     {icons.close} Done
                   </button>
-                </div>
-                <div className="dz-expanded-tools">
                   <button type="button" className="dz-pill-button" onClick={() => rigBus.send('reset')}>
                     {icons.reset} Reset view
                   </button>
-                  {words.open && (
-                    <button type="button" className="dz-pill-button" onClick={() => setOpen((v) => !v)}>
-                      {open ? words.close : words.open}
-                    </button>
-                  )}
                 </div>
+                {motion && (
+                  <div className="dz-expanded-tools">
+                    <RemoteControl drive={drive} profile={motion} variant="bar" />
+                  </div>
+                )}
               </>
             ) : (
               <button type="button" className="dz-viewer-chip" onClick={() => setSheet('size')} aria-label={`Size ${sizeLabel}. Change size`}>
@@ -562,6 +565,14 @@ export function Designer({
               {expanded ? icons.collapse : icons.expand}
             </button>
           </div>
+          {motion && !expanded && (
+            <RemoteControl
+              className="dz-remote"
+              drive={drive}
+              profile={motion}
+              onAddMotor={addMotor ? () => set(addMotor.key, addMotor.value as never) : undefined}
+            />
+          )}
         </div>
 
         <div className="dz-controls">

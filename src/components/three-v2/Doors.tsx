@@ -60,11 +60,20 @@ function thicknessFor(insulation?: string) {
   return insulation === 'insulated' ? 0.042 : insulation === 'backed' ? 0.032 : 0.022
 }
 
+/** Something that decides where the door is, such as the preview's remote (lib/motion). */
+export type Drive = { readonly position: number }
+
 /** 0 = closed, 1 = open; moves at a steady speed like a motor, with soft ends. */
-function useTravel(isOpen: boolean) {
-  const state = useRef({ t: isOpen ? 1 : 0, eased: isOpen ? 1 : 0 })
+function useTravel(isOpen: boolean, drive?: Drive) {
+  const start = drive ? drive.position : isOpen ? 1 : 0
+  const state = useRef({ t: start, eased: start })
   useFrame((_, delta) => {
     const s = state.current
+    if (drive) {
+      // The drive already ramps up and down, so its position is used as it is.
+      s.t = s.eased = drive.position
+      return
+    }
     const step = Math.min(delta, 0.25) / OPEN_SECONDS
     const target = isOpen ? 1 : 0
     s.t += THREE.MathUtils.clamp(target - s.t, -step, step)
@@ -674,6 +683,7 @@ export function SectionalDoor({
   W,
   H,
   isOpen,
+  drive,
   t,
   m,
   travelRef,
@@ -684,6 +694,7 @@ export function SectionalDoor({
   W: number
   H: number
   isOpen: boolean
+  drive?: Drive
   t: SceneTextures
   m: HouseMaterials
   /** Drive the door from outside (the X-ray demos) instead of isOpen. */
@@ -694,7 +705,7 @@ export function SectionalDoor({
   const doorMaterial = useDoorMaterial(look, t)
   const material = panelMaterial ?? doorMaterial
   const hardware = useHardwareMaterial(look.hardwareColor)
-  const ownTravel = useTravel(isOpen)
+  const ownTravel = useTravel(isOpen, drive)
   const travel = travelRef ?? ownTravel
   const hl = (part: DoorPart, base: THREE.Material) => (highlight === part ? HIGHLIGHT : base)
   const springs = useRef<Array<THREE.Mesh | null>>([])
@@ -886,6 +897,7 @@ export function RollerDoor({
   W,
   H,
   isOpen,
+  drive,
   t,
   m,
 }: {
@@ -893,12 +905,13 @@ export function RollerDoor({
   W: number
   H: number
   isOpen: boolean
+  drive?: Drive
   t: SceneTextures
   m: HouseMaterials
 }) {
   const material = useDoorMaterial(look, t)
   const hardware = useHardwareMaterial(look.hardwareColor)
-  const travel = useTravel(isOpen)
+  const travel = useTravel(isOpen, drive)
   const DW = W + 0.1
   const zGuide = DOOR_Z
   const yGuide = H + 0.06
@@ -1070,6 +1083,7 @@ export function TiltDoor({
   W,
   H,
   isOpen,
+  drive,
   t,
   m,
 }: {
@@ -1077,12 +1091,13 @@ export function TiltDoor({
   W: number
   H: number
   isOpen: boolean
+  drive?: Drive
   t: SceneTextures
   m: HouseMaterials
 }) {
   const material = useDoorMaterial(look, t)
   const hardware = useHardwareMaterial(look.hardwareColor)
-  const travel = useTravel(isOpen)
+  const travel = useTravel(isOpen, drive)
   const thickness = thicknessFor(look.insulation) + 0.01
   const DW = W + 0.06
   const DH = H + 0.03

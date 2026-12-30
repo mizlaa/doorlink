@@ -263,7 +263,7 @@
 }
 
 .dz-stage.is-expanded .dz-expand {
-  bottom: calc(14px + env(safe-area-inset-bottom));
+  display: none;
 }
 
 .dz-stage.is-expanded .dz-viewer-chip {
@@ -301,8 +301,12 @@
   left: 50%;
   bottom: calc(14px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
-  display: flex;
-  gap: 8px;
+  width: min(460px, calc(100% - 24px));
+}
+
+/* The preview handset under the viewer. */
+.dz-remote {
+  margin: 10px 12px 4px;
 }
 
 /* -------------------------------------------------------------- tabs */
@@ -352,7 +356,7 @@
   padding: 12px var(--dz-gutter) 0;
 }
 
-.dz-panel-section + .dz-panel-section {
+.dz-panel > * + .dz-panel-section {
   margin-top: 16px;
 }
 
@@ -1178,8 +1182,12 @@
   .dz-stage:not(.is-expanded) {
     position: sticky;
     top: 78px;
+  }
+  .dz-stage:not(.is-expanded) .dz-viewer {
     border-radius: 16px;
-    overflow: hidden;
+  }
+  .dz-remote {
+    margin: 16px 0 0;
   }
   .dz-stage:not(.is-expanded) .dz-viewer {
     aspect-ratio: 16 / 10;

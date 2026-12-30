@@ -4,7 +4,7 @@ import { memo, Suspense, useEffect, useMemo, useRef, type ReactNode } from 'reac
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, PerformanceMonitor, Sky } from '@react-three/drei'
 import { DepthOfField, EffectComposer, N8AO, SMAA, ToneMapping } from '@react-three/postprocessing'
-import { ToneMappingMode } from 'postprocessing'
+import { ToneMappingMode, type EffectComposer as EffectComposerImpl } from 'postprocessing'
 import * as THREE from 'three'
 import { useParkEnvironment } from './assets'
 import { CameraRig, type CameraBus, type CameraView, type ViewName } from './CameraRig'
@@ -203,8 +203,19 @@ const Effects = memo(function Effects({
   dof: React.MutableRefObject<{ target: THREE.Vector3 | null } | null>
   focusDof: React.MutableRefObject<{ bokehScale: number } | null>
 }) {
+  const composer = useRef<EffectComposerImpl>(null)
+  // Dropping the last depth-reading pass (the AO, when quality steps down)
+  // leaves the composer's buffers bound to a depth texture that no longer
+  // exists: every later frame fails to resolve and the picture freezes.
+  // Disposing them makes three rebuild both on the next frame.
+  useEffect(() => {
+    // Both buffers exist at runtime but are missing from the library's types.
+    const buffers = composer.current as unknown as Record<'inputBuffer' | 'outputBuffer', THREE.WebGLRenderTarget> | null
+    buffers?.inputBuffer.dispose()
+    buffers?.outputBuffer.dispose()
+  }, [settings.ambientOcclusion])
   return (
-    <EffectComposer multisampling={settings.multisampling} enableNormalPass={false}>
+    <EffectComposer ref={composer} multisampling={settings.multisampling} enableNormalPass={false}>
       {settings.ambientOcclusion ? <N8AO halfRes={settings.aoHalfRes} aoRadius={0.9} distanceFalloff={0.6} intensity={2.4} quality={settings.aoHalfRes ? 'performance' : 'medium'} /> : <></>}
       {settings.multisampling === 0 ? <SMAA /> : <></>}
       {focus ? (

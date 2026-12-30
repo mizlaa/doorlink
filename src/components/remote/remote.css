@@ -1,0 +1,347 @@
+/*
+ * The preview handset. Self-contained (everything is `rc-`), always dark
+ * like the moulded case of a real remote, so it reads the same over the
+ * designer, a photo or a light page.
+ */
+
+.rc {
+  --rc-text: #f3f6fa;
+  --rc-muted: #a7b6c9;
+  --rc-line: rgba(255, 255, 255, 0.11);
+  --rc-blue: #5aa2ff;
+  --rc-led: #5d6c80;
+
+  position: relative;
+  padding: 14px 16px 12px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: linear-gradient(180deg, #223349 0%, #17263a 46%, #111d2d 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    inset 0 -10px 18px -12px rgba(0, 0, 0, 0.6),
+    0 16px 30px -18px rgba(0, 0, 0, 0.8);
+  color: var(--rc-text);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+.rc p {
+  margin: 0;
+}
+
+.rc button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.rc :focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.rc[data-status='open'],
+.rc[data-status='stopped'] {
+  --rc-led: #f5a524;
+}
+.rc[data-status='closed'] {
+  --rc-led: #46c777;
+}
+.rc[data-status='opening'],
+.rc[data-status='closing'] {
+  --rc-led: #5aa2ff;
+}
+.rc[data-blocked] {
+  --rc-led: #ff6b5e;
+}
+.rc[data-power='off'] {
+  --rc-led: #5d6c80;
+}
+
+.rc-main {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.rc-readout {
+  flex: 1;
+  min-width: 0;
+}
+
+.rc-status {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  column-gap: 8px;
+}
+
+.rc-status strong {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.rc-led {
+  align-self: center;
+  width: 9px;
+  height: 9px;
+  border-radius: 99px;
+  background: var(--rc-led);
+  box-shadow: 0 0 9px var(--rc-led);
+}
+
+.rc[data-status='opening'] .rc-led,
+.rc[data-status='closing'] .rc-led {
+  animation: rc-blink 0.9s steps(2, jump-none) infinite;
+}
+
+@keyframes rc-blink {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.rc-percent {
+  color: var(--rc-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.rc-track {
+  height: 5px;
+  margin: 8px 0 6px;
+  border-radius: 99px;
+  background: rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+}
+
+.rc-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--rc-led);
+  transform-origin: left;
+}
+
+.rc-message {
+  min-height: 2.7em;
+  color: var(--rc-muted);
+}
+
+/* The three keys: rubber caps set into the case. */
+.rc-keys {
+  display: flex;
+  gap: 10px;
+}
+
+.rc .rc-key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.rc-cap {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 99px;
+  color: #1b2a3d;
+  background: radial-gradient(circle at 50% 28%, #ffffff 0%, #e3e9f0 45%, #b9c5d3 100%);
+  box-shadow:
+    0 0 0 3px rgba(5, 12, 22, 0.55),
+    0 5px 9px rgba(0, 0, 0, 0.5),
+    inset 0 -3px 5px rgba(20, 40, 64, 0.22);
+  transition:
+    transform 0.08s,
+    box-shadow 0.08s;
+}
+
+.rc-cap svg {
+  width: 26px;
+  height: 26px;
+}
+
+.rc-key.is-stop .rc-cap {
+  color: #fff;
+  background: radial-gradient(circle at 50% 28%, #f0705f 0%, #cf4030 52%, #a42c1f 100%);
+}
+
+.rc-key:active .rc-cap {
+  transform: translateY(2px) scale(0.97);
+  box-shadow:
+    0 0 0 3px rgba(5, 12, 22, 0.55),
+    0 1px 2px rgba(0, 0, 0, 0.5),
+    inset 0 3px 6px rgba(20, 40, 64, 0.35);
+}
+
+.rc-key[data-active] .rc-cap {
+  box-shadow:
+    0 0 0 3px var(--rc-blue),
+    0 0 16px rgba(90, 162, 255, 0.55),
+    inset 0 -3px 5px rgba(20, 40, 64, 0.22);
+}
+
+.rc[data-power='off'] .rc-cap {
+  filter: saturate(0.35) brightness(0.72);
+}
+
+.rc-key-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--rc-muted);
+}
+
+.rc-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--rc-line);
+  color: var(--rc-muted);
+  font-size: 0.75rem;
+}
+
+.rc .rc-link {
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  color: var(--rc-blue);
+  white-space: nowrap;
+}
+
+.rc-settings {
+  display: none;
+  gap: 4px 28px;
+  padding-top: 4px;
+}
+
+.rc-settings[data-open] {
+  display: grid;
+}
+
+.rc-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+}
+
+.rc-row-label {
+  font-weight: 500;
+}
+
+.rc-row-options {
+  display: flex;
+  gap: 6px;
+}
+
+.rc .rc-chip {
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 99px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.05);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.rc .rc-chip[aria-pressed='true'] {
+  border-color: var(--rc-blue);
+  background: rgba(90, 162, 255, 0.2);
+}
+
+.rc .rc-switch {
+  position: relative;
+  width: 50px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: #55657a;
+  transition: background 0.16s;
+}
+
+.rc-switch span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 99px;
+  background: #fff;
+  transition: transform 0.16s;
+}
+
+.rc .rc-switch[aria-checked='true'] {
+  background: #2f8f57;
+}
+
+.rc-switch[aria-checked='true'] span {
+  transform: translateX(20px);
+}
+
+.rc-fine {
+  color: var(--rc-muted);
+  font-size: 0.75rem;
+  padding: 4px 0 4px;
+}
+
+/* Over a full-screen view: keys and status only. */
+.rc-bar {
+  padding: 12px 16px 10px;
+  background: linear-gradient(180deg, rgba(34, 51, 73, 0.94), rgba(17, 29, 45, 0.94));
+  backdrop-filter: blur(8px);
+}
+
+@media (max-width: 359px) {
+  .rc-cap {
+    width: 46px;
+    height: 46px;
+  }
+  .rc-keys {
+    gap: 7px;
+  }
+}
+
+/* Room for everything: no need to hide the settings. */
+@media (min-width: 1024px) {
+  .rc-main {
+    gap: 28px;
+  }
+  .rc-message {
+    min-height: 0;
+  }
+  .rc-cap {
+    width: 58px;
+    height: 58px;
+  }
+  .rc-keys {
+    gap: 16px;
+  }
+  .rc-more {
+    display: none;
+  }
+  .rc-settings {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .rc-fine {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rc-led {
+    animation: none !important;
+  }
+}
