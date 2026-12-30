@@ -10,7 +10,7 @@ Back to [[Development and Architecture]].
 
 ## The everyday loop
 
-1. Open a Claude Code session on `mizlaa/doorlink` and say what you want in plain words.
+1. Open a Claude Code session on `mizlaa/doorlink` and say what you want in plain words. It reads the project rules from `CLAUDE.md` first.
 2. Claude works on its own branch, tests it and pushes.
 3. After the move, every push gets a private preview link.
 4. You look at the preview and ask for a merge to `main`.
