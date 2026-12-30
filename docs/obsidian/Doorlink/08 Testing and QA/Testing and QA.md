@@ -8,9 +8,26 @@ updated: 2026-12-30
 
 Back to [[Doorlink]].
 
-## Results on @@DATE@@
+## Results on 30 December 2026
 
-@@RESULTS@@
+All of this ran on a clean copy of the branch, except the signed-in page checks, which ran on the development server.
+
+| Check | Result |
+| --- | --- |
+| Automated tests | 1,665 passed |
+| Database tests | 51 passed |
+| Production build | Works |
+| Types and lint | No errors |
+| Database from empty, by upgrade, and after a stuck release | All three work |
+| Database copy, with a table by table comparison | Works between local databases |
+| Known security holes in live packages | None found by `npm audit` |
+| Pages as a visitor, on the production build, phone size | 107 opened, no errors |
+| Pages as customer, technician, supplier, manufacturer and admin, phone size | 107 to 125 each, no errors |
+| Preview remote on the production build | All 8 products that open: opens, stops, holds, reverses and closes |
+
+The one page never opened with real content is a bought compliance pack, because buying needs Stripe.
+
+These checks ran by hand. They have not run on GitHub yet: CI starts on a pull request, or on a push to `main`.
 
 ## What was not tested
 
