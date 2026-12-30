@@ -5,6 +5,8 @@ import type { Session } from './auth'
 // components check `can()` or call the guards below, never `role === '...'`.
 export type Permission =
   | 'catalogue:read'
+  // Changing the product catalogue. A manufacturer holds this for their own
+  // brand only; lib/catalogue-access.ts applies that limit.
   | 'catalogue:write'
   | 'listing:read'
   | 'listing:write:own'
@@ -150,12 +152,12 @@ export class RbacError extends Error {
 }
 
 export function requireSession(session: Session | null): Session {
-  if (!session) throw new RbacError('Sign-in required', 401)
+  if (!session) throw new RbacError('Please sign in again.', 401)
   return session
 }
 
 export function requirePermission(session: Session | null, permission: Permission): Session {
   const active = requireSession(session)
-  if (!can(active.role, permission)) throw new RbacError('Not permitted', 403)
+  if (!can(active.role, permission)) throw new RbacError('Your account can’t do that.', 403)
   return active
 }

@@ -158,6 +158,24 @@ export function parseTimeString(value: string): { hour: number; minute: number }
   return hour <= 23 && minute <= 59 ? { hour, minute } : null
 }
 
+/**
+ * What a browser's date-and-time box sends ("2027-01-11T09:00") as an
+ * instant. The box says nothing about time zones, so the zone must be given:
+ * reading it with new Date() uses the server's, which is not the customer's.
+ */
+export function parseZonedDateTime(value: string, timezone: string): ZonedResult {
+  const [datePart, timePart = ''] = value.trim().split('T')
+  const date = parseDateString(datePart)
+  const time = parseTimeString(timePart.replace(/^(\d{2}:\d{2}):\d{2}(\.\d+)?$/, '$1'))
+  return date && time ? zonedToUtc({ ...date, ...time }, timezone) : { ok: false, reason: 'invalid' }
+}
+
+/** A date with no time ("2027-01-11"), stored as midnight UTC, or null when it isn't a real date. */
+export function parseCalendarDate(value: string): Date | null {
+  const date = parseDateString(value.trim())
+  return date && date.year >= 1900 && date.year <= 2200 ? new Date(Date.UTC(date.year, date.month - 1, date.day)) : null
+}
+
 /** Calendar arithmetic on a date string; no time zone involved. */
 export function addDays(date: string, days: number): string {
   const parsed = parseDateString(date)

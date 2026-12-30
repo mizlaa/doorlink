@@ -4,7 +4,8 @@ import type { PricedProduct, PricingRule, Prisma } from '@prisma/client'
 import type { Session } from '@/lib/auth'
 import { ACTIVE_SUBSCRIPTION_STATUSES } from '@/lib/entitlements'
 import { prisma } from '@/lib/prisma'
-import { RbacError, requirePermission } from '@/lib/rbac'
+import { can, RbacError, requirePermission } from '@/lib/rbac'
+import { badgeIsCurrent } from '@/lib/technician'
 import { isTradeSubscriptionRequiredError, requireTradeSubscription } from '@/lib/trade-subscription'
 import type { RuleTerms } from './engine'
 
@@ -80,6 +81,14 @@ export async function pricingSession(session: Session | null): Promise<Session |
   }
 }
 
+/**
+ * The gate for the set-up screens: the business's name, profile and
+ * postcodes can be filled in before it has a plan. Prices can't.
+ */
+export function setupSession(session: Session | null): Session | null {
+  return session && can(session.role, 'pricing:write:own') ? session : null
+}
+
 export function toRuleTerms(rule: PricingRule): RuleTerms {
   return {
     id: rule.id,
@@ -137,10 +146,12 @@ export interface BusinessCard {
   jobsCompleted: number
   baseSuburb: string | null
   logoUrl: string | null
-  /** Licence and insurance checked by a Doorlink admin (technician verification). */
+  /** Licence and insurance checked by a Doorlink admin, and the insurance hasn't run out since. */
   verified: boolean
   warranty: string | null
   leadTimeDays: number | null
+  /** Only a registered business's prices may mention GST. */
+  gstRegistered: boolean
 }
 
 export async function businessCard(key: BusinessKey): Promise<BusinessCard | null> {
@@ -156,7 +167,7 @@ export async function businessCard(key: BusinessKey): Promise<BusinessCard | nul
       select: {
         id: true,
         name: true,
-        technicianProfile: { select: { businessName: true, jobsCompleted: true, baseSuburb: true, verified: true } },
+        technicianProfile: { select: { businessName: true, jobsCompleted: true, baseSuburb: true, verified: true, insuranceExpiresAt: true } },
         memberships: { select: { organizationId: true, role: true } },
       },
     }),
@@ -168,7 +179,7 @@ export async function businessCard(key: BusinessKey): Promise<BusinessCard | nul
     }),
     prisma.businessProfile.findUnique({
       where: { businessKey: encodeBusinessKey(key) },
-      select: { logoKey: true, logoVersionId: true, warranty: true, leadTimeDays: true },
+      select: { logoKey: true, logoVersionId: true, warranty: true, leadTimeDays: true, gstRegistered: true },
     }),
   ])
 
@@ -198,9 +209,10 @@ export async function businessCard(key: BusinessKey): Promise<BusinessCard | nul
     baseSuburb: profile?.baseSuburb ?? null,
     // The logo set in Settings (uploaded or built) wins over the older profile upload.
     logoUrl: profileRow?.logoVersionId ? `/api/logo/${profileRow.logoVersionId}` : profileRow?.logoKey ? `/api/media/${profileRow.logoKey}` : null,
-    verified: !!profile?.verified,
+    verified: !!profile && profile.verified && badgeIsCurrent(profile),
     warranty: profileRow?.warranty ?? null,
     leadTimeDays: profileRow?.leadTimeDays ?? null,
+    gstRegistered: profileRow?.gstRegistered ?? false,
   }
 }
 

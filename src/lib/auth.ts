@@ -9,6 +9,7 @@ import { mfaCookieValid } from './mfa/cookie'
 import { withSupabaseServerClient } from './supabase/server'
 import { AuthServiceUnavailableError } from './supabase/auth-service'
 import { hasSupabaseSessionCookie } from './supabase/session-cookie'
+import { mayHoldSession } from './session-rules'
 
 export type Session = {
   userId: string
@@ -75,7 +76,7 @@ class SupabaseSessionProvider implements SessionProvider {
       if (error instanceof AuthServiceUnavailableError) return null
       throw error
     }
-    if (!user?.email) return null
+    if (!user || !mayHoldSession(user)) return null
 
     return doorlinkSessionFromEmail(user.email)
   }
@@ -90,7 +91,13 @@ function activeSessionProvider(): SessionProvider {
 // and component below only ever calls getSession().
 // React's cache is scoped to a server render/request, never shared across users.
 // The header, mobile navigation and page must not repeat auth and user queries.
-const rawSession = cache(async (): Promise<RawSession | null> => activeSessionProvider().getSession())
+const rawSession = cache(async (): Promise<RawSession | null> => {
+  // Read before choosing a provider: reading a cookie is what tells Next a
+  // page depends on who is looking. Without it, a build with no sign-in
+  // settings freezes every signed-in page as "go to sign-in".
+  await cookies()
+  return activeSessionProvider().getSession()
+})
 
 /**
  * The signed-in person, or null. An account with two-step sign-in turned

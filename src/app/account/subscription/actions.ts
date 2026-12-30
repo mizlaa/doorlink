@@ -12,9 +12,12 @@ import {
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'
 
+// A plain button has nowhere to show an error, so the page says it.
+const UNAVAILABLE = '/account/subscription?billing=unavailable'
+
 export async function openBillingPortal(): Promise<void> {
   if (!subscriptionCheckoutAvailable()) {
-    throw new Error('Subscription management is not connected yet.')
+    redirect(UNAVAILABLE)
   }
 
   const session = await getSession()
@@ -26,7 +29,7 @@ export async function openBillingPortal(): Promise<void> {
       orderBy: { createdAt: 'desc' },
     })
     if (!subscription?.providerCustomerId) {
-      throw new Error('There is no Stripe customer on this account yet.')
+      redirect(UNAVAILABLE)
     }
 
     const provider = requirePaymentProvider('manage a subscription')
@@ -38,10 +41,10 @@ export async function openBillingPortal(): Promise<void> {
     redirect(result.url)
   } catch (error) {
     if (isPaymentsNotConfigured(error)) {
-      throw new Error('Subscription management is not connected yet.')
+      redirect(UNAVAILABLE)
     }
     if (isDatabaseUnreachable(error)) {
-      throw new Error("Can't reach the database right now. Try again in a moment.")
+      redirect(UNAVAILABLE)
     }
     throw error
   }

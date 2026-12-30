@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { listConversations } from '@/lib/messaging'
 import { NotConnected } from '@/components/ui/NotConnected'
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: 'Messages' }
 
 export default async function MessagesPage() {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
 
   let conversations
   try {
@@ -20,7 +20,7 @@ export default async function MessagesPage() {
     if (!isDatabaseUnreachable(error)) throw error
     return (
       <div className="mx-auto max-w-shell px-4 py-10">
-        <NotConnected feature="Messages" reason="Can't reach the database right now." />
+        <NotConnected feature="Messages" />
       </div>
     )
   }
@@ -45,7 +45,7 @@ export default async function MessagesPage() {
             <li key={conversation.id}>
               <Link
                 href={`/messages/${conversation.id}`}
-                className="block rounded-md border border-line bg-paper p-4 transition-colors hover:border-signal"
+                className="block rounded-md border border-line bg-rail p-4 transition-colors hover:border-signal"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                   <p className="font-medium text-graphite">

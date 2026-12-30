@@ -1,23 +1,18 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
 import { AnswerStatus, AssetType, InspectionStatus, Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
-import { requireSession, RbacError } from '@/lib/rbac'
+import { AU_STATES, isAuPostcode } from '@/lib/australia'
+import { BusinessAccessError } from '@/lib/business/access'
 import { isDatabaseUnreachable, isRecordNotFound } from '@/lib/db-errors'
-import {
-  isTradeSubscriptionRequiredError,
-  requireTradeSubscription,
-} from '@/lib/trade-subscription'
 import { makeReference } from '@/lib/reference'
+import { createOnce, formParts, submissionId } from '@/lib/submission'
 import { canUpload } from '@/lib/storage'
-import {
-  NoOrganizationError,
-  requireInspectionScope,
-  type InspectionScope,
-} from '@/lib/inspections/scope'
+import { requireInspectionScope, type InspectionScope } from '@/lib/inspections/scope'
 import { loadTemplate, toEngineAnswer } from '@/lib/inspections/load'
 import {
   derivedFindings,
@@ -32,22 +27,15 @@ import {
 
 export type InspectionActionState = { error?: string; ok?: boolean; id?: string }
 
-// Every action here starts from the session's organisation. No action
-// takes an organizationId from the form — a client-supplied scope is an
-// invitation to read another company's asset register (brief §33).
-async function scope(
-  permission: 'inspection:read' | 'inspection:write' | 'asset:write' = 'inspection:write'
-): Promise<InspectionScope | InspectionActionState> {
+// Every action here starts from the business the person is working in. No
+// action takes an organizationId from the form: a client-supplied scope is
+// an invitation to read another company's asset register (brief §33).
+async function scope(): Promise<InspectionScope | InspectionActionState> {
   try {
-    const session = requireSession(await getSession())
-    await requireTradeSubscription(session)
-    return requireInspectionScope(session, permission)
+    return await requireInspectionScope(await getSession(), 'write')
   } catch (error) {
-    if (error instanceof NoOrganizationError) {
-      return { error: 'Inspections belong to a company. Ask an owner to add you to one.' }
-    }
-    if (error instanceof RbacError) return { error: error.message }
-    if (isTradeSubscriptionRequiredError(error)) return { error: error.message }
+    if (error instanceof BusinessAccessError) return { error: error.message }
+    if (isDatabaseUnreachable(error)) return { error: 'Can’t save right now. Please try again in a few minutes.' }
     throw error
   }
 }
@@ -58,7 +46,7 @@ function isState(value: unknown): value is InspectionActionState {
 
 function dbError(error: unknown): InspectionActionState | null {
   if (isRecordNotFound(error)) return { error: 'That record no longer exists.' }
-  if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+  if (isDatabaseUnreachable(error)) return { error: 'Can’t save right now. Please try again in a few minutes.' }
   return null
 }
 
@@ -77,7 +65,7 @@ export async function createClientAction(
   _prev: InspectionActionState,
   formData: FormData
 ): Promise<InspectionActionState> {
-  const active = await scope('asset:write')
+  const active = await scope()
   if (isState(active)) return active
 
   const parsed = clientSchema.safeParse({
@@ -88,24 +76,33 @@ export async function createClientAction(
   })
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Check the form.' }
 
+  let next: string
   try {
-    const client = await prisma.client.create({
-      data: {
-        organizationId: active.organizationId,
-        name: parsed.data.name,
-        contactName: parsed.data.contactName || null,
-        email: parsed.data.email || null,
-        phone: parsed.data.phone || null,
-      },
-      select: { id: true },
-    })
+    // The same form sent twice makes one record.
+    const id = submissionId(formData.get('submissionKey'), active.organizationId, ...formParts(formData))
+    const client = await createOnce(
+      id,
+      (sent) => prisma.client.findFirst({ where: { id: sent, organizationId: active.organizationId }, select: { id: true } }),
+      () => prisma.client.create({
+        data: {
+          ...(id ? { id } : {}),
+          organizationId: active.organizationId,
+          name: parsed.data.name,
+          contactName: parsed.data.contactName || null,
+          email: parsed.data.email || null,
+          phone: parsed.data.phone || null,
+        },
+        select: { id: true },
+      })
+    )
     revalidatePath('/inspections/new')
-    return { ok: true, id: client.id }
+    next = `/inspections/new?clientId=${client.id}`
   } catch (error) {
     const known = dbError(error)
     if (known) return known
     throw error
   }
+  redirect(next)
 }
 
 const siteSchema = z.object({
@@ -113,15 +110,19 @@ const siteSchema = z.object({
   name: z.string().trim().min(1, 'Give the site a name.').max(200),
   addressLine: z.string().trim().max(300).optional(),
   suburb: z.string().trim().max(120).optional(),
-  state: z.string().trim().max(10).optional(),
-  postcode: z.string().trim().max(10).optional(),
+  state: z.enum(AU_STATES, { error: 'Choose the state from the list.' }).optional(),
+  postcode: z
+    .string()
+    .trim()
+    .refine(isAuPostcode, 'A postcode is four digits, like 3220.')
+    .optional(),
 })
 
 export async function createSiteAction(
   _prev: InspectionActionState,
   formData: FormData
 ): Promise<InspectionActionState> {
-  const active = await scope('asset:write')
+  const active = await scope()
   if (isState(active)) return active
 
   const parsed = siteSchema.safeParse({
@@ -134,6 +135,7 @@ export async function createSiteAction(
   })
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Check the form.' }
 
+  let next: string
   try {
     // The client is re-read inside the scope rather than trusted from
     // the form: a posted clientId belonging to another company would
@@ -144,25 +146,33 @@ export async function createSiteAction(
     })
     if (!client) return { error: 'Customer not found.' }
 
-    const site = await prisma.site.create({
-      data: {
-        organizationId: active.organizationId,
-        clientId: client.id,
-        name: parsed.data.name,
-        addressLine: parsed.data.addressLine || null,
-        suburb: parsed.data.suburb || null,
-        state: parsed.data.state || null,
-        postcode: parsed.data.postcode || null,
-      },
-      select: { id: true },
-    })
+    // The same form sent twice makes one record.
+    const id = submissionId(formData.get('submissionKey'), active.organizationId, ...formParts(formData))
+    const site = await createOnce(
+      id,
+      (sent) => prisma.site.findFirst({ where: { id: sent, organizationId: active.organizationId }, select: { id: true } }),
+      () => prisma.site.create({
+        data: {
+          ...(id ? { id } : {}),
+          organizationId: active.organizationId,
+          clientId: client.id,
+          name: parsed.data.name,
+          addressLine: parsed.data.addressLine || null,
+          suburb: parsed.data.suburb || null,
+          state: parsed.data.state || null,
+          postcode: parsed.data.postcode || null,
+        },
+        select: { id: true },
+      })
+    )
     revalidatePath('/inspections/new')
-    return { ok: true, id: site.id }
+    next = `/inspections/new?clientId=${client.id}&siteId=${site.id}`
   } catch (error) {
     const known = dbError(error)
     if (known) return known
     throw error
   }
+  redirect(next)
 }
 
 const assetSchema = z.object({
@@ -179,7 +189,7 @@ export async function createAssetAction(
   _prev: InspectionActionState,
   formData: FormData
 ): Promise<InspectionActionState> {
-  const active = await scope('asset:write')
+  const active = await scope()
   if (isState(active)) return active
 
   const parsed = assetSchema.safeParse({
@@ -193,6 +203,7 @@ export async function createAssetAction(
   })
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Check the form.' }
 
+  let next: string
   try {
     const site = await prisma.site.findFirst({
       where: { id: parsed.data.siteId, organizationId: active.organizationId },
@@ -200,28 +211,36 @@ export async function createAssetAction(
     })
     if (!site) return { error: 'Site not found.' }
 
-    const asset = await prisma.asset.create({
-      data: {
-        organizationId: active.organizationId,
-        clientId: site.clientId,
-        siteId: site.id,
-        reference: makeReference('ASSET'),
-        name: parsed.data.name,
-        assetType: parsed.data.assetType,
-        location: parsed.data.location || null,
-        serialNumber: parsed.data.serialNumber || null,
-        manufacturerName: parsed.data.manufacturerName || null,
-        modelName: parsed.data.modelName || null,
-      },
-      select: { id: true },
-    })
+    // The same form sent twice makes one record.
+    const id = submissionId(formData.get('submissionKey'), active.organizationId, ...formParts(formData))
+    const asset = await createOnce(
+      id,
+      (sent) => prisma.asset.findFirst({ where: { id: sent, organizationId: active.organizationId }, select: { id: true } }),
+      () => prisma.asset.create({
+        data: {
+          ...(id ? { id } : {}),
+          organizationId: active.organizationId,
+          clientId: site.clientId,
+          siteId: site.id,
+          reference: makeReference('ASSET'),
+          name: parsed.data.name,
+          assetType: parsed.data.assetType,
+          location: parsed.data.location || null,
+          serialNumber: parsed.data.serialNumber || null,
+          manufacturerName: parsed.data.manufacturerName || null,
+          modelName: parsed.data.modelName || null,
+        },
+        select: { id: true },
+      })
+    )
     revalidatePath('/inspections/new')
-    return { ok: true, id: asset.id }
+    next = `/inspections/new?clientId=${site.clientId}&siteId=${site.id}&assetId=${asset.id}`
   } catch (error) {
     const known = dbError(error)
     if (known) return known
     throw error
   }
+  redirect(next)
 }
 
 // ---------------------------------------------------------------------
@@ -242,7 +261,7 @@ export async function startInspectionAction(
   _prev: InspectionActionState,
   formData: FormData
 ): Promise<InspectionActionState> {
-  const active = await scope('inspection:write')
+  const active = await scope()
   if (isState(active)) return active
 
   const parsed = startSchema.safeParse({
@@ -256,6 +275,7 @@ export async function startInspectionAction(
   })
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Check the form.' }
 
+  let next: string
   try {
     const asset = await prisma.asset.findFirst({
       where: { id: parsed.data.assetId, organizationId: active.organizationId },
@@ -275,47 +295,56 @@ export async function startInspectionAction(
     })
     if (!template) return { error: 'Inspection type not found.' }
 
-    const inspection = await prisma.$transaction(async (tx) => {
-      const created = await tx.inspection.create({
-        data: {
-          organizationId: active.organizationId,
-          clientId: asset.clientId,
-          siteId: asset.siteId,
-          assetId: asset.id,
-          templateId: template.id,
-          templateVersion: template.version,
-          inspectionType: parsed.data.inspectionType,
-          technicianId: active.session.userId,
-          technicianLicence: parsed.data.technicianLicence || null,
-          jobNumber: parsed.data.jobNumber || null,
-          siteContact: parsed.data.siteContact || null,
-          contactPhone: parsed.data.contactPhone || null,
-          reference: makeReference('INSP'),
-          status: InspectionStatus.IN_PROGRESS,
-          startedAt: new Date(),
-        },
-        select: { id: true },
-      })
+    // The same form sent twice makes one record.
+    const id = submissionId(formData.get('submissionKey'), active.organizationId, ...formParts(formData))
+    const inspection = await createOnce(
+      id,
+      (sent) => prisma.inspection.findFirst({ where: { id: sent, organizationId: active.organizationId }, select: { id: true } }),
+      () =>
+        prisma.$transaction(async (tx) => {
+          const created = await tx.inspection.create({
+            data: {
+              ...(id ? { id } : {}),
+              organizationId: active.organizationId,
+              clientId: asset.clientId,
+              siteId: asset.siteId,
+              assetId: asset.id,
+              templateId: template.id,
+              templateVersion: template.version,
+              inspectionType: parsed.data.inspectionType,
+              technicianId: active.session.userId,
+              technicianLicence: parsed.data.technicianLicence || null,
+              jobNumber: parsed.data.jobNumber || null,
+              siteContact: parsed.data.siteContact || null,
+              contactPhone: parsed.data.contactPhone || null,
+              reference: makeReference('INSP'),
+              status: InspectionStatus.IN_PROGRESS,
+              startedAt: new Date(),
+            },
+            select: { id: true },
+          })
 
-      await tx.inspectionStatusEvent.create({
-        data: {
-          inspectionId: created.id,
-          fromStatus: null,
-          toStatus: InspectionStatus.IN_PROGRESS,
-          actorId: active.session.userId,
-        },
-      })
+          await tx.inspectionStatusEvent.create({
+            data: {
+              inspectionId: created.id,
+              fromStatus: null,
+              toStatus: InspectionStatus.IN_PROGRESS,
+              actorId: active.session.userId,
+            },
+          })
 
-      return created
-    })
+          return created
+        })
+    )
 
     revalidatePath('/inspections')
-    return { ok: true, id: inspection.id }
+    next = `/inspections/${inspection.id}`
   } catch (error) {
     const known = dbError(error)
     if (known) return known
     throw error
   }
+  redirect(next)
 }
 
 // ---------------------------------------------------------------------
@@ -347,7 +376,7 @@ export async function saveAnswerAction(input: {
   valueChoices?: string[]
   note?: string
 }): Promise<InspectionActionState> {
-  const active = await scope('inspection:write')
+  const active = await scope()
   if (isState(active)) return active
 
   const parsed = answerSchema.safeParse(input)
@@ -439,7 +468,7 @@ export async function submitInspectionAction(
   _prev: InspectionActionState,
   formData: FormData
 ): Promise<InspectionActionState> {
-  const active = await scope('inspection:write')
+  const active = await scope()
   if (isState(active)) return active
 
   const parsed = submitSchema.safeParse({
@@ -630,7 +659,7 @@ export async function reopenInspectionAction(
   _prev: InspectionActionState,
   formData: FormData
 ): Promise<InspectionActionState> {
-  const active = await scope('inspection:write')
+  const active = await scope()
   if (isState(active)) return active
 
   const parsed = reopenSchema.safeParse({

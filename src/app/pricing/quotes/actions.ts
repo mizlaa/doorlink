@@ -5,6 +5,7 @@ import { NotificationType, type Prisma } from '@prisma/client'
 import { getSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { businessKeyFor, pricingSession, quoteBusinessWhere } from '@/lib/pricing/business'
+import { ensureBusinessProfile } from '@/lib/business/profile'
 import { totalsForLines, type QuoteLine } from '@/lib/pricing/engine'
 import { parseMoney } from '@/lib/pricing/validation'
 import { notifyCustomer } from '@/lib/pricing/notify'
@@ -48,12 +49,14 @@ export async function replyCustomQuoteAction(_prev: CustomReplyState, formData: 
 
   const priceCents = parseMoney(String(formData.get('price') ?? ''))
   if (priceCents === null || priceCents <= 0 || priceCents > 100_000_000) return { error: 'Enter the price in dollars.' }
-  const gst = formData.get('gst') === 'EXCLUSIVE' ? 'EXCLUSIVE' : 'INCLUSIVE'
+  // Without GST registration, the price typed is the whole price.
+  const { gstRegistered } = await ensureBusinessProfile(businessKeyFor(session))
+  const gst = gstRegistered && formData.get('gst') === 'EXCLUSIVE' ? 'EXCLUSIVE' : 'INCLUSIVE'
   const priceType = formData.get('priceType') === 'ESTIMATE' ? 'ESTIMATE' : 'FIXED'
   const installation = formData.get('installation') === 'NOT_INCLUDED' ? 'NOT_INCLUDED' : 'INCLUDED'
   const note = String(formData.get('note') ?? '').trim().slice(0, 500)
   const lines: QuoteLine[] = [{ kind: 'base', label: 'Quoted price', amountCents: priceCents, gst }]
-  const totals = totalsForLines(lines)
+  const totals = gstRegistered ? totalsForLines(lines) : { subtotalExGstCents: priceCents, gstCents: 0, totalIncGstCents: priceCents }
 
   await prisma.$transaction([
     prisma.automatedQuoteOption.create({
@@ -78,7 +81,7 @@ export async function replyCustomQuoteAction(_prev: CustomReplyState, formData: 
   await notifyCustomer(quote.customerId, {
     type: NotificationType.QUOTE_RECEIVED,
     title: `${quote.businessName} quoted your ${productLabel(quote.product).toLowerCase()}`,
-    body: `${formatMoney(totals.totalIncGstCents)} inc GST${priceType === 'ESTIMATE' ? ', an estimate confirmed on inspection' : ''}.`,
+    body: `${formatMoney(totals.totalIncGstCents)}${gstRegistered ? ' inc GST' : ''}${priceType === 'ESTIMATE' ? ', an estimate confirmed on inspection' : ''}.`,
     href: `/quotes/${quote.reference}`,
   })
   revalidatePath('/pricing/quotes')

@@ -5,9 +5,17 @@ import { emailDeliverable, sendEmailDetailed } from '@/lib/email'
 import { sendSms, smsConfigured } from '@/lib/sms'
 import { notify } from '@/lib/notifications'
 import { businessCard, decodeBusinessKey } from '@/lib/pricing/business'
+import { inBatches } from '@/lib/batches'
 import { prisma } from '@/lib/prisma'
+import { serverErrorLine } from '@/lib/server-log'
 import { formatInZone, formatTimeRange } from '@/lib/timezone'
+import { VISIT_STILL_ON } from '.'
 import { KIND_LABELS } from './rules'
+
+const AT_ONCE = 5
+const PER_RUN = 500
+/** Stops short of the 300 seconds the route is allowed (api/cron/reminders). */
+const TIME_LIMIT_MS = 230_000
 
 /**
  * Day-before reminders for booked visits. Each visit is claimed by setting
@@ -17,12 +25,17 @@ import { KIND_LABELS } from './rules'
  * A text goes too when Twilio is set up and the customer has a mobile; it
  * is "sent" when Twilio accepts it and "delivered" only when its signed
  * status callback says so.
+ *
+ * Soonest visits go first, a few at a time. A visit not reached this hour is
+ * still unclaimed, so a later hour picks it up (each is due for 12 hours).
  */
-export async function sendAppointmentReminders(now = new Date()): Promise<{ claimed: number; emailed: number; emailFailed: number; texted: number; textFailed: number }> {
+export async function sendAppointmentReminders(
+  now = new Date()
+): Promise<{ claimed: number; emailed: number; emailFailed: number; texted: number; textFailed: number; failed: number; leftForNextRun: number }> {
   const from = new Date(now.getTime() + 18 * 3_600_000)
   const to = new Date(now.getTime() + 30 * 3_600_000)
   const due = await prisma.appointment.findMany({
-    where: { status: AppointmentStatus.BOOKED, reminderSentAt: null, startsAt: { gte: from, lt: to } },
+    where: { ...VISIT_STILL_ON, status: AppointmentStatus.BOOKED, reminderSentAt: null, startsAt: { gte: from, lt: to } },
     select: {
       id: true,
       kind: true,
@@ -34,16 +47,17 @@ export async function sendAppointmentReminders(now = new Date()): Promise<{ clai
       customer: { select: { userId: true, name: true, email: true, phone: true } },
       property: { select: { addressLine: true, suburb: true } },
     },
-    take: 500,
+    orderBy: { startsAt: 'asc' },
+    take: PER_RUN,
   })
   let claimed = 0
   let emailed = 0
   let emailFailed = 0
   let texted = 0
   let textFailed = 0
-  for (const visit of due) {
+  const remind = async (visit: (typeof due)[number]): Promise<void> => {
     const claim = await prisma.appointment.updateMany({ where: { id: visit.id, reminderSentAt: null }, data: { reminderSentAt: now } })
-    if (claim.count === 0) continue
+    if (claim.count === 0) return
     claimed++
     const tz = visit.business.timezone
     const when = `${formatInZone(visit.startsAt, tz, { weekday: 'long', day: 'numeric', month: 'long' })}, ${formatTimeRange(visit.startsAt, visit.endsAt, tz)}`
@@ -74,5 +88,9 @@ export async function sendAppointmentReminders(now = new Date()): Promise<{ clai
         await prisma.appointmentEvent.create({ data: { appointmentId: visit.id, type: result.ok ? 'REMINDER_SMS_SENT' : 'REMINDER_SMS_FAILED', actorId: null, note: result.ok ? `sms:${result.id}` : result.error.slice(0, 300) } })
     }
   }
-  return { claimed, emailed, emailFailed, texted, textFailed }
+  const { failed, notReached } = await inBatches(due, AT_ONCE, remind, {
+    deadline: Date.now() + TIME_LIMIT_MS,
+    onError: (error, visit) => console.error(JSON.stringify({ ...serverErrorLine(error, {}, { routePath: '/api/cron/reminders', routeType: 'reminder' }), visitId: visit.id })),
+  })
+  return { claimed, emailed, emailFailed, texted, textFailed, failed, leftForNextRun: notReached }
 }

@@ -17,9 +17,22 @@ export interface SourceOption {
   amount: string | null
 }
 
-export function StartForm({ jobs, customers, preselected }: { jobs: SourceOption[]; customers: SourceOption[]; preselected: string | null }) {
+export function StartForm({
+  jobs,
+  customers,
+  preselected,
+  submissionKey,
+}: {
+  jobs: SourceOption[]
+  customers: SourceOption[]
+  preselected: string | null
+  /** Sent with the form, so sending it twice makes one draft. */
+  submissionKey: string
+}) {
   const [state, formAction, pending] = useActionState(startInvoiceAction, initial)
-  const [source, setSource] = useState(preselected ?? (jobs[0]?.value ?? ''))
+  // Nothing is picked unless it was asked for: a guess here bills the wrong job.
+  const [source, setSource] = useState(preselected ?? '')
+  const [key] = useState(submissionKey)
   const [query, setQuery] = useState('')
   const shownCustomers = customers.filter((c) => `${c.title} ${c.detail}`.toLowerCase().includes(query.toLowerCase())).slice(0, 12)
 
@@ -43,6 +56,7 @@ export function StartForm({ jobs, customers, preselected }: { jobs: SourceOption
 
   return (
     <form action={formAction} onSubmit={keepValuesOnSubmit(formAction)} className="flex flex-col gap-6">
+      <input type="hidden" name="submissionKey" value={key} />
       {jobs.length > 0 && (
         <section>
           <h2 className="mb-2 text-sm font-semibold text-graphite">A job</h2>

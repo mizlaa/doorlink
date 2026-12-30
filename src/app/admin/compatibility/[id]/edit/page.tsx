@@ -1,12 +1,19 @@
-import { notFound } from 'next/navigation'
+import type { Metadata } from 'next'
+import Link from 'next/link'
+import { notFound, redirect } from 'next/navigation'
+import { currentCatalogueScope } from '@/lib/catalogue-access'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { CompatibilityForm } from '../../CompatibilityForm'
 
+export const metadata: Metadata = { title: 'Edit compatibility link' }
+
 type PageProps = { params: Promise<{ id: string }> }
 
 export default async function EditCompatibilityPage({ params }: PageProps) {
+  // Shared by every brand, so only Doorlink admins look after it.
+  if (!(await currentCatalogueScope()).admin) redirect('/admin')
   const { id } = await params
 
   let compatibility, models
@@ -17,7 +24,7 @@ export default async function EditCompatibilityPage({ params }: PageProps) {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="The catalogue database" reason="Can't load this link right now." />
+    return <NotConnected feature="The catalogue" reason="Can't load this link right now." />
   }
 
   if (!compatibility) notFound()
@@ -29,7 +36,10 @@ export default async function EditCompatibilityPage({ params }: PageProps) {
 
   return (
     <div>
-      <h2 className="mb-4 text-lg font-semibold text-graphite">Edit compatibility link</h2>
+      <Link href="/admin/compatibility" className="mb-1 inline-flex min-h-11 items-center text-sm font-medium text-signal hover:text-signal-hover">
+        ← Compatibility
+      </Link>
+      <h1 className="mb-4 text-2xl font-semibold tracking-tight text-graphite">Edit compatibility link</h1>
       <CompatibilityForm compatibility={compatibility} models={options} />
     </div>
   )

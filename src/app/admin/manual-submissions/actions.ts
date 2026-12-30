@@ -2,8 +2,9 @@
 
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
-import { getSession } from '@/lib/auth'
-import { can } from '@/lib/rbac'
+import { requireAdmin } from '@/lib/admin-access'
+import type { Session } from '@/lib/auth'
+import { RbacError } from '@/lib/rbac'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { decideSubmission } from '@/lib/manuals/submissions'
 
@@ -19,10 +20,12 @@ const schema = z.object({
 })
 
 export async function decide(_prev: DecisionState, formData: FormData): Promise<DecisionState> {
-  const session = await getSession()
-  if (!session) return { error: 'Sign in again.' }
-  if (!can(session.role, 'manual:review')) {
-    return { error: 'This account cannot review manual submissions.' }
+  let session: Session
+  try {
+    session = await requireAdmin('manual:review')
+  } catch (error) {
+    if (error instanceof RbacError) return { error: error.message }
+    throw error
   }
 
   const parsed = schema.safeParse({
@@ -46,7 +49,7 @@ export async function decide(_prev: DecisionState, formData: FormData): Promise<
     return { notice: result.message }
   } catch (error) {
     if (isDatabaseUnreachable(error)) {
-      return { error: "Can't reach the database right now. Nothing changed." }
+      return { error: 'We couldn’t do that just now, so nothing changed. Please try again in a few minutes.' }
     }
     throw error
   }

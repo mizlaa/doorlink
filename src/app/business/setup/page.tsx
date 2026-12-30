@@ -4,6 +4,7 @@ import { isValidAbn } from '@/lib/business-details'
 import { loadBrand } from '@/lib/branding/brand'
 import { businessPage } from '@/lib/business/guard'
 import { prisma } from '@/lib/prisma'
+import { PlanReminder } from '@/components/subscription/PlanReminder'
 import { Notice, PageHeader, PrimaryLink } from '@/components/business/ui'
 
 export const dynamic = 'force-dynamic'
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: 'Set up your business' }
  * invoices need. Each step links to the one screen that sets it.
  */
 export default async function SetupPage({ searchParams }: { searchParams: Promise<{ logo?: string }> }) {
-  const gate = await businessPage('OWNER', '/business/setup')
+  const gate = await businessPage('OWNER', '/business/setup', { withoutPlan: true })
   if (!gate.ok) return gate.screen
   const { business } = gate
   const brand = await loadBrand(business)
@@ -38,7 +39,8 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   const saved = (await searchParams).logo === 'saved'
   return (
     <div className="mx-auto max-w-xl">
-      <PageHeader title="Set up your business" subtitle="Do this once. Your brand goes on your profile, quotes, invoices and receipts." />
+      <PageHeader title="Set up your business" subtitle="Do this once. It takes a few minutes." />
+      <PlanReminder session={gate.session} />
       {saved && (
         <div className="mb-4">
           <Notice tone="ok">Logo saved.</Notice>
@@ -48,7 +50,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
         {steps.map((step, i) => (
           <li key={step.title}>
             <Link href={step.href} className="flex items-center gap-4 rounded-lg border border-line bg-rail p-4 hover:border-signal">
-              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${step.done ? 'bg-good text-paper' : 'border border-line bg-paper text-graphite'}`} aria-hidden="true">
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${step.done ? 'bg-good text-paper' : 'border border-line bg-rail text-graphite'}`} aria-hidden="true">
                 {step.done ? '✓' : i + 1}
               </span>
               <span className="min-w-0 flex-1">

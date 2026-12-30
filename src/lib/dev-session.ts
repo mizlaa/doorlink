@@ -8,6 +8,7 @@ import { Role } from '@prisma/client'
 import { prisma } from './prisma'
 import { isDatabaseUnreachable } from './db-errors'
 import { readSignUpBusiness, registerDoorlinkUser } from './register-user'
+import { readAcceptance } from './legal/acceptance'
 import { DEV_SESSION_COOKIE, MFA_COOKIE } from './session-cookie'
 import { afterSignInPath } from './mfa/after-sign-in'
 
@@ -41,7 +42,7 @@ export async function devSignInAction(_prevState: SignInState, formData: FormDat
     store.set(DEV_SESSION_COOKIE, user.email, { httpOnly: true, sameSite: 'lax', path: '/' })
   } catch (error) {
     if (isDatabaseUnreachable(error)) {
-      return { error: 'The account database is not reachable right now.' }
+      return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     }
     throw error
   }
@@ -88,26 +89,29 @@ export async function devRegisterAction(_prevState: RegisterState, formData: For
   const role = Role[parsed.data.role]
   const signUpBusiness = readSignUpBusiness(parsed.data.role, formData)
   if (!signUpBusiness.ok) return { error: signUpBusiness.error }
+  const acceptance = readAcceptance(formData, 'sign-up', role)
+  if (!acceptance.ok) return { error: acceptance.error }
 
   try {
     const existing = await prisma.user.findUnique({ where: { email } })
     if (existing) return { error: 'An account with that email already exists.' }
 
-    const user = await registerDoorlinkUser({ name, email, role, organizationName, business: signUpBusiness.business })
+    const user = await registerDoorlinkUser({ name, email, role, organizationName, business: signUpBusiness.business, accepted: acceptance.accepted })
 
     const store = await cookies()
     store.set(DEV_SESSION_COOKIE, user.email, { httpOnly: true, sameSite: 'lax', path: '/' })
   } catch (error) {
     if (isDatabaseUnreachable(error)) {
-      return { error: 'The account database is not reachable right now.' }
+      return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     }
     throw error
   }
 
-  // A new account lands on the checklist rather than the home page. What
+  // Someone part-way through something goes back to it. Otherwise a new
+  // account lands on the checklist rather than the home page. What
   // it shows is counted from the account, so this is not a wizard that has
   // to be finished — leaving it does not strand anything half-created.
-  redirect('/welcome')
+  redirect(safeNextPath(formData.get('next'), '/welcome'))
 }
 
 export async function devSignOutAction(_formData: FormData): Promise<void> {

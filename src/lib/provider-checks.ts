@@ -139,7 +139,7 @@ export async function checkProvider(id: ProviderId): Promise<CheckResult> {
     switch (id) {
       case 'database': {
         await prisma.$queryRaw`SELECT 1`
-        // The schema is applied with `prisma db push` (docs/OPERATIONS.md), so check a table the app needs rather than a migration history.
+        // A database may have been made without migration history (docs/OPERATIONS.md), so check a table the app needs instead.
         const [table] = await prisma.$queryRaw<Array<{ t: string | null }>>`SELECT to_regclass('"Invoice"')::text AS t`
         if (!table?.t) return { ok: false, message: 'Connected, but the app’s tables are missing. Apply the schema as described in docs/OPERATIONS.md.' }
         return { ok: true, message: 'Connected, and the app’s tables are in place.' }

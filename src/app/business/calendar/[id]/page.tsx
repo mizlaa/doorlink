@@ -15,7 +15,14 @@ import { CancelForm, RescheduleForm, VisitProgress } from '../VisitForms'
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Visit' }
 
-const STATUS_TONE: Record<string, PillTone> = { BOOKED: 'blue', EN_ROUTE: 'amber', IN_PROGRESS: 'amber', COMPLETED: 'green', CANCELLED: 'neutral', NO_SHOW: 'red' }
+const STATUS_TONE: Record<string, PillTone> = {
+  BOOKED: 'blue',
+  EN_ROUTE: 'amber',
+  IN_PROGRESS: 'amber',
+  COMPLETED: 'green',
+  CANCELLED: 'neutral',
+  NO_SHOW: 'red',
+}
 
 const EVENT_LABELS: Record<string, string> = {
   BOOKED: 'Booked',
@@ -44,25 +51,33 @@ export default async function VisitPage({ params }: { params: Promise<{ id: stri
     assignableTechnicians(business),
   ])
   if (!visit) notFound()
-  const actors = await prisma.user.findMany({ where: { id: { in: visit.events.map((e) => e.actorId).filter((v): v is string => !!v) } }, select: { id: true, name: true } })
+  const actors = await prisma.user.findMany({
+    where: { id: { in: visit.events.map((e) => e.actorId).filter((v): v is string => !!v) } },
+    select: { id: true, name: true },
+  })
   const tz = visit.timezone
   const day = localDateString(visit.startsAt, tz)
   const movable = visit.status === 'BOOKED' || visit.status === 'EN_ROUTE'
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-4xl">
       <PageHeader
         title={visit.title}
         back={{ href: `/business/calendar?view=day&date=${day}`, label: 'Calendar' }}
         subtitle={
           <>
-            {formatInZone(visit.startsAt, tz, { weekday: 'long', day: 'numeric', month: 'long' })}, {formatTimeRange(visit.startsAt, visit.endsAt, tz)}
+            {formatInZone(visit.startsAt, tz, { weekday: 'long', day: 'numeric', month: 'long' })},{' '}
+            {formatTimeRange(visit.startsAt, visit.endsAt, tz)}
           </>
         }
         action={<Pill tone={STATUS_TONE[visit.status]}>{STATUS_LABELS[visit.status]}</Pill>}
       />
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div
+        className={
+          visit.events.length > 0 ? 'grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_16rem]' : 'max-w-2xl'
+        }
+      >
         <div className="flex flex-col gap-5">
           <Card>
             <dl className="grid gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
@@ -78,17 +93,12 @@ export default async function VisitPage({ params }: { params: Promise<{ id: stri
                 <div>
                   <dt className="text-zinc-deep">Customer</dt>
                   <dd className="font-medium text-graphite">
-                    <Link href={`/business/customers/${visit.customer.id}`} className="text-signal hover:text-signal-hover">
+                    <Link
+                      href={`/business/customers/${visit.customer.id}`}
+                      className="text-signal hover:text-signal-hover"
+                    >
                       {visit.customer.name}
                     </Link>
-                    {visit.customer.phone && (
-                      <>
-                        {' · '}
-                        <a href={`tel:${visit.customer.phone.replace(/\s/g, '')}`} className="text-signal hover:text-signal-hover">
-                          {visit.customer.phone}
-                        </a>
-                      </>
-                    )}
                   </dd>
                 </div>
               )}
@@ -102,7 +112,10 @@ export default async function VisitPage({ params }: { params: Promise<{ id: stri
                 <div>
                   <dt className="text-zinc-deep">Job</dt>
                   <dd>
-                    <Link href={`/jobs/${visit.job.id}`} className="font-medium text-signal hover:text-signal-hover">
+                    <Link
+                      href={`/jobs/${visit.job.id}`}
+                      className="font-medium text-signal hover:text-signal-hover"
+                    >
                       {visit.job.reference}
                     </Link>
                   </dd>
@@ -127,22 +140,54 @@ export default async function VisitPage({ params }: { params: Promise<{ id: stri
                 </div>
               )}
             </dl>
+            {(visit.customer?.phone || visit.property) && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {visit.customer?.phone && (
+                  <a
+                    href={`tel:${visit.customer.phone.replace(/\s/g, '')}`}
+                    className="inline-flex h-11 items-center rounded border border-line bg-rail px-4 text-sm font-medium text-graphite hover:border-signal"
+                  >
+                    Call {visit.customer.phone}
+                  </a>
+                )}
+                {visit.property && (
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(formatAddress(visit.property))}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex h-11 items-center rounded border border-line bg-rail px-4 text-sm font-medium text-graphite hover:border-signal"
+                  >
+                    Open in maps
+                  </a>
+                )}
+              </div>
+            )}
           </Card>
 
           {isLive(visit.status) && (
             <Card>
               <SectionTitle>Next step</SectionTitle>
-              <VisitProgress id={visit.id} status={visit.status} photosAvailable={mediaUploadsAvailable()} hasJob={!!visit.job} />
+              <VisitProgress
+                id={visit.id}
+                status={visit.status}
+                photosAvailable={mediaUploadsAvailable()}
+                hasJob={!!visit.job}
+              />
             </Card>
           )}
 
           {movable && (
             <Card>
-              <SectionTitle>Move or reassign</SectionTitle>
+              <div id="move" className="scroll-mt-24">
+                <SectionTitle>Move or reassign</SectionTitle>
+              </div>
               <RescheduleForm
                 id={visit.id}
                 version={visit.version}
-                technicians={technicians.map((t) => ({ id: t.id, label: t.id === session.userId ? `${t.name} (you)` : t.name }))}
+                technicians={technicians.map((t) => ({
+                  id: t.id,
+                  label: t.id === session.userId ? `${t.name} (you)` : t.name,
+                }))}
                 defaults={{
                   date: day,
                   time: localTimeString(visit.startsAt, tz),
@@ -158,22 +203,34 @@ export default async function VisitPage({ params }: { params: Promise<{ id: stri
           )}
         </div>
 
-        <aside>
-          <SectionTitle>History</SectionTitle>
-          <ol className="flex flex-col gap-3 border-l border-line pl-4 text-sm">
-            {visit.events.map((event) => (
-              <li key={event.id} className="relative">
-                <span aria-hidden="true" className="absolute -left-[1.3rem] top-1.5 h-2 w-2 rounded-full bg-signal" />
-                <p className="font-medium text-graphite">{EVENT_LABELS[event.type] ?? event.type}</p>
-                {event.note && <p className="text-graphite-soft">{event.note}</p>}
-                <p className="text-micro text-zinc-deep">
-                  {formatInZone(event.createdAt, tz, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
-                  {event.actorId ? ` · ${actors.find((a) => a.id === event.actorId)?.name ?? 'Someone'}` : ' · Doorlink'}
-                </p>
-              </li>
-            ))}
-          </ol>
-        </aside>
+        {visit.events.length > 0 && (
+          <aside>
+            <SectionTitle>History</SectionTitle>
+            <ol className="flex flex-col gap-3 border-l border-line pl-4 text-sm">
+              {visit.events.map((event) => (
+                <li key={event.id} className="relative">
+                  <span
+                    aria-hidden="true"
+                    className="absolute -left-[1.3rem] top-1.5 h-2 w-2 rounded-full bg-signal"
+                  />
+                  <p className="font-medium text-graphite">{EVENT_LABELS[event.type] ?? event.type}</p>
+                  {event.note && <p className="text-graphite-soft">{event.note}</p>}
+                  <p className="text-micro text-zinc-deep">
+                    {formatInZone(event.createdAt, tz, {
+                      day: 'numeric',
+                      month: 'short',
+                      hour: 'numeric',
+                      minute: '2-digit',
+                    })}
+                    {event.actorId
+                      ? ` · ${actors.find((a) => a.id === event.actorId)?.name ?? 'Someone'}`
+                      : ' · Doorlink'}
+                  </p>
+                </li>
+              ))}
+            </ol>
+          </aside>
+        )}
       </div>
     </div>
   )

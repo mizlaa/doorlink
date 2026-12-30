@@ -67,7 +67,7 @@ export type Block =
   /** Signature block. Each party gets name/position/signature/date. */
   | { kind: 'signature'; parties: string[] }
   /** The jurisdiction-aware legislation list. Rendered from the profile. */
-  | { kind: 'legislation'; lead: string }
+  | { kind: 'legislation'; lead: string; /** Work safety law alone, without employment and privacy. */ only?: 'safety' }
   /** The standard business-details block every document repeats. */
   | { kind: 'businessDetails' }
   /** The document-control block: number, version, dates, approvals. */

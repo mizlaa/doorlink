@@ -1,98 +1,151 @@
-import Link from 'next/link'
-import { getSession } from '@/lib/auth'
-import { can } from '@/lib/rbac'
-import { prisma } from '@/lib/prisma'
-import { isDatabaseUnreachable } from '@/lib/db-errors'
-import { Panel, PanelBody } from '@/components/ui/Panel'
+import type { Metadata } from 'next'
+import { BusinessStatus, DisputeStatus, ReportStatus, SupportStatus, VerificationStatus } from '@prisma/client'
+import { PageHeader, SectionTitle, StatTile } from '@/components/business/ui'
 import { NotConnected } from '@/components/ui/NotConnected'
+import { getSession } from '@/lib/auth'
+import { currentCatalogueScope } from '@/lib/catalogue-access'
+import { isDatabaseUnreachable } from '@/lib/db-errors'
+import { REVIEWABLE_STATUSES } from '@/lib/manuals/submission-policy'
 import { ACTIVE_JOB_STATUSES, QUOTABLE_LEAD_STATUSES } from '@/lib/marketplace'
+import { prisma } from '@/lib/prisma'
+import { can } from '@/lib/rbac'
+
+export const metadata: Metadata = { title: 'Admin' }
+
+interface Tile {
+  label: string
+  count: number
+  href: string
+}
+
+/** The queues only a person at Doorlink can clear, each with the same rule its own page uses. */
+async function waitingOnDoorlink(): Promise<Tile[]> {
+  const [businesses, technicians, disputes, reports, manuals, tickets] = await Promise.all([
+    prisma.businessProfile.count({ where: { status: BusinessStatus.PENDING } }),
+    prisma.technicianProfile.count({
+      where: { verificationStatus: { in: [VerificationStatus.SUBMITTED, VerificationStatus.IN_REVIEW] } },
+    }),
+    prisma.dispute.count({ where: { status: { in: [DisputeStatus.OPEN, DisputeStatus.IN_REVIEW] } } }),
+    prisma.report.count({ where: { status: { in: [ReportStatus.OPEN, ReportStatus.IN_REVIEW] } } }),
+    prisma.manualSubmission.count({ where: { status: { in: REVIEWABLE_STATUSES } } }),
+    prisma.supportTicket.count({ where: { status: SupportStatus.OPEN } }),
+  ])
+  return [
+    { label: 'Businesses to approve', count: businesses, href: '/admin/businesses' },
+    { label: 'Technicians to verify', count: technicians, href: '/admin/verification' },
+    { label: 'Open disputes', count: disputes, href: '/admin/disputes' },
+    { label: 'Open reports', count: reports, href: '/admin/reports' },
+    { label: 'Manuals to review', count: manuals, href: '/admin/manual-submissions' },
+    { label: 'Support requests', count: tickets, href: '/support/queue' },
+  ]
+}
 
 export default async function AdminOverviewPage() {
   const session = await getSession()
-  // The layout has already redirected anyone without catalogue:write, so
-  // a session exists here; what varies is whether it can also see the
-  // marketplace, which a manufacturer cannot.
-  const seesMarketplace = session ? can(session.role, 'lead:write:any') : false
+  // The layout has already turned away anyone without catalogue:write, so
+  // what varies here is whether they run Doorlink or one brand's products.
+  if (!session) return null
+  const runsDoorlink = can(session.role, 'admin:settings')
 
-  let catalogue: number[]
-  let marketplace: number[] = []
+  // A manufacturer's figures are about their own brand.
+  const scope = await currentCatalogueScope()
+  const brandId = scope.brandId ?? ''
+
+  let queue: Tile[]
+  let marketplace: Tile[]
+  let catalogue: Tile[]
   try {
-    ;[catalogue, marketplace] = await Promise.all([
-      Promise.all([
-        prisma.manufacturer.count(),
-        prisma.category.count(),
-        prisma.model.count(),
-        prisma.document.count(),
-        prisma.compatibility.count(),
-      ]),
-      seesMarketplace
+    ;[queue, marketplace, catalogue] = await Promise.all([
+      runsDoorlink ? waitingOnDoorlink() : [],
+      can(session.role, 'lead:write:any')
         ? Promise.all([
             prisma.lead.count({ where: { status: { in: QUOTABLE_LEAD_STATUSES } } }),
             prisma.job.count({ where: { status: { in: ACTIVE_JOB_STATUSES } } }),
+          ]).then(([requests, jobs]) => [
+            { label: 'Open requests', count: requests, href: '/admin/marketplace' },
+            { label: 'Active jobs', count: jobs, href: '/admin/marketplace' },
           ])
-        : Promise.resolve([]),
+        : [],
+      Promise.all([
+        prisma.manufacturer.count({ where: scope.admin ? undefined : { id: brandId } }),
+        prisma.model.count({ where: scope.admin ? undefined : { manufacturerId: brandId } }),
+        prisma.document.count({ where: scope.admin ? undefined : { manufacturerId: brandId } }),
+        prisma.category.count(),
+        prisma.compatibility.count(),
+      ]).then(([manufacturers, models, documents, categories, compatibility]) => [
+        {
+          label: scope.admin ? 'Manufacturers' : 'Your brand',
+          count: manufacturers,
+          href: '/admin/manufacturers',
+        },
+        { label: 'Models', count: models, href: '/admin/models' },
+        { label: 'Manuals and documents', count: documents, href: '/admin/manuals' },
+        ...(scope.admin
+          ? [
+              { label: 'Categories', count: categories, href: '/admin/categories' },
+              { label: 'Compatibility links', count: compatibility, href: '/admin/compatibility' },
+            ]
+          : []),
+      ]),
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="The catalogue database" reason="Can't load admin stats right now." />
+    return <NotConnected feature="Admin" reason="Can't load the numbers right now." />
   }
 
-  const [manufacturers, categories, models, documents, compatibility] = catalogue
-
-  const catalogueStats = [
-    { label: 'Manufacturers', count: manufacturers, href: '/admin/manufacturers' },
-    { label: 'Categories', count: categories, href: '/admin/categories' },
-    { label: 'Models', count: models, href: '/admin/models' },
-    { label: 'Documents', count: documents, href: null },
-    { label: 'Compatibility links', count: compatibility, href: '/admin/compatibility' },
-  ]
-
-  const marketplaceStats = seesMarketplace
-    ? [
-        { label: 'Open requests', count: marketplace[0], href: '/admin/marketplace' },
-        { label: 'Active jobs', count: marketplace[1], href: '/admin/marketplace' },
-      ]
-    : []
+  const waiting = queue.filter((tile) => tile.count > 0)
+  const clear = queue.filter((tile) => tile.count === 0)
 
   return (
-    <div className="flex flex-col gap-10">
-      <section>
-        <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-zinc-deep">Catalogue</h2>
-        <StatGrid stats={catalogueStats} />
-      </section>
-
-      {marketplaceStats.length > 0 && (
+    <div>
+      <PageHeader
+        title={runsDoorlink ? 'Admin' : 'Catalogue'}
+        subtitle={runsDoorlink ? undefined : 'Your brand, its products and their manuals.'}
+      />
+      <div className="flex flex-col gap-10">
+        {runsDoorlink && (
+          <section>
+            <SectionTitle>Needs you</SectionTitle>
+            {waiting.length > 0 ? (
+              <TileGrid tiles={waiting} attention />
+            ) : (
+              <p className="rounded-lg border border-line bg-rail px-4 py-4 text-sm text-graphite">
+                All caught up. Nothing is waiting on you.
+              </p>
+            )}
+            {waiting.length > 0 && clear.length > 0 && (
+              <p className="mt-3 text-sm text-graphite-soft">
+                Nothing waiting in: {clear.map((tile) => tile.label.toLowerCase()).join(', ')}.
+              </p>
+            )}
+          </section>
+        )}
+        {marketplace.length > 0 && (
+          <section>
+            <SectionTitle>Marketplace</SectionTitle>
+            <TileGrid tiles={marketplace} />
+          </section>
+        )}
         <section>
-          <h2 className="mb-4 text-sm font-semibold uppercase tracking-wide text-zinc-deep">
-            Marketplace
-          </h2>
-          <StatGrid stats={marketplaceStats} />
+          <SectionTitle>{runsDoorlink ? 'Catalogue' : 'Your products'}</SectionTitle>
+          <TileGrid tiles={catalogue} />
         </section>
-      )}
+      </div>
     </div>
   )
 }
 
-function StatGrid({ stats }: { stats: Array<{ label: string; count: number; href: string | null }> }) {
+function TileGrid({ tiles, attention = false }: { tiles: Tile[]; attention?: boolean }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {stats.map((stat) => (
-        <Panel key={stat.label}>
-          <PanelBody>
-            <p className="text-micro font-medium uppercase tracking-wide text-zinc-deep">{stat.label}</p>
-            <p className="mt-1 text-2xl font-semibold text-graphite">{stat.count}</p>
-            {stat.href ? (
-              <Link
-                href={stat.href}
-                className="mt-2 inline-block text-sm font-medium text-signal hover:text-signal-hover"
-              >
-                Manage →
-              </Link>
-            ) : (
-              <p className="mt-2 text-sm text-zinc-deep">Admin screen not built yet.</p>
-            )}
-          </PanelBody>
-        </Panel>
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {tiles.map((tile) => (
+        <StatTile
+          key={tile.label}
+          href={tile.href}
+          value={tile.count}
+          label={tile.label}
+          tone={attention ? 'attention' : 'neutral'}
+        />
       ))}
     </div>
   )

@@ -16,7 +16,7 @@ export function GateNotice({ gate }: { gate: WithheldGate }) {
       <div className="mx-auto max-w-2xl px-4 py-10">
         <NotConnected
           feature="This document"
-          reason="Your purchase could not be confirmed because the database is unreachable. This is not a statement that you have not bought it."
+          reason="If you’ve bought the pack, you still have it. Please try again in a few minutes."
         />
       </div>
     )

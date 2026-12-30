@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import type { BusinessStatus } from '@prisma/client'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { can } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
 import { businessCard, businessIsSubscribed, decodeBusinessKey, ruleOwnerWhere } from '@/lib/pricing/business'
@@ -22,6 +23,7 @@ const FILTERS: Array<{ id: BusinessStatus | 'ALL'; label: string }> = [
   { id: 'ALL', label: 'All' },
 ]
 
+const STATUS_LABELS = { PENDING: 'Awaiting approval', APPROVED: 'Approved', SUSPENDED: 'Suspended' } as const
 const TONE = { PENDING: 'caution', APPROVED: 'good', SUSPENDED: 'bad' } as const
 
 export default async function AdminBusinessesPage({
@@ -30,7 +32,7 @@ export default async function AdminBusinessesPage({
   searchParams: Promise<{ status?: string }>
 }) {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
   if (!can(session.role, 'admin:settings')) redirect('/admin')
   const wanted = (await searchParams).status
   const status = (FILTERS.find((f) => f.id === wanted)?.id ?? 'PENDING') as BusinessStatus | 'ALL'
@@ -56,7 +58,7 @@ export default async function AdminBusinessesPage({
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h2 className="text-lg font-semibold text-graphite">Businesses</h2>
+        <h1 className="text-2xl font-semibold tracking-tight text-graphite">Businesses</h1>
         <p className="mt-1 max-w-prose text-sm text-graphite-soft">
           Only approved businesses with an active subscription are quoted to customers and can take bookings.
           Suspending one hides it immediately; its existing jobs carry on.
@@ -67,7 +69,7 @@ export default async function AdminBusinessesPage({
           <Link
             key={filter.id}
             href={`/admin/businesses?status=${filter.id}`}
-            className={`rounded-full border px-3 py-1 ${filter.id === status ? 'border-signal bg-signal text-paper' : 'border-line bg-paper text-graphite'}`}
+            className={`inline-flex min-h-11 items-center rounded-full border px-4 ${filter.id === status ? 'border-signal bg-signal text-paper' : 'border-line bg-rail text-graphite hover:border-edge'}`}
           >
             {filter.label}
           </Link>
@@ -78,12 +80,12 @@ export default async function AdminBusinessesPage({
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map(({ profile, card, subscribed, prices }) => (
-            <li key={profile.id} className="rounded-lg border border-line bg-paper p-4">
+            <li key={profile.id} className="rounded-lg border border-line bg-rail p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 font-medium text-graphite">
                     {card?.name ?? profile.businessKey}
-                    <Badge tone={TONE[profile.status]}>{profile.status.toLowerCase()}</Badge>
+                    <Badge tone={TONE[profile.status]}>{STATUS_LABELS[profile.status]}</Badge>
                   </p>
                   <p className="mt-1 text-sm text-zinc-deep">
                     {subscribed ? 'Subscribed' : 'No active subscription'} · {prices} active price
@@ -99,7 +101,7 @@ export default async function AdminBusinessesPage({
                   {profile.statusNote && <p className="mt-1 text-sm text-graphite-soft">Note: {profile.statusNote}</p>}
                   <Link
                     href={`/businesses/${profile.businessKey}`}
-                    className="mt-1 inline-block text-sm font-medium text-signal hover:text-signal-hover"
+                    className="inline-flex min-h-11 items-center text-sm font-medium text-signal hover:text-signal-hover"
                   >
                     View profile
                   </Link>
@@ -110,16 +112,16 @@ export default async function AdminBusinessesPage({
                     name="note"
                     placeholder="Note to the business (optional)"
                     maxLength={500}
-                    className="h-9 w-56 rounded-md border border-line bg-paper px-2 text-sm"
+                    className="h-11 w-full rounded border border-edge/70 bg-rail px-3 text-base sm:w-56 sm:text-sm"
                     aria-label={`Note for ${card?.name ?? 'business'}`}
                   />
                   {profile.status !== 'APPROVED' && (
-                    <button name="status" value="APPROVED" className="h-9 rounded-md bg-signal px-3 text-sm font-semibold text-paper">
+                    <button name="status" value="APPROVED" className="h-11 rounded bg-signal px-3 text-sm font-semibold text-paper">
                       Approve
                     </button>
                   )}
                   {profile.status !== 'SUSPENDED' && (
-                    <button name="status" value="SUSPENDED" className="h-9 rounded-md border border-bad/40 px-3 text-sm font-semibold text-bad">
+                    <button name="status" value="SUSPENDED" className="h-11 rounded border border-bad/40 px-3 text-sm font-semibold text-bad">
                       Suspend
                     </button>
                   )}

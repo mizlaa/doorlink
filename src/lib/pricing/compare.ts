@@ -1,7 +1,7 @@
 import 'server-only'
 
 import { NotificationType, Prisma, type PricedProduct } from '@prisma/client'
-import type { DoorSpec } from '@/lib/configurator/options'
+import type { Design } from '@/lib/configurator/design'
 import { prisma } from '@/lib/prisma'
 import { makeReference } from '@/lib/reference'
 import { formatMoney } from '@/lib/money'
@@ -9,7 +9,7 @@ import { PROFILE_INCLUDE, profileKey, type FullBusinessProfile } from '@/lib/bus
 import { travelFeeFor } from '@/lib/business/coverage'
 import { accessoriesFor, accessoryLabel } from './accessories'
 import { businessCard, businessIsSubscribed, ruleOwnerWhere, toRuleTerms } from './business'
-import { matchRules, withExtras, type QuoteLine, type QuoteRequest, type UnavailableReason } from './engine'
+import { matchRules, quotableRules, withExtras, withoutGst, type QuoteLine, type QuoteRequest, type UnavailableReason } from './engine'
 import { notifyBusiness } from './notify'
 import { productLabel } from './products'
 
@@ -24,7 +24,7 @@ import { productLabel } from './products'
 export interface CompareInput {
   customerId: string
   customerFirstName: string
-  spec: DoorSpec
+  spec: Design
   request: QuoteRequest
   postcode: string
   suburb: string | null
@@ -57,14 +57,14 @@ export async function eligibleBusinesses(product: PricedProduct, postcode: strin
 
 /** The accessory and travel lines a business adds, and the accessories it has no price for. */
 export function extrasFor(
-  profile: Pick<FullBusinessProfile, 'accessories'>,
+  profile: Pick<FullBusinessProfile, 'accessories' | 'gstRegistered'>,
   wanted: string[],
   travelFeeCents: number
 ): { lines: QuoteLine[]; unpriced: string[] } {
   const lines: QuoteLine[] = []
   const unpriced: string[] = []
   for (const id of wanted) {
-    const priced = profile.accessories.find((a) => a.accessory === id)
+    const priced = quotableRules(profile.accessories, profile.gstRegistered).find((a) => a.accessory === id)
     if (priced) lines.push({ kind: 'accessory', label: accessoryLabel(id), amountCents: priced.priceCents, gst: priced.gst })
     else unpriced.push(id)
   }
@@ -79,7 +79,7 @@ export async function compareQuotes(input: CompareInput): Promise<string> {
   )
   const candidates = await eligibleBusinesses(request.product, input.postcode)
 
-  const issued: Array<{ key: ReturnType<typeof profileKey>; name: string; data: Prisma.AutomatedQuoteCreateWithoutComparisonInput; cheapest: number }> = []
+  const issued: Array<{ key: ReturnType<typeof profileKey>; name: string; gst: boolean; data: Prisma.AutomatedQuoteCreateWithoutComparisonInput; cheapest: number }> = []
   const unavailable: UnavailableBusiness[] = []
 
   for (const { profile, travelFeeCents } of candidates) {
@@ -87,7 +87,7 @@ export async function compareQuotes(input: CompareInput): Promise<string> {
     const card = await businessCard(key)
     if (!card) continue
     const rules = await prisma.pricingRule.findMany({ where: { ...ruleOwnerWhere(key), product: request.product, active: true } })
-    const result = matchRules(request, rules.map(toRuleTerms))
+    const result = matchRules(request, quotableRules(rules.map(toRuleTerms), profile.gstRegistered))
     if (!result.available) {
       unavailable.push({ businessKey: card.key, name: card.name, reason: result.reason })
       continue
@@ -95,10 +95,12 @@ export async function compareQuotes(input: CompareInput): Promise<string> {
     const extras = extrasFor(profile, wanted, travelFeeCents)
     const options = result.options
       .map((option) => withExtras(option, extras.lines))
+      .map((option) => (profile.gstRegistered ? option : withoutGst(option)))
       .sort((a, b) => a.totalIncGstCents - b.totalIncGstCents)
     issued.push({
       key,
       name: card.name,
+      gst: profile.gstRegistered,
       cheapest: options[0].totalIncGstCents,
       data: {
         reference: makeReference('QTE', 8),
@@ -174,7 +176,7 @@ export async function compareQuotes(input: CompareInput): Promise<string> {
         {
           type: NotificationType.LEAD_MATCHED,
           title: `New quote request: ${productLabel(request.product)} ${request.widthMm} × ${request.heightMm} mm`,
-          body: `${input.customerFirstName} in ${input.postcode} was quoted ${formatMoney(q.cheapest)} inc GST from your prices.`,
+          body: `${input.customerFirstName} in ${input.postcode} was quoted ${formatMoney(q.cheapest)}${q.gst ? ' inc GST' : ''} from your prices.`,
           href: '/pricing/quotes',
         },
         { email: false }

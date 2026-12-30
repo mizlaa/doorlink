@@ -22,7 +22,7 @@ function refresh() {
 
 /** GST, invoice terms, street address, time zone and what the public profile shows. Owner only. */
 export async function saveSettingsAction(_prev: SettingsState, form: FormData): Promise<SettingsState> {
-  const gate = await businessAction('OWNER')
+  const gate = await businessAction('OWNER', { withoutPlan: true })
   if (!gate.ok) return { error: gate.error }
   const { business, session } = gate
   const terms = Number(text(form, 'invoiceTermsDays'))
@@ -57,7 +57,7 @@ export async function saveSettingsAction(_prev: SettingsState, form: FormData): 
  * the logo they went out with.
  */
 export async function uploadLogoAction(_prev: SettingsState, form: FormData): Promise<SettingsState> {
-  const gate = await businessAction('OWNER')
+  const gate = await businessAction('OWNER', { withoutPlan: true })
   if (!gate.ok) return { error: gate.error }
   const file = await readImageFile(form.get('logo'))
   if (!file) return { error: 'Choose an image file.' }
@@ -72,7 +72,7 @@ export async function uploadLogoAction(_prev: SettingsState, form: FormData): Pr
 
 /** A logo made in the builder. The choices are validated; the SVG is drawn by us, never uploaded. */
 export async function saveBuiltLogoAction(_prev: SettingsState, form: FormData): Promise<SettingsState> {
-  const gate = await businessAction('OWNER')
+  const gate = await businessAction('OWNER', { withoutPlan: true })
   if (!gate.ok) return { error: gate.error }
   let raw: unknown
   try {
@@ -89,7 +89,7 @@ export async function saveBuiltLogoAction(_prev: SettingsState, form: FormData):
 }
 
 export async function removeLogoAction(_prev: SettingsState): Promise<SettingsState> {
-  const gate = await businessAction('OWNER')
+  const gate = await businessAction('OWNER', { withoutPlan: true })
   if (!gate.ok) return { error: gate.error }
   await prisma.businessProfile.update({ where: { id: gate.business.businessId }, data: { logoVersionId: null } })
   await audit({ actorId: gate.session.userId, action: 'business.logo.remove', entityType: 'BusinessProfile', entityId: gate.business.businessId })

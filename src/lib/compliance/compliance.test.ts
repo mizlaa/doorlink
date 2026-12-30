@@ -7,7 +7,10 @@ import {
   documentsBySection,
   findDocument,
 } from './catalogue'
-import { legislationFor, defaultRegulator, isFullySupported } from './jurisdiction'
+import { AU_STATES } from '../australia'
+import { legislationFor, STATE_LAW } from './jurisdiction'
+import { CORRECTIONS } from './corrections'
+import { CURRENT_EDITION, EDITIONS, findEdition } from './editions'
 import { checkLogoDataUri, MAX_LOGO_BYTES } from './logo'
 import { completeness, expiryWarnings, isValidAbn, normaliseAbn } from './profile'
 import { DEFAULT_COMPLIANCE_PRICE_CENTS, isValidPriceCents, purchaseReference } from './pricing'
@@ -57,17 +60,23 @@ describe('jurisdiction', () => {
     expect(list.items).toContain('Fair Work Act 2009 (Cth)')
   })
 
-  it('never presents NSW instruments to another state', () => {
-    for (const state of ['VIC', 'QLD', 'WA', 'SA', 'TAS', 'NT', 'ACT']) {
-      const list = legislationFor(state)
-      expect(list.items.join(' ')).not.toContain('(NSW)')
+  it('never presents one state’s instruments to another', () => {
+    const tag = { NSW: 'NSW', VIC: 'Vic', QLD: 'Qld', WA: 'WA', SA: 'SA', TAS: 'Tas', NT: 'NT', ACT: 'ACT' }
+    for (const state of AU_STATES) {
+      const law = STATE_LAW[state]
+      for (const name of [...law.safety, ...law.workersCompensation, ...law.discrimination]) expect(name).toContain(`(${tag[state]})`)
+      expect(legislationFor(state).items).toEqual(expect.arrayContaining(law.safety))
+      expect(legislationFor(state).gap).toBeNull()
+      expect(legislationFor(state).regulator).toBeTruthy()
+      expect(law.sources.length).toBeGreaterThan(0)
+      for (const source of law.sources) expect(source).toMatch(/^https:\/\/[a-z.]+\.gov\.au\//)
     }
   })
 
-  it('names what is missing rather than silently shortening the list', () => {
-    const list = legislationFor('VIC')
-    expect(list.gap).toBeTruthy()
-    expect(list.gap).toContain('VIC')
+  it('names a gap for a place it does not know', () => {
+    const list = legislationFor('Bali')
+    expect(list.gap).toContain('BALI')
+    expect(list.regulator).toBeNull()
   })
 
   it('still states the Commonwealth instruments, which do not vary', () => {
@@ -86,12 +95,40 @@ describe('jurisdiction', () => {
   it('is case and whitespace tolerant', () => {
     expect(legislationFor(' nsw ').gap).toBeNull()
   })
+})
 
-  it('names a regulator only where one is known', () => {
-    expect(defaultRegulator('NSW')).toBe('SafeWork NSW')
-    expect(defaultRegulator('VIC')).toBeNull()
-    expect(isFullySupported('VIC')).toBe(false)
-    expect(isFullySupported('NSW')).toBe(true)
+describe('editions', () => {
+  const everything = (edition?: string) =>
+    COMPLIANCE_DOCUMENTS.map((doc) => JSON.stringify(contentFor(doc.code, edition))).join('\n') +
+    AU_STATES.map((state) => JSON.stringify(legislationFor(state, edition))).join('\n')
+
+  it('no longer names the repealed NSW regulation, or the wrong standards', () => {
+    expect(everything()).not.toMatch(/Regulation 2017(?! \(Vic)|Regulation 2023|AS\/NZS 2616|AS\/NZS 4576/)
+    expect(everything()).toContain('Work Health and Safety Regulation 2025 (NSW)')
+  })
+
+  it('reprints the first edition exactly as it was issued', () => {
+    for (const doc of COMPLIANCE_DOCUMENTS) expect(contentFor(doc.code, '1')).toEqual(DOCUMENT_CONTENT[doc.code])
+    expect(legislationFor('NSW', '1').items).toContain('Work Health and Safety Regulation 2017 (NSW)')
+    expect(legislationFor('VIC', '1').gap).toContain('VIC')
+  })
+
+  it('applies every correction, and only to documents that exist', () => {
+    for (const correction of CORRECTIONS) {
+      expect(findEdition(correction.edition)).not.toBeNull()
+      expect(contentFor(correction.code)).not.toEqual(DOCUMENT_CONTENT[correction.code])
+      const text = JSON.stringify(contentFor(correction.code))
+      for (const [, to] of correction.replace ?? []) expect(text).toContain(to)
+    }
+  })
+
+  it('has a dated change log, newest first', () => {
+    expect(CURRENT_EDITION).toBe(EDITIONS[0])
+    expect(findEdition(undefined)).toBe(CURRENT_EDITION)
+    expect(findEdition('99')).toBeNull()
+    const dates = EDITIONS.map((edition) => edition.releasedOn)
+    expect([...dates].sort().reverse()).toEqual(dates)
+    for (const edition of EDITIONS) expect(edition.changes.length).toBeGreaterThan(0)
   })
 })
 
@@ -280,7 +317,7 @@ describe('document content', () => {
 
   it('keeps the caveats the source pack flags', () => {
     const importants = (code: string) =>
-      (DOCUMENT_CONTENT[code]?.blocks ?? []).filter((b) => b.kind === 'important')
+      (contentFor(code)?.blocks ?? []).filter((b) => b.kind === 'important')
 
     // Each of these is a point the source pack explicitly marks as
     // needing outside confirmation. Losing one in a redesign would be

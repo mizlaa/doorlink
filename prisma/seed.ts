@@ -10,7 +10,7 @@ import {
   PrismaClient,
   Role,
 } from '@prisma/client'
-import { seedInspectionTemplates } from '../src/lib/inspections/seed-templates'
+import { installReferenceData } from '../src/lib/reference-data'
 
 const prisma = new PrismaClient()
 
@@ -341,16 +341,15 @@ async function main() {
     },
   })
 
-  // The Doorlink-supplied inspection templates. Unlike everything above
-  // these are not demo data — they are the questions the engine asks,
-  // and the feature does not work without them. Idempotent, so running
-  // the seed again neither duplicates nor overwrites them.
-  const templates = await seedInspectionTemplates(prisma)
+  // Not demo data: the services, trade plan, fee rate and inspection
+  // checklists the app needs. Every live install gets the same rows from
+  // `npm run db:deploy`. Only missing ones are added.
+  const added = await installReferenceData(prisma)
 
   console.log(
     `Seed complete for ${customer.email}, ${technicianUser.email}, ${supplierUser.email}, ` +
       `${manufacturerUser.email}, ${adminUser.email}: 3 manufacturers, 4 categories, 5 models — all DataSource.DEMO. ` +
-      `${templates} inspection template(s) installed.`
+      `Added ${added.categories} services and ${added.checklists} inspection checklists.`
   )
 }
 

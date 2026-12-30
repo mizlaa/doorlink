@@ -8,7 +8,7 @@ import type { LineKindId } from '@/lib/invoices/money'
 import { jobPaidCents, loadInvoice } from '@/lib/invoices/service'
 import { prisma } from '@/lib/prisma'
 import { addDays, localDateString } from '@/lib/timezone'
-import { Card, Notice, PageHeader } from '@/components/business/ui'
+import { Card, PageHeader } from '@/components/business/ui'
 import { Steps } from '../../Steps'
 import { EditForm } from './EditForm'
 
@@ -46,11 +46,6 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
         }
       />
       <Steps current={2} />
-      {brand.gstRegistered && !gstRegistered && (
-        <div className="mb-4">
-          <Notice tone="warn">You’re marked as registered for GST, but there’s no valid ABN on file. Add it in Settings before issuing, or this invoice can’t carry GST.</Notice>
-        </div>
-      )}
       <Card>
         <EditForm
           id={invoice.id}
@@ -59,6 +54,7 @@ export default async function EditInvoicePage({ params }: { params: Promise<{ id
           dueDate={invoice.dueDate ? localDateString(invoice.dueDate, business.timezone) : addDays(today, brand.invoiceTermsDays)}
           notes={invoice.notes ?? ''}
           paidCents={paidCents}
+          abnMissing={brand.gstRegistered && !gstRegistered}
           termsHint={brand.invoiceTermsDays === 0 ? 'Your terms: due on receipt.' : `Your terms: ${brand.invoiceTermsDays} days.`}
           lines={invoice.lines.map((line) => ({
             kind: line.kind as LineKindId,

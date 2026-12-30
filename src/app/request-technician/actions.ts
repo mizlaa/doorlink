@@ -10,7 +10,8 @@ import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { makeReference } from '@/lib/reference'
 import { toMinorUnits } from '@/lib/money'
 
-export type RequestFormState = { error?: string }
+/** `field` says which answer was turned down, so the form can open that step. */
+export type RequestFormState = { error?: string; field?: string }
 
 const URGENCIES = ['EMERGENCY', 'URGENT', 'STANDARD', 'FLEXIBLE'] as const
 
@@ -69,7 +70,8 @@ export async function createLeadAction(
   })
 
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? 'Check the form and try again.' }
+    const issue = parsed.error.issues[0]
+    return { error: issue?.message ?? 'Check the form and try again.', field: issue?.path[0]?.toString() }
   }
 
   const session = await getSession()
@@ -102,9 +104,29 @@ export async function createLeadAction(
     })
     reference = lead.reference
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'The request database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t post your job just now. Please try again in a few minutes.' }
     throw error
   }
 
   redirect(`/request-technician/thanks?ref=${encodeURIComponent(reference)}`)
+}
+
+/**
+ * Adds a job posted while signed out to the account of the person who
+ * posted it, so they can see the quotes. It takes both the reference and
+ * the same email address, and never moves a job that already has an owner.
+ */
+export async function followJobAction(formData: FormData): Promise<void> {
+  const reference = String(formData.get('ref') ?? '')
+  const back = `/request-technician/thanks?ref=${encodeURIComponent(reference)}`
+  const session = await getSession()
+  if (!session) redirect(`/sign-in?next=${encodeURIComponent(back)}`)
+  const limited = await limitFor('publicForm')
+  if (!limited.ok) redirect(back)
+  await prisma.lead.updateMany({
+    where: { reference, customerId: null, email: session.email.toLowerCase() },
+    data: { customerId: session.userId },
+  })
+  const lead = await prisma.lead.findFirst({ where: { reference, customerId: session.userId }, select: { id: true } })
+  redirect(lead ? `/my-requests/${lead.id}` : back)
 }

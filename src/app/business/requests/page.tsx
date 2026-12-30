@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { parseSpec } from '@/lib/configurator/options'
+import { parseDesign } from '@/lib/configurator/design'
 import { businessPage } from '@/lib/business/guard'
 import { prisma } from '@/lib/prisma'
 import { preferredTimesLabel } from '@/lib/requests/measure'
@@ -30,7 +30,7 @@ export default async function RequestsPage() {
     <>
       <PageHeader
         title="Requests"
-        subtitle="Customers asking for an on-site measure. The first company to accept gets the job, with the design and address attached."
+        subtitle="Customers asking for a free on-site measure. The first company to accept gets the job, with the design and address attached."
       />
 
       <section className="mb-10">
@@ -50,7 +50,7 @@ export default async function RequestsPage() {
                       {request.reference} · received {formatInZone(request.createdAt, business.timezone, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
                     </p>
                   </div>
-                  <DesignSummary spec={parseSpec(request.spec)} compact />
+                  <DesignSummary spec={parseDesign(request.spec)} compact />
                   <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
                     <div className="flex gap-2">
                       <dt className="text-zinc-deep">Customer</dt>
@@ -69,7 +69,8 @@ export default async function RequestsPage() {
                       </div>
                     )}
                   </dl>
-                  <p className="mt-2 text-micro text-zinc-deep">The street address and phone number are shared when you accept.</p>
+                  <p className="mt-3 text-sm font-medium text-graphite">This visit is free for the customer.</p>
+                  <p className="mt-1 text-micro text-zinc-deep">The street address and phone number are shared when you accept.</p>
                   <RequestButtons requestId={request.id} />
                 </Card>
               </li>

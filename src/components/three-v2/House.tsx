@@ -1,9 +1,10 @@
 'use client'
 
-import { memo, useMemo } from 'react'
+import { memo, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import type { HouseMaterials } from './materials'
+import { reflect, type HouseMaterials } from './materials'
 import { MergeStatic } from './merge'
+import { useGeometry } from './mesh'
 import { extrudeUV, hipRoof, placeAlong, wallWithOpenings, worldBox } from './geometry'
 
 /**
@@ -17,7 +18,8 @@ import { extrudeUV, hipRoof, placeAlong, wallWithOpenings, worldBox } from './ge
 export const WALL_T = 0.25
 const EAVE = 0.45
 const PITCH = 22.5
-const underside = new THREE.MeshStandardMaterial({ color: '#f4f3ef', side: THREE.BackSide, roughness: 0.9 })
+const underside = reflect(new THREE.MeshStandardMaterial({ color: '#f4f3ef', side: THREE.BackSide, roughness: 0.9 }), 0.08)
+const windowBacking = new THREE.MeshStandardMaterial({ color: '#2c3236', roughness: 0.6 })
 
 export interface HouseLayout {
   doorW: number
@@ -63,7 +65,7 @@ function Box({
   cast?: boolean
   receive?: boolean
 }) {
-  const geometry = useMemo(() => worldBox(...args), [args[0], args[1], args[2]])
+  const geometry = useGeometry(() => worldBox(...args), [args[0], args[1], args[2]])
   return <mesh geometry={geometry} material={material} position={position} rotation={rotation} castShadow={cast} receiveShadow={receive} />
 }
 
@@ -114,6 +116,7 @@ function RoofEdge({
     [W, D, skip]
   )
   const gutters = useMemo(() => edges.map((e) => gutterGeometry(e.length + 0.02)), [edges])
+  useEffect(() => () => gutters.forEach((g) => g.dispose()), [gutters])
   return (
     <group position={[0, y, 0]}>
       {edges.map((e, i) => (
@@ -138,6 +141,7 @@ function RoofEdge({
 /** Hipped tile roof with mortar-bedded ridge and hip capping. */
 function TileRoof({ width, depth, y, m }: { width: number; depth: number; y: number; m: HouseMaterials }) {
   const roof = useMemo(() => hipRoof(width + EAVE * 2, depth + EAVE * 2, PITCH), [width, depth])
+  useEffect(() => () => roof.geometry.dispose(), [roof])
   const caps = useMemo(() => {
     const lines = [...roof.hips, ...(roof.ridge ? [roof.ridge] : [])]
     return lines.map(([a, b]) => {
@@ -145,9 +149,7 @@ function TileRoof({ width, depth, y, m }: { width: number; depth: number; y: num
       return [a.clone().add(lift), b.clone().add(lift)] as const
     })
   }, [roof])
-  const capGeometry = useMemo(() => {
-    return new THREE.CylinderGeometry(0.13, 0.13, 1, 10, 1, false, -Math.PI / 2, Math.PI)
-  }, [])
+  const capGeometry = useGeometry(() => new THREE.CylinderGeometry(0.13, 0.13, 1, 10, 1, false, -Math.PI / 2, Math.PI), [])
   return (
     <group position={[0, y, 0]}>
       <mesh geometry={roof.geometry} material={m.roof} castShadow receiveShadow />
@@ -219,9 +221,8 @@ export function WindowUnit({
       )}
       {/* Curtains behind the glass (or a dark backing on a surface window) */}
       {surface ? (
-        <mesh position={[w / 2, h / 2, 0.006]}>
+        <mesh position={[w / 2, h / 2, 0.006]} material={windowBacking}>
           <planeGeometry args={[w - f, h - f]} />
-          <meshStandardMaterial color="#2c3236" roughness={0.6} />
         </mesh>
       ) : (
         <mesh position={[w / 2, h / 2, -0.45]} material={m.curtain}>
@@ -268,16 +269,15 @@ function EntryDoor({ m }: { m: HouseMaterials }) {
 
 export const House = memo(function House({ layout, m }: { layout: HouseLayout; m: HouseMaterials }) {
   const { doorW, doorH, garageW, garageD, garageH, houseW, houseD, houseH, houseFront } = layout
-  const garageFront = useMemo(
+  const garageFront = useGeometry(
     () => wallWithOpenings(garageW, garageH, WALL_T, [{ x: (garageW - doorW) / 2, y: 0, w: doorW, h: doorH }]),
     [garageW, garageH, doorW, doorH]
   )
   const win1 = { x: 1.3, y: 0.95, w: 2.1, h: 1.5 }
   const win2 = { x: 4.3, y: 0.65, w: 2.6, h: 1.8 }
   const entry = { x: houseW - 2.55, y: 0, w: 1.45, h: 2.34 }
-  const houseFrontWall = useMemo(
+  const houseFrontWall = useGeometry(
     () => wallWithOpenings(houseW, houseH, WALL_T, [win1, win2, entry]),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [houseW, houseH]
   )
   const houseX0 = -garageW / 2 - houseW

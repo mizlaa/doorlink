@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { AiVerdict, ScanState } from '@prisma/client'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { can } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
@@ -29,7 +30,7 @@ function bytes(size: number): string {
 
 export default async function ManualSubmissionsPage() {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
   if (!can(session.role, 'manual:review')) redirect('/admin')
 
   let queue
@@ -60,7 +61,7 @@ export default async function ManualSubmissionsPage() {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="Manual submissions" reason="Can't reach the database right now." />
+    return <NotConnected feature="Manual submissions" />
   }
 
   // Signed, short-lived, and minted per render. An unapproved upload has
@@ -78,7 +79,7 @@ export default async function ManualSubmissionsPage() {
   return (
     <div className="flex flex-col gap-10">
       <section>
-        <h2 className="text-lg font-semibold text-graphite">Waiting for review ({queue.length})</h2>
+        <h1 className="text-2xl font-semibold tracking-tight text-graphite">Waiting for review ({queue.length})</h1>
         <p className="mt-1 max-w-prose text-sm text-graphite-soft">
           Approving puts a manual in front of technicians working on live equipment. The automated check
           below is a first pass at spotting the obviously wrong — it has not decided anything, and a
@@ -94,7 +95,7 @@ export default async function ManualSubmissionsPage() {
           {queue.map((submission) => {
             const preview = previews.get(submission.id) ?? null
             return (
-              <article key={submission.id} className="rounded border border-line bg-paper p-5">
+              <article key={submission.id} className="rounded border border-line bg-rail p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h3 className="font-semibold text-graphite">
@@ -219,7 +220,7 @@ export default async function ManualSubmissionsPage() {
             {decided.map((submission) => (
               <li
                 key={submission.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded border border-line bg-paper px-4 py-3 text-sm"
+                className="flex flex-wrap items-center justify-between gap-2 rounded border border-line bg-rail px-4 py-3 text-sm"
               >
                 <span className="text-graphite">
                   {submission.manufacturerName} {submission.productName}

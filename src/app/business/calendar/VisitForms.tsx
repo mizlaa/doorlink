@@ -5,6 +5,7 @@ import { APPOINTMENT_KINDS, DURATIONS, durationLabel, nextAction } from '@/lib/a
 import { keepValuesOnSubmit } from '@/lib/keep-form-values'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select, Textarea } from '@/components/ui/Field'
+import { PhotoPicker } from '@/components/uploads/PhotoPicker'
 import { bookAction, cancelVisitAction, moveVisitAction, rescheduleAction, type CalendarState } from './actions'
 
 const initial: CalendarState = {}
@@ -42,13 +43,15 @@ function WhenFields({ defaults, technicians }: { defaults: { date: string; time:
   return (
     <>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <Field label="Date" htmlFor="date">
-          <Input id="date" name="date" type="date" required defaultValue={defaults.date} />
-        </Field>
+        <div className="col-span-2 sm:col-span-1">
+          <Field label="Date" htmlFor="date">
+            <Input id="date" name="date" type="date" required defaultValue={defaults.date} />
+          </Field>
+        </div>
         <Field label="Start" htmlFor="time">
           <Input id="time" name="time" type="time" required step={300} defaultValue={defaults.time} />
         </Field>
-        <div className="col-span-2 sm:col-span-1">
+        <div>
           <Field label="Length" htmlFor="duration">
             <Select id="duration" name="duration" defaultValue={String(defaults.duration)}>
               {[...new Set([...DURATIONS, defaults.duration])].sort((a, b) => a - b).map((minutes) => (
@@ -79,13 +82,17 @@ export function BookingForm({
   customers,
   technicians,
   defaults,
+  submissionKey,
 }: {
   jobs: Array<Option & { customerId: string | null; hint: string }>
   customers: Option[]
   technicians: Option[]
   defaults: { jobId: string; customerId: string; date: string; time: string; technicianId: string; kind: string }
+  /** Sent with the form, so sending it twice books one visit. */
+  submissionKey: string
 }) {
   const [state, formAction, pending] = useActionState(bookAction, initial)
+  const [key] = useState(submissionKey)
   const [jobId, setJobId] = useState(defaults.jobId)
   const [kind, setKind] = useState(defaults.kind)
   const [duration, setDuration] = useState(APPOINTMENT_KINDS.find((k) => k.id === defaults.kind)?.minutes ?? 60)
@@ -100,6 +107,7 @@ export function BookingForm({
 
   return (
     <form action={formAction} onSubmit={keepValuesOnSubmit(formAction)} className="flex flex-col gap-5">
+      <input type="hidden" name="submissionKey" value={key} />
       <Field label="Job" htmlFor="jobId" hint={job?.hint ?? 'Linking a job carries its customer, address and design to the visit.'}>
         <Select id="jobId" name="jobId" value={jobId} onChange={(event) => setJobId(event.target.value)}>
           <option value="">No job (a one-off visit)</option>
@@ -129,7 +137,7 @@ export function BookingForm({
           {APPOINTMENT_KINDS.map((k) => (
             <label
               key={k.id}
-              className="cursor-pointer rounded-full border border-line bg-paper px-3.5 py-2 text-sm text-graphite has-[:checked]:border-signal has-[:checked]:bg-signal has-[:checked]:text-paper has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal"
+              className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-edge/60 bg-rail px-4 text-sm text-graphite has-[:checked]:border-signal has-[:checked]:bg-signal has-[:checked]:text-paper has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal"
             >
               <input
                 type="radio"
@@ -252,7 +260,7 @@ export function VisitProgress({ id, status, photosAvailable, hasJob }: { id: str
           </Field>
           {hasJob && photosAvailable && (
             <Field label="Photos (optional, up to 6)" htmlFor={`photos-${id}`}>
-              <Input id={`photos-${id}`} name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple capture="environment" className="h-auto py-2" />
+              <PhotoPicker id={`photos-${id}`} name="photos" max={6} sending={pending} />
             </Field>
           )}
         </>

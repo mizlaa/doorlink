@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { LeadStatus, QuoteStatus } from '@prisma/client'
+import { readAcceptance } from '@/lib/legal/acceptance'
 import { prisma } from '@/lib/prisma'
 import { getSession, type Session } from '@/lib/auth'
 import { requireSession, RbacError } from '@/lib/rbac'
@@ -29,18 +30,26 @@ export async function acceptQuoteAction(
 
   const quoteId = String(formData.get('quoteId') ?? '')
   if (!quoteId) return { error: 'Missing quote.' }
+  const shownAmountCents = Number(formData.get('shownAmountCents') || NaN)
+  if (!Number.isInteger(shownAmountCents)) return { error: 'Refresh the page to see the current price, then accept it.' }
+  const acceptance = readAcceptance(formData, 'hire')
+  if (!acceptance.ok) return { error: acceptance.error }
 
   let jobId: string
   try {
     // All the consequential work — accepting one quote, declining the
     // rest, assigning the lead, creating the job and its transaction —
     // happens inside a single transaction in acceptQuote().
-    const result = await acceptQuote(quoteId, session.userId)
-    if ('error' in result) return { error: result.error }
+    const result = await acceptQuote(quoteId, session.userId, shownAmountCents, acceptance.accepted)
+    if ('error' in result) {
+      // Shows the price as it stands now, next to the message about it.
+      revalidatePath('/my-requests', 'layout')
+      return { error: result.error }
+    }
     jobId = result.job.id
   } catch (error) {
     if (isRecordNotFound(error)) return { error: 'Quote not found.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -84,7 +93,7 @@ export async function cancelRequestAction(
     ])
   } catch (error) {
     if (isRecordNotFound(error)) return { error: 'Request not found.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 

@@ -1,14 +1,17 @@
 import 'server-only'
 
 import { AppointmentKind, AppointmentStatus, JobStatus, NotificationType, Prisma, TransactionStatus } from '@prisma/client'
-import { assignableTechnicians, roleAtLeast, type BusinessContext } from '@/lib/business/access'
+import { assignableTechnicians, businessContextById, roleAtLeast, type BusinessContext } from '@/lib/business/access'
+import { linkJob } from '@/lib/business/links'
+import { ensureBusinessProfile } from '@/lib/business/profile'
+import { jobTitle } from '@/lib/jobs/title'
 import { AUTO_COMPLETE_DAYS } from '@/lib/marketplace'
 import { notify } from '@/lib/notifications'
 import { notifyCustomer } from '@/lib/pricing/notify'
 import { prisma } from '@/lib/prisma'
 import { makeReference } from '@/lib/reference'
-import { formatTimeRange, formatWhen } from '@/lib/timezone'
-import { canMove, isLive, KIND_LABELS, LIVE_STATUSES, slotFromForm, withinWorkingHours, type AppointmentKindId } from './rules'
+import { formatTimeRange, formatWhen, localDateString } from '@/lib/timezone'
+import { APPOINTMENT_KINDS, canMove, isLive, KIND_LABELS, LIVE_STATUSES, slotFromForm, withinWorkingHours, type AppointmentKindId } from './rules'
 
 /**
  * Booking, moving and finishing visits.
@@ -41,9 +44,17 @@ export interface BookingInput {
   durationMinutes: number
   /** The booker has seen the warnings and wants it anyway. */
   confirmWarnings: boolean
+  /** Worked out from the form (see lib/submission), so sending it twice books one visit. */
+  id?: string | null
+  /** Refuse when the job already has a visit coming up. */
+  onlyIfNone?: boolean
 }
 
 const LIVE = LIVE_STATUSES as AppointmentStatus[]
+
+/** Jobs that are over: nobody should be sent to, or reminded of, a visit on one. */
+const OVER: JobStatus[] = [JobStatus.CANCELLED, JobStatus.DECLINED, JobStatus.BUSINESS_COMPLETED, JobStatus.COMPLETED]
+export const VISIT_STILL_ON = { OR: [{ jobId: null }, { job: { status: { notIn: OVER } } }] } satisfies Prisma.AppointmentWhereInput
 
 class Clash extends Error {
   constructor(public detail: string) {
@@ -143,6 +154,12 @@ export async function syncJobWithAppointments(tx: Tx, jobId: string, actorId: st
 
 export async function bookAppointment(context: BusinessContext, actorId: string, input: BookingInput): Promise<BookingResult> {
   if (!roleAtLeast(context.role, 'MANAGER')) return { ok: false, code: 'invalid', error: 'Only the owner or a manager can book visits.' }
+  const sameForm = async (): Promise<BookingResult | null> => {
+    const first = input.id ? await prisma.appointment.findFirst({ where: { id: input.id, businessId: context.businessId }, select: { id: true, reference: true } }) : null
+    return first && { ok: true, ...first }
+  }
+  const already = await sameForm()
+  if (already) return already
   const slot = slotFromForm(input.date, input.time, input.durationMinutes, context.timezone)
   if (!slot.ok) return { ok: false, code: 'invalid', error: slot.error }
   const title = input.title.trim().slice(0, 140)
@@ -158,13 +175,18 @@ export async function bookAppointment(context: BusinessContext, actorId: string,
 
   try {
     const created = await prisma.$transaction(async (tx) => {
+      if (input.onlyIfNone && input.jobId) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`job-visit:${input.jobId}`}))`
+        if (await tx.appointment.count({ where: { jobId: input.jobId, status: { in: LIVE } } })) throw new Stale()
+      }
       if (input.technicianId) {
         await lockTechnician(tx, input.technicianId)
-        const clash = await findClash(tx, input.technicianId, slot.startsAt, slot.endsAt)
+        const clash = await findClash(tx, input.technicianId, slot.startsAt, slot.endsAt, input.id ?? undefined)
         if (clash) throw new Clash(`${clash.title}, ${formatWhen(clash.startsAt, clash.timezone)} (${clash.reference})`)
       }
       const appointment = await tx.appointment.create({
         data: {
+          ...(input.id ? { id: input.id } : {}),
           reference: makeReference('APT'),
           businessId: context.businessId,
           jobId: input.jobId,
@@ -187,6 +209,11 @@ export async function bookAppointment(context: BusinessContext, actorId: string,
     await announce(context, created.id, 'booked', actorId)
     return { ok: true, id: created.id, reference: created.reference }
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      const first = await sameForm()
+      if (first) return first
+    }
+    if (error instanceof Stale) return { ok: false, code: 'stale', error: 'A visit was just booked for this job. Refresh to see it.' }
     if (error instanceof Clash) return { ok: false, code: 'clash', error: `That technician is already booked then: ${error.detail}.` }
     if (isExclusionViolation(error)) return { ok: false, code: 'clash', error: 'That technician was just booked for that time by someone else.' }
     throw error
@@ -267,6 +294,117 @@ export async function rescheduleAppointment(context: BusinessContext, actorId: s
   }
 }
 
+/**
+ * Sets the time on a job by booking its visit, or by moving the one it
+ * has: the calendar is the only place a job's time is kept. The caller has
+ * already checked this person may schedule the job. `date` and `time` are
+ * in the business's own time zone.
+ */
+export async function scheduleJobVisit(jobId: string, actorId: string, when: { date: string; time: string }): Promise<BookingResult> {
+  const context = await jobBusiness(jobId)
+  if (!context) return { ok: false, code: 'invalid', error: 'This job has no business to book it with yet.' }
+  const job = await prisma.job.findUniqueOrThrow({
+    where: { id: jobId },
+    select: {
+      title: true,
+      description: true,
+      reference: true,
+      agreedPriceCents: true,
+      lead: { select: { title: true } },
+      automatedQuote: { select: { product: true, widthMm: true, heightMm: true } },
+      appointments: { where: { status: { in: LIVE } }, orderBy: { startsAt: 'asc' }, take: 1 },
+      _count: { select: { appointments: true } },
+    },
+  })
+  const [visit] = job.appointments
+  if (visit)
+    return rescheduleAppointment(context, actorId, {
+      id: visit.id,
+      version: visit.version,
+      technicianId: visit.technicianId,
+      ...when,
+      durationMinutes: Math.round((visit.endsAt.getTime() - visit.startsAt.getTime()) / 60_000),
+      notes: visit.notes,
+      confirmWarnings: true,
+    })
+  const technicians = await assignableTechnicians(context)
+  // The same choice the calendar's own form starts with.
+  const kind: AppointmentKindId = job.agreedPriceCents !== null || job._count.appointments > 0 ? 'INSTALL' : 'MEASURE'
+  return bookAppointment(context, actorId, {
+    jobId,
+    customerId: null,
+    propertyId: null,
+    technicianId: technicians.length === 1 ? technicians[0].id : null,
+    kind,
+    title: `${KIND_LABELS[kind]}: ${jobTitle(job)}`,
+    notes: null,
+    ...when,
+    durationMinutes: APPOINTMENT_KINDS.find((k) => k.id === kind)?.minutes ?? 60,
+    confirmWarnings: true,
+    onlyIfNone: true,
+  })
+}
+
+/** The business a job is with, linking an older job to it first if needed. */
+async function jobBusiness(jobId: string): Promise<BusinessContext | null> {
+  const find = () => prisma.job.findUnique({ where: { id: jobId }, select: { businessId: true, organizationId: true, workerId: true } })
+  let job = await find()
+  if (job && !job.businessId) {
+    const key = job.organizationId ? { kind: 'organization' as const, id: job.organizationId } : job.workerId ? { kind: 'user' as const, id: job.workerId } : null
+    if (!key) return null
+    await ensureBusinessProfile(key)
+    await prisma.$transaction((tx) => linkJob(tx, jobId))
+    job = await find()
+  }
+  return job?.businessId ? businessContextById(job.businessId, 'MANAGER') : null
+}
+
+/** A cancelled job's visits leave the calendar with it, and its technicians are told. */
+export async function cancelJobVisits(tx: Tx, jobId: string, actorId: string | null, reason: string): Promise<void> {
+  await cancelVisits(tx, await liveVisits(tx, jobId), actorId, reason, 'The job was cancelled.')
+}
+
+/**
+ * Finished work closes the job's visits too: today's and earlier ones
+ * happened, and one booked for a later day is no longer needed.
+ */
+export async function finishJobVisits(tx: Tx, jobId: string, actorId: string | null): Promise<void> {
+  const now = new Date()
+  const visits = await liveVisits(tx, jobId)
+  const later = visits.filter((v) => v.status === AppointmentStatus.BOOKED && localDateString(v.startsAt, v.timezone) > localDateString(now, v.timezone))
+  await completeVisits(tx, visits.filter((v) => !later.includes(v)), actorId, 'The work was marked finished.')
+  await cancelVisits(tx, later, actorId, 'The work was finished before this visit.', 'The work is already finished.')
+}
+
+/** Pricing a job says its measure has been done, whether or not anyone pressed "Complete" on the visit. */
+export async function finishJobMeasures(tx: Tx, jobId: string, actorId: string): Promise<void> {
+  const visits = await liveVisits(tx, jobId)
+  await completeVisits(tx, visits.filter((v) => v.kind === AppointmentKind.MEASURE && v.startsAt <= new Date()), actorId, 'The price was set.')
+}
+
+const liveVisits = (tx: Tx, jobId: string) =>
+  tx.appointment.findMany({ where: { jobId, status: { in: LIVE } }, select: { id: true, title: true, kind: true, status: true, technicianId: true, startsAt: true, timezone: true } })
+type LiveVisit = Awaited<ReturnType<typeof liveVisits>>[number]
+
+async function completeVisits(tx: Tx, visits: LiveVisit[], actorId: string | null, note: string): Promise<void> {
+  for (const visit of visits) {
+    await tx.appointment.update({ where: { id: visit.id }, data: { status: AppointmentStatus.COMPLETED, completedAt: new Date(), version: { increment: 1 } } })
+    await tx.appointmentEvent.create({ data: { appointmentId: visit.id, type: 'COMPLETED', actorId, note } })
+  }
+}
+
+async function cancelVisits(tx: Tx, visits: LiveVisit[], actorId: string | null, reason: string, note: string): Promise<void> {
+  for (const visit of visits) {
+    await tx.appointment.update({
+      where: { id: visit.id },
+      data: { status: AppointmentStatus.CANCELLED, cancelledAt: new Date(), cancelReason: reason, version: { increment: 1 } },
+    })
+    await tx.appointmentEvent.create({ data: { appointmentId: visit.id, type: 'CANCELLED', actorId, note } })
+    if (visit.technicianId && visit.technicianId !== actorId)
+      await notify({ userId: visit.technicianId, type: NotificationType.APPOINTMENT, title: `Visit cancelled: ${visit.title}`, body: `${formatWhen(visit.startsAt, visit.timezone)}. ${note}`, href: '/today' }, tx)
+  }
+}
+
 export async function cancelAppointment(context: BusinessContext, actorId: string, id: string, reason: string): Promise<{ ok: boolean; error?: string }> {
   if (!roleAtLeast(context.role, 'MANAGER')) return { ok: false, error: 'Only the owner or a manager can cancel visits.' }
   const text = reason.trim().slice(0, 500)
@@ -303,7 +441,7 @@ export async function moveAppointment(
 ): Promise<{ ok: boolean; error?: string }> {
   const appointment = await prisma.appointment.findFirst({
     where: { id, businessId: context.businessId },
-    include: { job: { select: { id: true, status: true, reference: true, customerId: true, workerId: true } } },
+    include: { job: { select: { id: true, status: true, reference: true, customerId: true, workerId: true, agreedPriceCents: true } } },
   })
   if (!appointment) return { ok: false, error: 'Visit not found.' }
   // A technician works their own visits; the office can move any.
@@ -351,9 +489,12 @@ export async function moveAppointment(
         await tx.jobStatusEvent.create({ data: { jobId: job.id, fromStatus: JobStatus.IN_PROGRESS, toStatus: JobStatus.BUSINESS_COMPLETED, actorId: actor.userId, note: 'Work completed on site.' } })
         jobBusinessCompleted = true
       } else if (!jobDone && current === JobStatus.IN_PROGRESS) {
-        // A measure is done; the job goes back to waiting for its price.
-        await tx.job.update({ where: { id: job.id }, data: { status: JobStatus.ACCEPTED, scheduledAt: null } })
-        await tx.jobStatusEvent.create({ data: { jobId: job.id, fromStatus: JobStatus.IN_PROGRESS, toStatus: JobStatus.ACCEPTED, actorId: actor.userId, note: 'Measure completed. Awaiting price.' } })
+        // A measure is done; the job goes back to waiting for its price, or for its next visit when it has one.
+        const paid = await tx.transaction.count({ where: { jobId: job.id, status: TransactionStatus.PAID } })
+        const back = paid > 0 ? JobStatus.PAYMENT_CONFIRMED : JobStatus.ACCEPTED
+        await tx.job.update({ where: { id: job.id }, data: { status: back, scheduledAt: null } })
+        await tx.jobStatusEvent.create({ data: { jobId: job.id, fromStatus: JobStatus.IN_PROGRESS, toStatus: back, actorId: actor.userId, note: job.agreedPriceCents === null ? 'Measure completed. Awaiting price.' : 'Measure completed.' } })
+        await syncJobWithAppointments(tx, job.id, actor.userId)
       } else {
         await syncJobWithAppointments(tx, job.id, actor.userId)
       }
@@ -383,7 +524,7 @@ export async function moveAppointment(
       await notifyCustomer(job.customerId, {
         type: NotificationType.APPOINTMENT,
         title: 'Your measure is done',
-        body: `${context.name} will send your price shortly.`,
+        body: job.agreedPriceCents === null ? `${context.name} will send your price to accept next.` : `${context.name} will book the next visit with you.`,
         href: `/jobs/${job.id}`,
       }, { email: false })
   }

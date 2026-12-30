@@ -33,21 +33,21 @@ export default async function StockPage({ searchParams }: { searchParams: Promis
   const shown = lowOnly ? low : items
   return (
     <>
-      <PageHeader title="Stock" subtitle={low.length ? `${low.length} item${low.length === 1 ? '' : 's'} at or below the reorder level.` : 'Everything is above its reorder level.'} />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <PageHeader title="Stock" subtitle={low.length ? `${low.length} item${low.length === 1 ? '' : 's'} at or below the reorder level.` : items.length === 0 ? 'Parts and doors you keep on hand.' : 'Nothing needs reordering.'} />
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div>
           <nav className="mb-3 flex gap-1.5" aria-label="Show">
             {[
               ['All', '/business/stock', !lowOnly],
               [`Low (${low.length})`, '/business/stock?show=low', lowOnly],
             ].map(([label, href, active]) => (
-              <Link key={String(href)} href={String(href)} className={cn('rounded-full border px-3 py-1.5 text-sm font-medium', active ? 'border-graphite bg-graphite text-paper' : 'border-line bg-rail text-graphite-soft')}>
+              <Link key={String(href)} href={String(href)} className={cn('inline-flex h-11 items-center rounded-full border px-3.5 text-sm font-medium', active ? 'border-graphite bg-graphite text-paper' : 'border-line bg-rail text-graphite-soft')}>
                 {label}
               </Link>
             ))}
           </nav>
           {shown.length === 0 ? (
-            <Empty title={lowOnly ? 'Nothing is low' : 'No stock yet'}>{lowOnly ? '' : 'Add the parts and doors you keep on hand. Link them on invoices and stock comes off by itself.'}</Empty>
+            <Empty title={lowOnly ? 'Nothing is low' : 'No stock yet'}>{lowOnly ? '' : 'Add your first item. Link it on an invoice and the count goes down by itself.'}</Empty>
           ) : (
             <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-rail">
               {shown.map((item) => {

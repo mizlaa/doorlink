@@ -9,7 +9,7 @@ export function PrintLink({ compact = false }: { compact?: boolean }) {
       className={
         compact
           ? 'inline-flex h-11 items-center justify-center rounded border border-line bg-rail px-4 text-sm font-medium text-graphite hover:bg-paper'
-          : 'mt-2 flex h-11 w-full items-center justify-center rounded border border-line bg-paper text-sm font-medium text-graphite hover:border-zinc'
+          : 'mt-2 flex h-11 w-full items-center justify-center rounded border border-line bg-rail text-sm font-medium text-graphite hover:border-zinc'
       }
     >
       Print

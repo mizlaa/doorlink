@@ -6,6 +6,7 @@ import { bookQuoteAction, type BookingState } from './actions'
 import { BOOKING_TIMINGS } from '@/lib/pricing/booking'
 import { AU_STATES } from '@/lib/australia'
 import { Button } from '@/components/ui/Button'
+import { AcceptTerms } from '@/components/legal/AcceptTerms'
 import { Field, Input, Select, Textarea } from '@/components/ui/Field'
 import { cn } from '@/lib/utils'
 
@@ -20,7 +21,7 @@ export function BookingForm({
   reference: string
   businessName: string
   options: Array<{ id: string; label: string; total: string }>
-  defaults: { name: string; phone: string }
+  defaults: { name: string; phone: string; suburb: string; state: string; postcode: string }
 }) {
   const [state, formAction, isPending] = useActionState(bookQuoteAction, initialState)
   const [optionId, setOptionId] = useState(options[0]?.id ?? '')
@@ -76,10 +77,10 @@ export function BookingForm({
       </Field>
       <div className="grid grid-cols-[1fr_6.5rem_5.5rem] gap-2">
         <Field label="Suburb" htmlFor="suburb">
-          <Input id="suburb" name="suburb" required autoComplete="address-level2" />
+          <Input id="suburb" name="suburb" required autoComplete="address-level2" defaultValue={defaults.suburb} />
         </Field>
         <Field label="State" htmlFor="state">
-          <Select id="state" name="state" required defaultValue="">
+          <Select id="state" name="state" required defaultValue={defaults.state}>
             <option value="" disabled>
               –
             </option>
@@ -98,6 +99,7 @@ export function BookingForm({
             inputMode="numeric"
             maxLength={4}
             autoComplete="postal-code"
+            defaultValue={defaults.postcode}
           />
         </Field>
       </div>
@@ -134,6 +136,8 @@ export function BookingForm({
         />
       </Field>
 
+      <AcceptTerms context="booking" />
+
       {state.error && (
         <p role="alert" className="rounded-md border border-bad/30 bg-bad/10 px-3 py-2 text-sm text-bad">
           {state.error}
@@ -144,7 +148,7 @@ export function BookingForm({
         {isPending ? 'Booking…' : `Book with ${businessName}`}
       </Button>
       <p className="text-center text-micro text-zinc-deep">
-        {businessName} confirms a date with you. Nothing is charged through Doorlink.
+        {businessName} confirms a date with you. You don’t pay anything yet.
       </p>
     </form>
   )

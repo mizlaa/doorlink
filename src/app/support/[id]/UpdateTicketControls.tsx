@@ -8,8 +8,8 @@ import { Button } from '@/components/ui/Button'
 
 const STATUS_OPTIONS = [
   { value: 'OPEN', label: 'Open' },
-  { value: 'PENDING', label: 'Pending' },
-  { value: 'RESOLVED', label: 'Resolved' },
+  { value: 'PENDING', label: 'Waiting on customer' },
+  { value: 'RESOLVED', label: 'Sorted' },
   { value: 'CLOSED', label: 'Closed' },
 ]
 
@@ -54,7 +54,7 @@ export function UpdateTicketControls({
           ))}
         </Select>
       </Field>
-      <Button type="submit" size="sm" disabled={isPending}>
+      <Button type="submit" disabled={isPending}>
         {isPending ? 'Saving…' : 'Update'}
       </Button>
       {state.error && (

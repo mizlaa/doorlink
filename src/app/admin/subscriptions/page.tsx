@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { can } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
@@ -17,7 +18,7 @@ const INTERVAL_SUFFIX = { WEEK: '/week', MONTH: '/month', YEAR: '/year' } as con
 
 export default async function AdminSubscriptionsPage() {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
   if (!can(session.role, 'admin:settings')) redirect('/admin')
 
   let plans
@@ -39,7 +40,7 @@ export default async function AdminSubscriptionsPage() {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="Subscriptions" reason="Can't reach the database right now." />
+    return <NotConnected feature="Subscriptions" />
   }
 
   const live = paymentsAvailable()
@@ -47,7 +48,7 @@ export default async function AdminSubscriptionsPage() {
   return (
     <div className="flex flex-col gap-10">
       <section>
-        <h2 className="text-lg font-semibold text-graphite">Plans</h2>
+        <h1 className="text-2xl font-semibold tracking-tight text-graphite">Plans</h1>
         <p className="mt-1 max-w-prose text-sm text-graphite-soft">
           Prices and plan definitions live in the database, so they change without a rebuild. A plan with no
           price is one whose price has not been decided. It is not a number being hidden.
@@ -57,7 +58,7 @@ export default async function AdminSubscriptionsPage() {
           {plans.map((plan) => (
             <li
               key={plan.id}
-              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-paper px-4 py-3 text-sm"
+              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-lg border border-line bg-rail px-4 py-3 text-sm"
             >
               <span className="min-w-0">
                 <span className="font-medium text-graphite">{plan.name}</span>
@@ -89,7 +90,7 @@ export default async function AdminSubscriptionsPage() {
           <div className="mt-5 max-w-prose">
             <NotConnected
               feature="Selling subscriptions"
-              reason="No payment provider is connected, so nobody can subscribe yet and this list will stay empty. Plan definitions, billing states and the feature gate are all built. What is missing is the Stripe keys and a price id on each plan."
+              reason="Nobody can subscribe online yet. Connect Stripe, then add a Stripe price to each plan."
             />
           </div>
         )}
@@ -108,7 +109,7 @@ export default async function AdminSubscriptionsPage() {
               {subscriptions.map((subscription) => (
                 <li
                   key={subscription.id}
-                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-paper px-4 py-3 text-sm"
+                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-lg border border-line bg-rail px-4 py-3 text-sm"
                 >
                   <span className="min-w-0">
                     <span className="font-medium text-graphite">{subscription.user.name}</span>

@@ -1,12 +1,11 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound, redirect } from 'next/navigation'
+import { notFound } from 'next/navigation'
 import { AnswerStatus, InspectionStatus } from '@prisma/client'
-import { getSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { canUpload } from '@/lib/storage'
-import { NoOrganizationError, requireInspectionScope } from '@/lib/inspections/scope'
+import { inspectionPage } from '@/app/inspections/gate'
 import { loadTemplate, toEngineAnswer } from '@/lib/inspections/load'
 import {
   indexAnswers,
@@ -16,9 +15,6 @@ import {
   RESULT_POLICY,
 } from '@/lib/inspections/engine'
 import { compareInspections } from '@/lib/inspections/history'
-import { RbacError } from '@/lib/rbac'
-import { tradeSubscriptionAccess } from '@/lib/trade-subscription'
-import { TradeSubscriptionPaywall } from '@/components/subscription/TradeSubscriptionPaywall'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { PrintButton } from '@/components/ui/PrintButton'
 import {
@@ -37,26 +33,9 @@ function formatDate(date: Date | null | undefined): string {
 }
 
 export default async function InspectionReportPage({ params }: { params: Promise<{ id: string }> }) {
-  const session = await getSession()
-  if (!session) redirect('/sign-in')
-
-  const tradeAccess = await tradeSubscriptionAccess(session)
-  if (!tradeAccess.allowed) {
-    return (
-      <div className="mx-auto max-w-shell px-4 py-10">
-        <TradeSubscriptionPaywall />
-      </div>
-    )
-  }
-
-  let scope
-  try {
-    scope = requireInspectionScope(session, 'inspection:read')
-  } catch (error) {
-    if (error instanceof NoOrganizationError) redirect('/inspections')
-    if (error instanceof RbacError) redirect('/')
-    throw error
-  }
+  const gate = await inspectionPage()
+  if (!gate.ok) return gate.screen
+  const { scope } = gate
 
   const { id } = await params
 
@@ -105,7 +84,7 @@ export default async function InspectionReportPage({ params }: { params: Promise
     if (!isDatabaseUnreachable(error)) throw error
     return (
       <div className="mx-auto max-w-shell px-4 py-10">
-        <NotConnected feature="This report" reason="Can't reach the database right now." />
+        <NotConnected feature="This report" />
       </div>
     )
   }

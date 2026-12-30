@@ -8,7 +8,7 @@ Settings → Branches → **Add branch protection rule** → branch name `main`:
 2. **Do not allow bypassing** (include administrators if offered)
 3. Block **force pushes** and **branch deletion**
 4. After the workflow PR has a **green CI run**, enable **Require status checks**
-   and select the **CI / verify** job
+   and select the **verify**, **build**, **database** and **dependencies** jobs
 
 Verify:
 
@@ -34,6 +34,10 @@ Blank Repl, initialise Git, pull `mizlaa/doorlink` without cloning. After that
 one-time setup, day-to-day work is pull / design / push on
 `replit-ui-improvements`.
 
+Replit is the live site until the owner approves the move to Vercel and
+Supabase. The steps are in `docs/MIGRATION.md`. Keep every Replit file until
+then.
+
 ## 3. Day to day
 
 See `WORKFLOW.md` (written for phone use).
@@ -42,3 +46,6 @@ See `WORKFLOW.md` (written for phone use).
 
 - Do not merge unsolicited PRs without reading the full diff.
 - Never use GitHub Import for this repo.
+- Nothing in GitHub deploys the site. Going live is always a person's choice.
+- Changes to production's database are run by a person, after a backup
+  (`docs/OPERATIONS.md` section 1). Never `db:push` or `db:seed` there.

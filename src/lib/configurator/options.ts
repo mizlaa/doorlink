@@ -255,8 +255,8 @@ export const OPTION_GROUPS: OptionGroup[] = [
     label: 'Slides',
     only: ['sliding-gate'],
     values: [
-      { id: 'right', label: 'Opens to the right', description: 'The gate runs back along the fence on the right, seen from the street.' },
-      { id: 'left', label: 'Opens to the left', description: 'The gate runs back along the fence on the left, seen from the street.' },
+      { id: 'right', label: 'Opens to the right', description: 'The gate runs back along the fence on the right, seen from inside the property.' },
+      { id: 'left', label: 'Opens to the left', description: 'The gate runs back along the fence on the left, seen from inside the property.' },
     ],
   },
   {
@@ -404,7 +404,7 @@ export type DoorSpec = {
   leaves: string
   /** Swing and pedestrian gates: 'in' (into the property) or 'out'. */
   swingDirection: string
-  /** Sliding gates: which side the gate runs back to, seen from the street. */
+  /** Sliding gates: which side the gate runs back to, seen from inside the property. */
   slideDirection: string
   slat: string
   operation: string
@@ -712,6 +712,11 @@ export function parseSpec(raw: unknown): DoorSpec {
   }
 }
 
+/** Walnut is always drawn as a timber look, whatever sheen was picked before it. */
+function finishLabel(spec: DoorSpec): string {
+  return optionLabel('finish', spec.colour === 'walnut' ? 'woodgrain' : spec.finish)
+}
+
 /** A spec written out the way a person would read it to a technician. */
 export function describeSpec(spec: DoorSpec): Array<{ label: string; value: string }> {
   const family = familyOf(spec.productType)
@@ -722,7 +727,7 @@ export function describeSpec(spec: DoorSpec): Array<{ label: string; value: stri
     { label: 'Door type', value: type?.label ?? spec.productType },
     { label: 'Opening', value: `${spec.widthMm} × ${spec.heightMm} mm` },
     { label: 'Colour', value: specColourLabel(spec) },
-    { label: 'Finish', value: optionLabel('finish', spec.finish) },
+    { label: 'Finish', value: finishLabel(spec) },
   ]
 
   if (spec.productType !== 'roller') {
@@ -764,7 +769,7 @@ function describeOutdoor(
   }
 
   rows.push({ label: 'Colour', value: specColourLabel(spec) })
-  rows.push({ label: 'Finish', value: optionLabel('finish', spec.finish) })
+  rows.push({ label: 'Finish', value: finishLabel(spec) })
 
   const groupRow = (groupId: keyof DoorSpec, label: string) => {
     if (has(groupId)) rows.push({ label, value: optionLabel(groupId, String(spec[groupId])) })

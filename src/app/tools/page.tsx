@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
+import { PageHeader } from '@/components/business/ui'
+import { Page } from '@/components/customer/Page'
 import { TaskTile } from '@/components/ui/TaskTile'
-import { CalculatorIcon, ComplianceIcon, DoorIcon, IdentifyIcon } from '@/components/ui/TaskIcons'
+import { CalculatorIcon, ComplianceIcon, DoorIcon, HelpIcon, IdentifyIcon, ManualIcon } from '@/components/ui/TaskIcons'
 
 export const metadata: Metadata = {
   title: 'Tools',
@@ -12,22 +14,24 @@ export const metadata: Metadata = {
 // another item in the header.
 const TOOLS = [
   { href: '/tools/spring-calculator', title: 'Spring calculator', hint: 'Size a spring', icon: <CalculatorIcon /> },
-  { href: '/configure', title: 'Design a door', hint: 'See it on a house', icon: <DoorIcon /> },
-  { href: '/find', title: 'Identify my door', hint: 'Find the model', icon: <IdentifyIcon /> },
+  { href: '/configure', title: 'Design yours', hint: 'See it on a house', icon: <DoorIcon /> },
+  { href: '/find', title: 'Find your product', hint: 'Match a make and model', icon: <IdentifyIcon /> },
   { href: '/compliance', title: 'Compliance pack', hint: 'Safety documents', icon: <ComplianceIcon /> },
+  { href: '/rules', title: 'Rules and approvals', hint: 'What to check in your state', icon: <ManualIcon /> },
+  { href: '/find/unknown', title: 'Not sure?', hint: 'Two quick questions', icon: <HelpIcon /> },
 ]
 
 export default function ToolsPage() {
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-10">
-      <h1 className="text-2xl font-semibold text-graphite">Tools</h1>
-      <ul className="mt-6 grid gap-3 sm:grid-cols-2">
+    <Page>
+      <PageHeader title="Tools" subtitle="Quick jobs for doors, gates, fences and shutters." />
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {TOOLS.map((tool) => (
           <li key={tool.href}>
             <TaskTile href={tool.href} icon={tool.icon} title={tool.title} hint={tool.hint} />
           </li>
         ))}
       </ul>
-    </div>
+    </Page>
   )
 }

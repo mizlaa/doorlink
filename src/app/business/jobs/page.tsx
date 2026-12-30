@@ -3,12 +3,13 @@ import Link from 'next/link'
 import { JobStatus, type Prisma } from '@prisma/client'
 import { businessPage } from '@/lib/business/guard'
 import { linkBusinessJobs } from '@/lib/business/links'
-import { LIVE_VISIT, OPEN_JOB_STATUSES } from '@/lib/business/overview'
-import { JOB_STATUS_LABELS } from '@/lib/labels'
+import { LIVE_VISIT, OPEN_JOB_STATUSES, TO_PRICE } from '@/lib/business/overview'
+import { jobTitle } from '@/lib/jobs/title'
 import { formatMoney } from '@/lib/money'
 import { prisma } from '@/lib/prisma'
 import { formatInZone } from '@/lib/timezone'
-import { Empty, PageHeader, Pill, PrimaryLink, type PillTone } from '@/components/business/ui'
+import { Empty, PageHeader, PrimaryLink, SecondaryLink } from '@/components/business/ui'
+import { JobStatusBadge } from '@/components/jobs/JobStatusBadge'
 import { Input } from '@/components/ui/Field'
 import { cn } from '@/lib/utils'
 
@@ -18,23 +19,25 @@ export const metadata: Metadata = { title: 'Jobs' }
 const FILTERS: Array<{ id: string; label: string; where: Prisma.JobWhereInput }> = [
   { id: 'open', label: 'Open', where: { status: { in: OPEN_JOB_STATUSES } } },
   { id: 'new', label: 'To confirm', where: { status: JobStatus.REQUESTED } },
-  { id: 'unscheduled', label: 'No visit', where: { status: { in: [JobStatus.ACCEPTED, JobStatus.PAYMENT_CONFIRMED, JobStatus.SCHEDULED] }, appointments: { none: { status: { in: LIVE_VISIT } } } } },
+  { id: 'price', label: 'To price', where: TO_PRICE },
+  {
+    id: 'unscheduled',
+    label: 'No visit',
+    where: {
+      status: { in: [JobStatus.ACCEPTED, JobStatus.PAYMENT_CONFIRMED, JobStatus.SCHEDULED] },
+      appointments: { none: { status: { in: LIVE_VISIT } } },
+      NOT: TO_PRICE,
+    },
+  },
   { id: 'done', label: 'Done', where: { status: JobStatus.COMPLETED } },
   { id: 'all', label: 'All', where: {} },
 ]
 
-const TONE: Partial<Record<JobStatus, PillTone>> = {
-  REQUESTED: 'amber',
-  AWAITING_PAYMENT: 'amber',
-  DISPUTED: 'red',
-  COMPLETED: 'green',
-  CANCELLED: 'neutral',
-  DECLINED: 'neutral',
-  IN_PROGRESS: 'blue',
-  SCHEDULED: 'blue',
-}
-
-export default async function JobsPage({ searchParams }: { searchParams: Promise<{ show?: string; q?: string }> }) {
+export default async function JobsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ show?: string; q?: string }>
+}) {
   const gate = await businessPage('MANAGER', '/business/jobs')
   if (!gate.ok) return gate.screen
   const { business } = gate
@@ -43,7 +46,14 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
   const filter = FILTERS.find((f) => f.id === params.show) ?? FILTERS[0]
   const q = (params.q ?? '').trim().slice(0, 60)
   const search: Prisma.JobWhereInput = q
-    ? { OR: [{ reference: { contains: q, mode: 'insensitive' } }, { title: { contains: q, mode: 'insensitive' } }, { businessCustomer: { name: { contains: q, mode: 'insensitive' } } }, { property: { suburb: { contains: q, mode: 'insensitive' } } }] }
+    ? {
+        OR: [
+          { reference: { contains: q, mode: 'insensitive' } },
+          { title: { contains: q, mode: 'insensitive' } },
+          { businessCustomer: { name: { contains: q, mode: 'insensitive' } } },
+          { property: { suburb: { contains: q, mode: 'insensitive' } } },
+        ],
+      }
     : {}
 
   const jobs = await prisma.job.findMany({
@@ -59,9 +69,16 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       agreedPriceCents: true,
       currency: true,
       updatedAt: true,
+      lead: { select: { title: true } },
+      automatedQuote: { select: { product: true, widthMm: true, heightMm: true } },
       businessCustomer: { select: { name: true } },
       property: { select: { suburb: true } },
-      appointments: { where: { status: { in: LIVE_VISIT } }, orderBy: { startsAt: 'asc' }, take: 1, select: { startsAt: true, technician: { select: { name: true } } } },
+      appointments: {
+        where: { status: { in: LIVE_VISIT } },
+        orderBy: { startsAt: 'asc' },
+        take: 1,
+        select: { startsAt: true, technician: { select: { name: true } } },
+      },
     },
   })
 
@@ -75,7 +92,12 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
               key={f.id}
               href={f.id === 'open' ? '/business/jobs' : `/business/jobs?show=${f.id}`}
               aria-current={filter.id === f.id ? 'true' : undefined}
-              className={cn('rounded-full border px-3 py-1.5 text-sm font-medium', filter.id === f.id ? 'border-graphite bg-graphite text-paper' : 'border-line bg-rail text-graphite-soft hover:text-graphite')}
+              className={cn(
+                'inline-flex h-11 items-center rounded-full border px-3.5 text-sm font-medium',
+                filter.id === f.id
+                  ? 'border-graphite bg-graphite text-paper'
+                  : 'border-line bg-rail text-graphite-soft hover:text-graphite'
+              )}
             >
               {f.label}
             </Link>
@@ -88,25 +110,57 @@ export default async function JobsPage({ searchParams }: { searchParams: Promise
       </div>
 
       {jobs.length === 0 ? (
-        <Empty title="Nothing here">{q ? 'No jobs match that search.' : 'Jobs appear here when you accept a request or a customer books one of your quotes.'}</Empty>
+        <Empty
+          title={q ? 'No match' : filter.id === 'open' ? 'No open jobs' : 'Nothing here'}
+          action={
+            !q && filter.id === 'open' ? (
+              <SecondaryLink href="/business/requests">See requests</SecondaryLink>
+            ) : undefined
+          }
+        >
+          {q
+            ? 'No jobs match that search.'
+            : 'Jobs appear here when you accept a request or a customer books one of your quotes.'}
+        </Empty>
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-rail">
           {jobs.map((job) => {
             const visit = job.appointments[0]
             return (
               <li key={job.id}>
-                <Link href={`/jobs/${job.id}`} className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-paper">
+                <Link
+                  href={`/jobs/${job.id}`}
+                  className="flex flex-col gap-2 px-4 py-3.5 hover:bg-paper sm:flex-row sm:items-center sm:justify-between sm:gap-4"
+                >
                   <span className="min-w-0">
-                    <span className="block truncate font-medium text-graphite">{job.title ?? job.description.split('\n')[0]}</span>
+                    <span className="line-clamp-2 font-medium text-graphite sm:line-clamp-1">
+                      {jobTitle(job)}
+                    </span>
                     <span className="block truncate text-micro text-zinc-deep">
                       {job.businessCustomer?.name ?? 'Customer'}
                       {job.property ? `, ${job.property.suburb}` : ''} · {job.reference}
-                      {visit ? ` · next visit ${formatInZone(visit.startsAt, business.timezone, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}${visit.technician ? ` with ${visit.technician.name}` : ''}` : ''}
                     </span>
+                    {visit && (
+                      <span className="block text-micro text-graphite">
+                        Visit{' '}
+                        {formatInZone(visit.startsAt, business.timezone, {
+                          weekday: 'short',
+                          day: 'numeric',
+                          month: 'short',
+                          hour: 'numeric',
+                          minute: '2-digit',
+                        })}
+                        {visit.technician ? ` with ${visit.technician.name}` : ''}
+                      </span>
+                    )}
                   </span>
-                  <span className="flex shrink-0 flex-col items-end gap-1">
-                    <Pill tone={TONE[job.status] ?? 'neutral'}>{JOB_STATUS_LABELS[job.status]}</Pill>
-                    {job.agreedPriceCents ? <span className="text-micro tabular-nums text-zinc-deep">{formatMoney(job.agreedPriceCents, job.currency)}</span> : null}
+                  <span className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end sm:gap-1">
+                    <JobStatusBadge status={job.status} viewer="business" />
+                    {job.agreedPriceCents ? (
+                      <span className="text-sm font-medium tabular-nums text-graphite">
+                        {formatMoney(job.agreedPriceCents, job.currency)}
+                      </span>
+                    ) : null}
                   </span>
                 </Link>
               </li>

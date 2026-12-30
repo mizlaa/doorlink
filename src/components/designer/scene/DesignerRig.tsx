@@ -6,7 +6,7 @@ import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { smootherstep } from '@/components/three-v2/geometry'
 import { prefersReducedMotion } from '@/components/three-v2/quality'
-import type { RigFraming } from './framing'
+import { azimuthLimits, FOV_3D, framingFor, maxRadius, type RigFraming } from './framing'
 
 /**
  * The designer's camera.
@@ -41,9 +41,6 @@ export class RigBus {
   }
 }
 
-// A wide lens from close in, like a phone photo from the driveway: the
-// door is large and the upper floor recedes behind it.
-const FOV_3D = 52
 const FOV_2D = 9
 const reducedMotion = prefersReducedMotion()
 
@@ -73,9 +70,11 @@ export function DesignerRig({ mode, framing, bus }: { mode: ViewMode; framing: R
 
   // The orbit pivots on the product (for a garage, a little above the door
   // so the house sits in frame with the door low in it).
-  const [cx, cy, cz] = framing.centre
+  const frame = framingFor(framing, size.width / Math.max(1, size.height), size.width)
+  const [cx, cy, cz] = frame.centre
   const centre = useMemo(() => new THREE.Vector3(cx, cy, cz), [cx, cy, cz])
-  const frame = framing
+  // Whether the person has turned or zoomed the 3D view, or it is still the opening one.
+  const touched = useRef(false)
 
   /** How far back the camera must be for `width` × `height` metres to fit, at a field of view. */
   const distanceToFit = (width: number, height: number, fov: number) => {
@@ -89,7 +88,7 @@ export function DesignerRig({ mode, framing, bus }: { mode: ViewMode; framing: R
     // photo taken walking up to the house. The door takes about half the
     // width and two-fifths of the height; a narrow screen backs off far
     // enough to keep the whole door and both piers.
-    const radius = distanceToFit(frame.fit3d[0], frame.fit3d[1], FOV_3D)
+    const radius = frame.radius ?? Math.min(distanceToFit(frame.fit3d[0], frame.fit3d[1], FOV_3D), maxRadius(frame))
     const polar = Math.acos(THREE.MathUtils.clamp((frame.eye - centre.y) / radius, -0.5, 0.5))
     return { target: centre.clone(), spherical: new THREE.Spherical(radius, polar, rad(frame.azimuth)), fov: FOV_3D }
   }
@@ -104,6 +103,14 @@ export function DesignerRig({ mode, framing, bus }: { mode: ViewMode; framing: R
       spherical: new THREE.Spherical(radius, Math.PI / 2, 0),
       fov: FOV_2D,
     }
+  }
+
+  /** Keeps a 3D pose inside the block, before flying to it. */
+  const inside = (pose: Pose): Pose => {
+    pose.spherical.radius = Math.min(pose.spherical.radius, maxRadius(frame))
+    const [low, high] = azimuthLimits(frame, pose.spherical.radius)
+    pose.spherical.theta = THREE.MathUtils.clamp(pose.spherical.theta, rad(low), rad(high))
+    return pose
   }
 
   const apply = (pose: Pose) => {
@@ -139,6 +146,15 @@ export function DesignerRig({ mode, framing, bus }: { mode: ViewMode; framing: R
     apply(mode === '2d' ? home2d() : home3d())
   }
 
+  /** Further back, the side fences are closer to the line of sight, so the orbit is narrower. */
+  const limitTurn = (radius: number) => {
+    const c = controls.current
+    if (!c) return
+    const [low, high] = azimuthLimits(frame, radius)
+    c.minAzimuthAngle = rad(low)
+    c.maxAzimuthAngle = rad(high)
+  }
+
   // Limits and gestures for the current mode.
   const configure = (m: ViewMode) => {
     const c = controls.current
@@ -162,12 +178,11 @@ export function DesignerRig({ mode, framing, bus }: { mode: ViewMode; framing: R
     } else {
       const fit = home3d().spherical.radius
       c.minDistance = frame.minDistance ?? Math.min(3.2, fit * 0.5)
-      c.maxDistance = fit * 1.9
+      c.maxDistance = Math.min(fit * 1.9, maxRadius(frame))
       // From either side, never round the back, over the roof or through the neighbour's fence.
       c.minPolarAngle = rad(frame.polar[0])
       c.maxPolarAngle = rad(frame.polar[1])
-      c.minAzimuthAngle = rad(frame.azimuthRange[0])
-      c.maxAzimuthAngle = rad(frame.azimuthRange[1])
+      limitTurn(camera.position.distanceTo(c.target))
     }
     // A long lens through the scene's haze would wash the house out.
     const fog = scene.fog as THREE.Fog | null
@@ -196,6 +211,7 @@ export function DesignerRig({ mode, framing, bus }: { mode: ViewMode; framing: R
     c.update()
     const stop = () => {
       flight.current = null
+      if (current.current === '3d') touched.current = true
     }
     c.addEventListener('start', stop)
     return () => c.removeEventListener('start', stop)
@@ -227,8 +243,8 @@ export function DesignerRig({ mode, framing, bus }: { mode: ViewMode; framing: R
     if (mode === '2d') fly(home2d())
     else {
       const home = home3d()
-      if (last3d.current) home.spherical.copy(last3d.current)
-      fly(home)
+      if (last3d.current && touched.current) home.spherical.copy(last3d.current)
+      fly(inside(home))
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode])
@@ -239,13 +255,13 @@ export function DesignerRig({ mode, framing, bus }: { mode: ViewMode; framing: R
     const next = `${size.width}x${size.height}`
     if (shape.current === next) return
     shape.current = next
-    if (flight.current) return
     if (current.current === '2d') fly(home2d(), 0.35)
+    else if (!touched.current) fly(home3d(), 0.35)
     else {
       const pose = poseNow()
       pose.target = centre.clone()
       pose.spherical.radius = home3d().spherical.radius
-      fly(pose, 0.35)
+      fly(inside(pose), 0.35)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size.width, size.height])
@@ -257,14 +273,17 @@ export function DesignerRig({ mode, framing, bus }: { mode: ViewMode; framing: R
     if (sized.current === next) return
     const productChanged = sized.current.split(':')[0] !== next.split(':')[0]
     sized.current = next
-    if (productChanged) last3d.current = null
+    if (productChanged) {
+      last3d.current = null
+      touched.current = false
+    }
     if (current.current === '2d') fly(home2d(), 0.4)
     else {
       const pose = poseNow()
       pose.target = centre.clone()
       pose.spherical.radius = Math.max(pose.spherical.radius, home3d().spherical.radius * 0.6)
       // A different product starts from its own opening view; a new size keeps the angle.
-      fly(productChanged ? home3d() : pose, productChanged ? 0.6 : 0.4)
+      fly(productChanged ? home3d() : inside(pose), productChanged ? 0.6 : 0.4)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [frame.key])
@@ -274,6 +293,7 @@ export function DesignerRig({ mode, framing, bus }: { mode: ViewMode; framing: R
       bus.listen((command) => {
         if (command === 'reset') {
           last3d.current = null
+          touched.current = false
           fly(current.current === '2d' ? home2d() : home3d(), 0.6)
           return
         }
@@ -285,6 +305,10 @@ export function DesignerRig({ mode, framing, bus }: { mode: ViewMode; framing: R
           c.minDistance,
           c.maxDistance
         )
+        if (current.current === '3d') {
+          touched.current = true
+          inside(pose)
+        }
         fly(pose, 0.3)
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -327,14 +351,16 @@ export function DesignerRig({ mode, framing, bus }: { mode: ViewMode; framing: R
     if (current.current === '2d') {
       // Panning can't lose the house: the view centre stays over the facade.
       c.target.x = THREE.MathUtils.clamp(c.target.x, frame.panX[0], frame.panX[1])
-      c.target.y = THREE.MathUtils.clamp(c.target.y, 0.2, Math.max(frame.panMaxY, home2d().target.y))
+      const homeY = home2d().target.y
+      c.target.y = THREE.MathUtils.clamp(c.target.y, Math.min(0.2, homeY), Math.max(frame.panMaxY, homeY))
       c.target.z = 0
       setNear(Math.max(0.1, camera.position.z - frame.clipDepth))
     } else {
       c.target.copy(centre)
+      limitTurn(camera.position.distanceTo(centre))
     }
     c.update()
-    if (camera.position.y < 0.35) camera.position.y = 0.35
+    if (current.current === '3d' && camera.position.y < 0.35) camera.position.y = 0.35
   })
 
   return <OrbitControls ref={controls} makeDefault enableZoom zoomSpeed={0.7} rotateSpeed={0.42} panSpeed={0.9} enableDamping dampingFactor={0.1} />

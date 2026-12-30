@@ -2,6 +2,7 @@ import 'server-only'
 
 import type Stripe from 'stripe'
 import { SubscriptionStatus } from '@prisma/client'
+import { completeCompliancePurchase, isComplianceCheckout } from '../compliance/purchase'
 import { prisma } from '../prisma'
 import { getStripeClient } from './stripe'
 import { handleCreditPackCheckoutCompleted } from '../credits/credit-pack-sync'
@@ -106,6 +107,10 @@ export async function upsertSubscriptionFromStripe(sub: Stripe.Subscription): Pr
 }
 
 export async function handleCheckoutSessionCompleted(session: Stripe.Checkout.Session): Promise<void> {
+  if (isComplianceCheckout(session)) {
+    await completeCompliancePurchase(session)
+    return
+  }
   if (session.mode === 'payment') {
     await handleCreditPackCheckoutCompleted(session)
     return

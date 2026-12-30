@@ -10,7 +10,7 @@ export function Steps({ current }: { current: 1 | 2 | 3 }) {
         const n = i + 1
         const state = n < current ? 'done' : n === current ? 'current' : 'todo'
         return (
-          <li key={label} className="flex min-w-0 flex-1 items-center gap-2" aria-current={state === 'current' ? 'step' : undefined}>
+          <li key={label} className={cn('flex min-w-0 items-center gap-2', state === 'current' ? 'flex-1' : 'sm:flex-1')} aria-current={state === 'current' ? 'step' : undefined}>
             <span
               className={cn(
                 'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-micro font-bold',

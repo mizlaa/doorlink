@@ -1,14 +1,20 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import { describeSpec, parseSpec, type DoorSpec } from '@/lib/configurator/options'
+import { describeDesign, parseDesign, type Design } from '@/lib/configurator/design'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
+import { LOCATION_COOKIE, parseLocationCookie, startingLocation } from '@/lib/location'
 import { can } from '@/lib/rbac'
 import { offeredBrands } from '@/lib/pricing/business'
 import { accessoriesFor } from '@/lib/pricing/accessories'
-import { productForSpec, productLabel, specNeedsMotor } from '@/lib/pricing/products'
+import { productForSpec, specNeedsMotor } from '@/lib/pricing/products'
 import { prisma } from '@/lib/prisma'
+import { PageHeader } from '@/components/business/ui'
+import { Page } from '@/components/customer/Page'
+import { QUOTE_STEPS, Steps } from '@/components/customer/Steps'
+import { DesignSummary } from '@/components/designer/DesignSummary'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { CompareForm } from './CompareForm'
 
@@ -20,15 +26,15 @@ export const metadata: Metadata = {
   description: 'Compare prices for your design from every business that services your area.',
 }
 
-type PageProps = { searchParams: Promise<{ spec?: string }> }
+type PageProps = { searchParams: Promise<{ spec?: string; postcode?: string; suburb?: string }> }
 
 export default async function QuotePage({ searchParams }: PageProps) {
-  const { spec: rawSpec } = await searchParams
+  const { spec: rawSpec, postcode, suburb } = await searchParams
   if (!rawSpec) redirect('/configure')
 
-  let spec: DoorSpec
+  let spec: Design
   try {
-    spec = parseSpec(JSON.parse(rawSpec))
+    spec = parseDesign(JSON.parse(rawSpec))
   } catch {
     redirect('/configure')
   }
@@ -39,10 +45,10 @@ export default async function QuotePage({ searchParams }: PageProps) {
   const mode = !session ? 'signed-out' : can(session.role, 'quote:request') ? 'customer' : 'business'
 
   let brands: string[] = []
-  let defaults = { postcode: '', suburb: '' }
+  let last: { postcode: string; suburb: string | null } | null = null
   let unreachable = false
   try {
-    const [offered, last] = await Promise.all([
+    const [offered, previous] = await Promise.all([
       offeredBrands(product),
       session
         ? prisma.quoteComparison.findFirst({
@@ -53,68 +59,71 @@ export default async function QuotePage({ searchParams }: PageProps) {
         : null,
     ])
     brands = offered
-    if (last) defaults = { postcode: last.postcode, suburb: last.suburb ?? '' }
+    last = previous
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
     unreachable = true
   }
   const accessories = accessoriesFor(product, specNeedsMotor(spec)).map((a) => ({ id: a.id, label: a.label }))
 
-  const rows = describeSpec(spec)
-  const here = `/quote?spec=${encodeURIComponent(encoded)}`
+  // The area set in the designer comes first; the last quote is only a fallback.
+  const saved = parseLocationCookie((await cookies()).get(LOCATION_COOKIE)?.value)
+  const area = startingLocation({ postcode, suburb }, saved, last)
+  const carried = new URLSearchParams({ spec: encoded })
+  if (area) {
+    carried.set('postcode', area.postcode)
+    if (area.suburb) carried.set('suburb', area.suburb)
+  }
+  const designHref = `/configure?${carried}`
 
   return (
-    <div className="mx-auto w-full max-w-shell px-4 py-10 sm:py-14">
-      <header className="mb-6 max-w-prose">
-        <h1 className="text-2xl font-semibold tracking-tight text-graphite">Compare free quotes</h1>
-        <p className="mt-1 text-graphite-soft">
-          Every approved business that services your postcode is priced on your design instantly, from its own
-          prices.
+    <Page width="reading">
+      <PageHeader
+        title="Compare free quotes"
+        subtitle="See prices for your design from every approved business in your area."
+        back={{ href: designHref, label: 'Back to your design' }}
+      />
+      <Steps label="Getting a quote" current={1} steps={QUOTE_STEPS.map((name, i) => ({ name, href: i === 0 ? designHref : undefined }))} />
+
+      <div className="flex flex-col gap-5">
+        <div>
+          <DesignSummary spec={spec} compact />
+          <details className="group mt-1">
+            <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center rounded text-sm font-medium text-signal hover:text-signal-hover [&::-webkit-details-marker]:hidden">
+              <span className="group-open:hidden">See all details</span>
+              <span className="hidden group-open:inline">Hide details</span>
+            </summary>
+            <dl className="grid gap-x-8 rounded-lg border border-line bg-rail px-4 py-2 sm:grid-cols-2">
+              {describeDesign(spec).map((row) => (
+                <div key={row.label} className="flex items-baseline justify-between gap-3 border-b border-line py-1.5 text-sm">
+                  <dt className="text-zinc-deep">{row.label}</dt>
+                  <dd className="text-right text-graphite">{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+          </details>
+        </div>
+
+        {unreachable ? (
+          <NotConnected feature="Instant prices" />
+        ) : (
+          <CompareForm
+            spec={encoded}
+            brands={brands}
+            accessories={accessories}
+            mode={mode}
+            defaults={{ postcode: area?.postcode ?? '', suburb: area?.suburb ?? '' }}
+            signInHref={`/sign-in?next=${encodeURIComponent(`/quote?${carried}`)}`}
+          />
+        )}
+
+        <p className="text-sm text-graphite-soft">
+          Rather have someone look first?{' '}
+          <Link href={`/measure?${carried}`} className="font-medium text-signal hover:text-signal-hover">
+            Book a free on-site measure
+          </Link>
         </p>
-      </header>
-
-      <div className="grid gap-8 lg:grid-cols-[20rem_minmax(0,1fr)]">
-        <aside className="h-fit rounded-lg border border-line bg-paper p-4 shadow-panel">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="text-sm font-medium text-graphite">{productLabel(product)}</h2>
-            <Link
-              href={`/configure?spec=${encodeURIComponent(encoded)}`}
-              className="text-sm font-medium text-signal hover:text-signal-hover"
-            >
-              Edit design
-            </Link>
-          </div>
-          <dl className="mt-3 flex flex-col gap-1.5">
-            {rows.map((row) => (
-              <div
-                key={row.label}
-                className="flex items-baseline justify-between gap-3 border-b border-line pb-1.5 text-sm"
-              >
-                <dt className="text-zinc-deep">{row.label}</dt>
-                <dd className="text-right text-graphite">{row.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </aside>
-
-        <section className="min-w-0">
-          {unreachable ? (
-            <NotConnected
-              feature="Automated quotes"
-              reason="The database isn’t reachable right now, so company prices can’t be read."
-            />
-          ) : (
-            <CompareForm
-              spec={encoded}
-              brands={brands}
-              accessories={accessories}
-              mode={mode}
-              defaults={defaults}
-              signInHref={`/sign-in?next=${encodeURIComponent(here)}`}
-            />
-          )}
-        </section>
       </div>
-    </div>
+    </Page>
   )
 }

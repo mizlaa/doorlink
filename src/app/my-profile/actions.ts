@@ -1,31 +1,33 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { VerificationStatus } from '@prisma/client'
+import { VerificationStatus, type Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { getSession, type Session } from '@/lib/auth'
 import { can, requireSession, RbacError } from '@/lib/rbac'
 import { isDatabaseUnreachable, isRecordNotFound } from '@/lib/db-errors'
 import { toMinorUnits } from '@/lib/money'
-import { AU_POSTCODE_PATTERN, AU_STATES } from '@/lib/australia'
+import { AU_POSTCODE_PATTERN } from '@/lib/australia'
+import { parseCalendarDate } from '@/lib/timezone'
 import { parseTime, windowProblem } from '@/lib/availability'
 import {
   canSubmitForVerification,
   canWithdrawVerification,
   ensureTechnicianProfile,
   missingForVerification,
+  recheckAfterChange,
 } from '@/lib/technician'
-import { requireTradeSubscription, isTradeSubscriptionRequiredError } from '@/lib/trade-subscription'
+import { businessKeyFor, loadBusinessDetails } from '@/lib/pricing/business'
 
-export type ProfileActionState = { error?: string; ok?: boolean }
+export type ProfileActionState = { error?: string; ok?: boolean; notice?: string }
 
+/** No plan needed: a new installer fills this in before paying. Quoting is what the plan is for. */
 async function requireTechnician(): Promise<Session> {
   const session = requireSession(await getSession())
   if (!can(session.role, 'marketplace:quote')) {
     throw new RbacError('Only technician accounts have a trade profile.', 403)
   }
-  await requireTradeSubscription(session)
   return session
 }
 
@@ -43,7 +45,6 @@ async function withProfile(
     session = await requireTechnician()
   } catch (error) {
     if (error instanceof RbacError) return { error: error.message }
-    if (isTradeSubscriptionRequiredError(error)) return { error: error.message }
     throw error
   }
 
@@ -52,7 +53,7 @@ async function withProfile(
     return await run(profile.id, session)
   } catch (error) {
     if (isRecordNotFound(error)) return { error: 'Your profile could not be found.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'Can’t save right now. Please try again in a few minutes.' }
     throw error
   }
 }
@@ -67,6 +68,29 @@ function refresh(userId: string) {
   revalidatePath(`/technicians/${userId}`)
 }
 
+/** Saves details that Doorlink checks, taking the badge off when one of them changed. */
+async function saveChecked(
+  profileId: string,
+  session: Session,
+  data: Parameters<typeof recheckAfterChange>[1] & Prisma.TechnicianProfileUpdateInput
+): Promise<ProfileActionState> {
+  const recheck = await prisma.$transaction(async (tx) => {
+    const profile = await tx.technicianProfile.findUniqueOrThrow({ where: { id: profileId } })
+    const recheck = recheckAfterChange(profile, data)
+    await tx.technicianProfile.update({ where: { id: profileId }, data: { ...data, ...recheck } })
+    return recheck
+  })
+  refresh(session.userId)
+  if (!recheck.verificationStatus) return { ok: true }
+  return {
+    ok: true,
+    notice:
+      recheck.verificationStatus === VerificationStatus.SUBMITTED
+        ? 'Saved. Doorlink will check your new details, and your verified badge is off until then.'
+        : 'Saved. Your verified badge is off. Fill in the missing details, then submit them for checking.',
+  }
+}
+
 // ---------------------------------------------------------------------
 // About you
 // ---------------------------------------------------------------------
@@ -79,10 +103,12 @@ const optionalText = (max: number) =>
     .optional()
     .transform((value) => (value && value.length > 0 ? value : null))
 
+/** Empty is null; a date that doesn't exist is undefined, for the schema to refuse. */
+const optionalDate = (value: string | undefined) => (value ? (parseCalendarDate(value) ?? undefined) : null)
+
+// The name, phone, ABN and base are kept under business details only. They
+// were once carried here as hidden fields, and an old tab put old values back.
 const detailsSchema = z.object({
-  businessName: optionalText(120),
-  businessPhone: optionalText(40),
-  abn: optionalText(20),
   headline: optionalText(140),
   bio: optionalText(3000),
   yearsExperience: z
@@ -98,9 +124,6 @@ export async function updateDetailsAction(
 ): Promise<ProfileActionState> {
   return withProfile(async (profileId, session) => {
     const parsed = detailsSchema.safeParse({
-      businessName: formData.get('businessName') ?? undefined,
-      businessPhone: formData.get('businessPhone') ?? undefined,
-      abn: formData.get('abn') ?? undefined,
       headline: formData.get('headline') ?? undefined,
       bio: formData.get('bio') ?? undefined,
       yearsExperience: formData.get('yearsExperience') ?? undefined,
@@ -121,23 +144,6 @@ export async function updateDetailsAction(
 // ---------------------------------------------------------------------
 
 const baseSchema = z.object({
-  baseSuburb: optionalText(120),
-  baseState: z
-    .string()
-    .trim()
-    .optional()
-    .transform((value) => (value && value.length > 0 ? value : null))
-    .refine((value) => value === null || (AU_STATES as readonly string[]).includes(value), {
-      message: 'Choose an Australian state or territory.',
-    }),
-  basePostcode: z
-    .string()
-    .trim()
-    .optional()
-    .transform((value) => (value && value.length > 0 ? value : null))
-    .refine((value) => value === null || AU_POSTCODE_PATTERN.test(value), {
-      message: 'A postcode is four digits.',
-    }),
   serviceRadiusKm: z
     .union([z.coerce.number().int().min(1).max(2000), z.literal('')])
     .optional()
@@ -150,9 +156,6 @@ export async function updateBaseAction(
 ): Promise<ProfileActionState> {
   return withProfile(async (profileId, session) => {
     const parsed = baseSchema.safeParse({
-      baseSuburb: formData.get('baseSuburb') ?? undefined,
-      baseState: formData.get('baseState') ?? undefined,
-      basePostcode: formData.get('basePostcode') ?? undefined,
       serviceRadiusKm: formData.get('serviceRadiusKm') ?? undefined,
     })
     if (!parsed.success) {
@@ -293,10 +296,8 @@ const credentialsSchema = z.object({
     .string()
     .trim()
     .optional()
-    .transform((value) => (value && value.length > 0 ? new Date(value) : null))
-    .refine((value) => value === null || !Number.isNaN(value.getTime()), {
-      message: 'That expiry date could not be read.',
-    }),
+    .transform(optionalDate)
+    .refine((value) => value !== undefined, 'Pick a valid expiry date.'),
 })
 
 export async function updateCredentialsAction(
@@ -314,9 +315,7 @@ export async function updateCredentialsAction(
       return { error: parsed.error.issues[0]?.message ?? 'Check the form and try again.' }
     }
 
-    await prisma.technicianProfile.update({ where: { id: profileId }, data: parsed.data })
-    refresh(session.userId)
-    return { ok: true }
+    return saveChecked(profileId, session, parsed.data)
   })
 }
 
@@ -331,7 +330,18 @@ export async function submitForVerificationAction(
       return { error: 'Your details are already with Doorlink for review.' }
     }
 
-    const missing = missingForVerification(profile)
+    // The business's own details are what gets checked, read now rather than
+    // from this form. A company's live on the company, so copy them across.
+    const details = await loadBusinessDetails(businessKeyFor(session))
+    const facts = {
+      businessName: details?.businessName || profile.businessName,
+      businessPhone: details?.phone || profile.businessPhone,
+      abn: details?.abn || profile.abn,
+      baseSuburb: details?.suburb || profile.baseSuburb,
+      baseState: details?.state || profile.baseState,
+      basePostcode: details?.postcode || profile.basePostcode,
+    }
+    const missing = missingForVerification({ ...profile, ...facts })
     if (missing.length > 0) {
       return { error: `Before submitting, add ${missing.join(', ')}.` }
     }
@@ -343,7 +353,7 @@ export async function submitForVerificationAction(
     // claim about a real person's credentials that nobody has checked.
     await prisma.technicianProfile.update({
       where: { id: profileId },
-      data: { verificationStatus: VerificationStatus.SUBMITTED, verificationNote: null },
+      data: { ...facts, verificationStatus: VerificationStatus.SUBMITTED, verificationNote: null },
     })
     refresh(session.userId)
     return { ok: true }
@@ -381,12 +391,14 @@ const certificationSchema = z.object({
     .string()
     .trim()
     .optional()
-    .transform((value) => (value && value.length > 0 ? new Date(value) : null)),
+    .transform(optionalDate)
+    .refine((value) => value !== undefined, 'Pick a valid date.'),
   expiresAt: z
     .string()
     .trim()
     .optional()
-    .transform((value) => (value && value.length > 0 ? new Date(value) : null)),
+    .transform(optionalDate)
+    .refine((value) => value !== undefined, 'Pick a valid date.'),
 })
 
 export async function addCertificationAction(

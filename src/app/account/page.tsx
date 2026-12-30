@@ -1,13 +1,17 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
-import { getSession } from '@/lib/auth'
-import { can } from '@/lib/rbac'
-import { prisma } from '@/lib/prisma'
-import { isDatabaseUnreachable } from '@/lib/db-errors'
-import { onboardingFor } from '@/lib/onboarding'
+import { SupportStatus } from '@prisma/client'
+import { Card, PageHeader, Pill } from '@/components/business/ui'
 import { NotConnected } from '@/components/ui/NotConnected'
-import { Badge } from '@/components/ui/Badge'
+import { getSession } from '@/lib/auth'
+import { signOutAction } from '@/lib/auth-session'
+import { isDatabaseUnreachable } from '@/lib/db-errors'
+import { unreadNotificationCount } from '@/lib/notifications'
+import { onboardingFor } from '@/lib/onboarding'
+import { prisma } from '@/lib/prisma'
+import { can } from '@/lib/rbac'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
+import { roleRequiresTradeSubscription } from '@/lib/trade-subscription'
 import { ContactForm } from './ContactForm'
 
 export const metadata: Metadata = {
@@ -16,156 +20,177 @@ export const metadata: Metadata = {
 
 const ROLE_LABEL: Record<string, string> = {
   CUSTOMER: 'Customer',
-  TECHNICIAN: 'Technician',
+  TECHNICIAN: 'Installer',
   SUPPLIER: 'Supplier',
   MANUFACTURER: 'Manufacturer',
   ADMIN: 'Admin',
 }
 
-// A single hub, not four speculative per-role dashboards — every account
-// gets the same page, and it only ever shows counts against features that
-// actually exist (listings, support, requests), linking through to the
-// real pages rather than duplicating their content here.
+interface Row {
+  href: string
+  label: string
+  hint: string
+  /** Where things stand, when that saves opening the page. */
+  note?: string
+}
+
+/** The same simple list for everyone: their details, then each thing they can change, then sign out. */
 export default async function AccountPage() {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
-
-  const handlesLeads = can(session.role, 'lead:write:own') || can(session.role, 'lead:write:any')
+  if (!session) return redirectToSignIn()
 
   let data
   try {
-    const [listingCount, activeListingCount, openTicketCount, claimedLeadCount, organization, user] =
-      await Promise.all([
-        prisma.listing.count({
-          where: session.organizationId
-            ? { organizationId: session.organizationId }
-            : { sellerId: session.userId },
-        }),
-        prisma.listing.count({
-          where: {
-            status: 'ACTIVE',
-            ...(session.organizationId
-              ? { organizationId: session.organizationId }
-              : { sellerId: session.userId }),
-          },
-        }),
-        prisma.supportTicket.count({
-          where: { userId: session.userId, status: { in: ['OPEN', 'PENDING'] } },
-        }),
-        handlesLeads
-          ? prisma.lead.count({
-              where: session.organizationId
-                ? { assignedOrgId: session.organizationId }
-                : { assignedUserId: session.userId },
-            })
-          : Promise.resolve(0),
-        session.organizationId
-          ? prisma.organization.findUnique({
-              where: { id: session.organizationId },
-              select: { name: true, type: true },
-            })
-          : Promise.resolve(null),
-        prisma.user.findUniqueOrThrow({ where: { id: session.userId }, select: { name: true, phone: true } }),
-      ])
-    data = { listingCount, activeListingCount, openTicketCount, claimedLeadCount, organization, user }
+    const [listings, tickets, notifications, organization, user, twoStep, onboarding] = await Promise.all([
+      prisma.listing.count({
+        where: session.organizationId
+          ? { organizationId: session.organizationId }
+          : { sellerId: session.userId },
+      }),
+      prisma.supportTicket.count({
+        where: { userId: session.userId, status: { in: [SupportStatus.OPEN, SupportStatus.PENDING] } },
+      }),
+      unreadNotificationCount(session.userId),
+      session.organizationId
+        ? prisma.organization.findUnique({ where: { id: session.organizationId }, select: { name: true } })
+        : null,
+      prisma.user.findUniqueOrThrow({ where: { id: session.userId }, select: { name: true, phone: true } }),
+      prisma.mfaCredential.findUnique({ where: { userId: session.userId }, select: { confirmedAt: true } }),
+      onboardingFor(session),
+    ])
+    data = { listings, tickets, notifications, organization, user, twoStep: !!twoStep?.confirmedAt, onboarding }
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
     return (
-      <div className="mx-auto max-w-shell px-4 py-10">
-        <NotConnected feature="Your account" reason="Can't load your account data right now." />
+      <div className="mx-auto max-w-2xl px-4 py-10">
+        <NotConnected feature="Your account" reason="Can't load your account right now." />
       </div>
     )
   }
 
-  // Null when the database could not be read. The banner is simply absent
-  // then — an unread checklist must not render as "nothing left to do".
-  const onboarding = await onboardingFor(session)
+  const { onboarding } = data
   const setupRemaining = onboarding && !onboarding.complete ? onboarding.total - onboarding.done : 0
 
+  const rows: Row[] = [
+    ...(can(session.role, 'pricing:write:own')
+      ? [
+          {
+            href: '/business/settings',
+            label: 'Business settings',
+            hint: 'Logo, invoices, GST and payment terms',
+          },
+        ]
+      : []),
+    ...(roleRequiresTradeSubscription(session.role)
+      ? [{ href: '/account/subscription', label: 'Subscription', hint: 'Your trade plan and billing' }]
+      : []),
+    {
+      href: '/account/security',
+      label: 'Sign-in security',
+      hint: 'A code from your phone when you sign in',
+      note: data.twoStep ? 'On' : 'Off',
+    },
+    {
+      href: '/notifications',
+      label: 'Notifications',
+      hint: 'Quotes, jobs, messages and reviews',
+      note: data.notifications > 0 ? `${data.notifications} unread` : undefined,
+    },
+    { href: '/saved', label: 'Saved', hint: 'Designs and manuals you’ve kept' },
+    {
+      href: '/my-listings',
+      label: 'My listings',
+      hint: 'Things you’re selling on the marketplace',
+      note: data.listings > 0 ? String(data.listings) : undefined,
+    },
+    {
+      href: '/support',
+      label: 'Support',
+      hint: 'Ask us for help',
+      note: data.tickets > 0 ? `${data.tickets} open` : undefined,
+    },
+    { href: '/legal', label: 'Legal', hint: 'Terms, privacy and your rights' },
+  ]
+
   return (
-    <div className="mx-auto flex max-w-shell flex-col gap-8 px-4 py-10">
-      {setupRemaining > 0 && (
+    <div className="mx-auto max-w-2xl px-4 py-6 sm:py-8">
+      <PageHeader
+        title="Account"
+        subtitle={
+          <>
+            {session.email} · {ROLE_LABEL[session.role] ?? session.role}
+            {data.organization && ` · ${data.organization.name}`}
+          </>
+        }
+      />
+
+      {/* An admin's list is a work queue, and that is what the admin area is for. */}
+      {setupRemaining > 0 && session.role !== 'ADMIN' && (
         <Link
           href="/welcome"
-          className="flex flex-col gap-1 rounded-md border border-signal/40 bg-signal-tint px-5 py-4 transition-colors hover:border-signal"
+          className="mb-6 flex items-center justify-between gap-4 rounded-lg border border-signal/40 bg-signal-tint px-4 py-3 transition-colors hover:border-signal focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal"
         >
-          <p className="text-sm font-medium text-graphite">
+          <span className="text-sm font-medium text-graphite">
             {setupRemaining} thing{setupRemaining === 1 ? '' : 's'} left to set up
-          </p>
-          <p className="text-sm text-zinc-deep">{onboarding!.summary}</p>
-          <p className="text-sm font-medium text-signal">
-            Finish setting up<span aria-hidden="true"> →</span>
-          </p>
+          </span>
+          <span className="shrink-0 text-sm font-semibold text-signal-hover">
+            Finish<span className="sr-only"> setting up</span> <span aria-hidden="true">→</span>
+          </span>
         </Link>
       )}
 
-      <div>
-        <h1 className="text-xl font-semibold text-graphite">{data.user.name}</h1>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <Badge tone="signal">{ROLE_LABEL[session.role] ?? session.role}</Badge>
-          {data.organization && <Badge tone="neutral">{data.organization.name}</Badge>}
-        </div>
-        <p className="mt-2 text-sm text-zinc-deep">{session.email}</p>
-      </div>
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <Link
-          href="/my-listings"
-          className="flex flex-col gap-1 rounded-md border border-line p-5 transition-colors hover:border-signal"
-        >
-          <p className="text-sm text-zinc-deep">Your listings</p>
-          <p className="text-2xl font-semibold text-graphite">{data.listingCount}</p>
-          <p className="text-micro text-zinc-deep">{data.activeListingCount} active</p>
-        </Link>
-
-        <Link
-          href="/support"
-          className="flex flex-col gap-1 rounded-md border border-line p-5 transition-colors hover:border-signal"
-        >
-          <p className="text-sm text-zinc-deep">Open support tickets</p>
-          <p className="text-2xl font-semibold text-graphite">{data.openTicketCount}</p>
-        </Link>
-
-        {handlesLeads && (
-          <Link
-            href="/leads"
-            className="flex flex-col gap-1 rounded-md border border-line p-5 transition-colors hover:border-signal"
-          >
-            <p className="text-sm text-zinc-deep">Requests you’ve claimed</p>
-            <p className="text-2xl font-semibold text-graphite">{data.claimedLeadCount}</p>
-          </Link>
-        )}
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-deep">Contact details</h2>
+      <Card>
+        <h2 className="mb-4 text-base font-semibold text-graphite">My details</h2>
         <ContactForm name={data.user.name} phone={data.user.phone} />
-      </div>
+      </Card>
 
-      <div className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-deep">Quick links</h2>
-        <div className="flex flex-wrap gap-3 text-sm">
-          <Link href="/my-listings/new" className="font-medium text-signal hover:text-signal-hover">
-            New listing
-          </Link>
-          <Link href="/support/new" className="font-medium text-signal hover:text-signal-hover">
-            New support ticket
-          </Link>
-          <Link href="/welcome" className="font-medium text-signal hover:text-signal-hover">
-            Getting started
-          </Link>
-          {handlesLeads && (
-            <Link href="/leads" className="font-medium text-signal hover:text-signal-hover">
-              View requests
-            </Link>
-          )}
-          {can(session.role, 'catalogue:write') && (
-            <Link href="/admin" className="font-medium text-signal hover:text-signal-hover">
-              Admin
-            </Link>
-          )}
-        </div>
-      </div>
+      <nav
+        aria-label="Account"
+        className="mt-6 overflow-hidden rounded-lg border border-line bg-rail shadow-panel"
+      >
+        <ul className="divide-y divide-line">
+          {rows.map((row) => (
+            <li key={row.href}>
+              <Link
+                href={row.href}
+                className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-paper focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-signal sm:px-5"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium text-graphite">{row.label}</span>
+                  <span className="block text-sm text-graphite-soft">{row.hint}</span>
+                </span>
+                {row.note && <Pill>{row.note}</Pill>}
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  aria-hidden="true"
+                  className="shrink-0 text-edge"
+                >
+                  <path
+                    d="m6 3.5 4.5 4.5L6 12.5"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </Link>
+            </li>
+          ))}
+          <li>
+            <form action={signOutAction}>
+              <button
+                type="submit"
+                className="flex min-h-14 w-full items-center px-4 text-left font-medium text-signal hover:bg-paper focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-signal sm:px-5"
+              >
+                Sign out
+              </button>
+            </form>
+          </li>
+        </ul>
+      </nav>
     </div>
   )
 }

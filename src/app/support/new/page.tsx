@@ -1,15 +1,21 @@
 import type { Metadata } from 'next'
+import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
+import { Card, PageHeader } from '@/components/business/ui'
 import { NewTicketForm } from './NewTicketForm'
 
 export const metadata: Metadata = {
-  title: 'New support ticket',
+  title: 'Ask for help',
 }
 
-export default function NewSupportTicketPage() {
+export default async function NewSupportTicketPage() {
+  if (!(await getSession())) return redirectToSignIn()
   return (
-    <div>
-      <h2 className="mb-4 text-lg font-semibold text-graphite">New ticket</h2>
-      <NewTicketForm />
-    </div>
+    <>
+      <PageHeader title="Ask for help" subtitle="Tell us what’s going on. We reply here in Support." back={{ href: '/support', label: 'Support' }} />
+      <Card>
+        <NewTicketForm />
+      </Card>
+    </>
   )
 }

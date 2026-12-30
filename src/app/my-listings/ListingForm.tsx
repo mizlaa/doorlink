@@ -13,8 +13,8 @@ const CONDITION_OPTIONS = [
 ]
 
 const STATUS_OPTIONS = [
-  { value: 'DRAFT', label: 'Draft (not visible)' },
-  { value: 'ACTIVE', label: 'Active' },
+  { value: 'DRAFT', label: 'Draft (only you can see it)' },
+  { value: 'ACTIVE', label: 'On sale' },
   { value: 'PAUSED', label: 'Paused' },
   { value: 'SOLD_OUT', label: 'Sold out' },
   { value: 'ARCHIVED', label: 'Archived' },
@@ -69,7 +69,7 @@ export function ListingForm({ listing, models }: { listing?: Listing; models: Mo
         </Select>
       </Field>
 
-      <Field label="Status" htmlFor="status" hint="Only Active listings appear on the public marketplace.">
+      <Field label="Status" htmlFor="status" hint="Only listings that are on sale show on the marketplace.">
         <Select id="status" name="status" defaultValue={listing?.status ?? 'DRAFT'}>
           {STATUS_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>

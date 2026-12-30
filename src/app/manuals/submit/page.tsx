@@ -18,6 +18,9 @@ export const metadata: Metadata = {
   description: 'Upload a manual Doorlink does not have yet.',
 }
 
+// Sending a manual waits for its automatic check, which can take two tries of two minutes.
+export const maxDuration = 300
+
 export default async function SubmitManualPage() {
   const session = await getSession()
   if (!session) redirect('/sign-in?next=/manuals/submit')
@@ -45,19 +48,19 @@ export default async function SubmitManualPage() {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="Add a manual" reason="Can't reach the database right now." />
+    return <NotConnected feature="Add a manual" />
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-10 px-4 py-10">
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 px-4 pb-14 pt-6 sm:pt-10">
       <header>
-        <Link href="/manuals/finder" className="text-sm text-graphite-soft underline">
-          Back to the manual finder
+        <Link href="/manuals/finder" className="text-sm font-medium text-signal hover:text-signal-hover">
+          ← Find your manual
         </Link>
-        <h1 className="mt-3 text-2xl font-semibold text-graphite">Add a manual</h1>
+        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-graphite">Add a manual</h1>
         <p className="mt-2 max-w-prose text-sm text-graphite-soft">
           If Doorlink doesn&apos;t have the manual you need and you have a copy, send it in. Nothing you
-          upload goes straight into the library — it is checked automatically, then read by a person before
+          upload goes straight into the library. It is checked automatically, then read by a person before
           anyone else can find it.
         </p>
       </header>
@@ -65,14 +68,13 @@ export default async function SubmitManualPage() {
       {!canUpload() ? (
         <NotConnected
           feature="Manual uploads"
-          reason="File storage is not configured on this deployment, so uploads cannot be saved. Nothing here will accept a file until it is."
+          reason="We can’t take manuals just yet. Please check back soon."
         />
       ) : (
         <>
           {!isConnected('ai') ? (
             <p className="rounded border border-line bg-rail px-3 py-2 text-sm text-graphite-soft">
-              No automated checking is configured right now, so every upload goes straight to a person to
-              read. It may take a little longer.
+              A person reads every manual that comes in, so it may take a little while.
             </p>
           ) : null}
           <SubmitForm categories={categories} />
@@ -84,7 +86,7 @@ export default async function SubmitManualPage() {
           <h2 className="text-lg font-semibold text-graphite">What you&apos;ve sent</h2>
           <ul className="mt-4 flex flex-col gap-3">
             {mine.map((submission) => (
-              <li key={submission.id} className="rounded border border-line bg-paper p-4">
+              <li key={submission.id} className="rounded border border-line bg-rail p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-medium text-graphite">
                     {submission.manufacturerName} {submission.productName}

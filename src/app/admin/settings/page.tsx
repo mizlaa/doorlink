@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { can } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
@@ -19,7 +20,7 @@ export const metadata: Metadata = { title: 'Platform settings' }
 
 export default async function AdminSettingsPage() {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
   // The admin section as a whole is open to anyone who can edit the
   // catalogue, which includes manufacturers. This page is not.
   if (!can(session.role, 'admin:settings')) redirect('/admin')
@@ -51,13 +52,13 @@ export default async function AdminSettingsPage() {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="Platform settings" reason="Can't reach the database right now." />
+    return <NotConnected feature="Platform settings" />
   }
 
   return (
     <div className="flex flex-col gap-10">
       <section>
-        <h2 className="text-lg font-semibold text-graphite">Marketplace commission</h2>
+        <h1 className="text-2xl font-semibold tracking-tight text-graphite">Marketplace commission</h1>
         <p className="mt-1 max-w-prose text-sm text-graphite-soft">
           What Doorlink takes from each job hired from the job board or booked from an automated quote. It comes
           out of the business&apos;s side: the customer pays the quoted price and never sees the fee. Changing
@@ -86,7 +87,7 @@ export default async function AdminSettingsPage() {
             {businesses.map((business) => (
               <li
                 key={business.key}
-                className="flex items-center justify-between gap-3 rounded-md border border-line bg-paper px-4 py-3 text-sm"
+                className="flex items-center justify-between gap-3 rounded-md border border-line bg-rail px-4 py-3 text-sm"
               >
                 <span className="flex min-w-0 items-center gap-2 font-medium text-graphite">
                   <span className="truncate">{business.name}</span>
@@ -141,7 +142,7 @@ export default async function AdminSettingsPage() {
                 return (
                   <li
                     key={entry.id}
-                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-paper px-4 py-3 text-sm"
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-rail px-4 py-3 text-sm"
                   >
                     <span className="text-graphite">
                       {typeof meta?.fromBps === 'number' && typeof meta?.toBps === 'number' ? (

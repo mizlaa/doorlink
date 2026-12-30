@@ -1,11 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
 import { QuoteStatus } from '@prisma/client'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
-import { formatMoney } from '@/lib/money'
+import { PageHeader, PrimaryLink } from '@/components/business/ui'
+import { Page } from '@/components/customer/Page'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Badge } from '@/components/ui/Badge'
@@ -17,7 +18,7 @@ export const metadata: Metadata = {
 
 export default async function MyRequestsPage() {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
 
   let leads
   try {
@@ -34,26 +35,20 @@ export default async function MyRequestsPage() {
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
     return (
-      <div className="mx-auto max-w-shell px-4 py-10">
-        <NotConnected feature="Your requests" reason="Can't reach the database right now." />
-      </div>
+      <Page width="reading">
+        <NotConnected feature="Your requests" />
+      </Page>
     )
   }
 
   return (
-    <div className="mx-auto max-w-shell px-4 py-10 sm:py-14">
-      <header className="mb-8 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-graphite">Your requests</h1>
-          <p className="mt-1 text-graphite-soft">Jobs you&apos;ve posted, and the quotes they attracted.</p>
-        </div>
-        <Link
-          href="/request-technician"
-          className="inline-flex h-11 shrink-0 items-center rounded bg-signal px-5 text-sm font-medium text-paper transition-colors hover:bg-signal-hover"
-        >
-          Post a job
-        </Link>
-      </header>
+    <Page width="reading">
+      <PageHeader
+        title="Your requests"
+        subtitle="Jobs you’ve posted, and the quotes they’ve had."
+        back={{ href: '/portal', label: 'My home' }}
+        action={<PrimaryLink href="/request-technician">Post a job</PrimaryLink>}
+      />
 
       {leads.length === 0 ? (
         <EmptyState
@@ -69,7 +64,7 @@ export default async function MyRequestsPage() {
               <li key={lead.id}>
                 <Link
                   href={`/my-requests/${lead.id}`}
-                  className="block rounded-md border border-line bg-paper p-5 transition-colors hover:border-signal"
+                  className="block rounded-lg border border-line bg-rail p-5 shadow-panel transition-colors hover:border-signal"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
@@ -85,10 +80,9 @@ export default async function MyRequestsPage() {
                   </div>
 
                   <p className="mt-2 text-sm text-zinc-deep">
-                    {lead.serviceCategory?.name ?? 'Uncategorised'}
-                    {' · '}
+                    {lead.serviceCategory && `${lead.serviceCategory.name} · `}
                     {lead._count.quotes} {lead._count.quotes === 1 ? 'quote' : 'quotes'}
-                    {pending > 0 && ` · ${pending} awaiting your decision`}
+                    {pending > 0 && ` · ${pending} to decide on`}
                     {job && ` · job ${job.reference}`}
                   </p>
                 </Link>
@@ -97,6 +91,6 @@ export default async function MyRequestsPage() {
           })}
         </ul>
       )}
-    </div>
+    </Page>
   )
 }

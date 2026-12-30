@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { useTexture } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js'
+import { neutralise } from './environment'
 const brickColor = '/textures/scene/brick_color.webp'
 const brickNormal = '/textures/scene/brick_normal.webp'
 const renderColor = '/textures/scene/render_color.webp'
@@ -120,6 +121,7 @@ async function loadHdr(url: string): Promise<THREE.DataTexture> {
   const loader = new HDRLoader()
   loader.setDataType(THREE.HalfFloatType)
   const parsed = loader.parse(buffer)
+  neutralise(parsed.data as Uint16Array, parsed.width!, parsed.height!)
   const texture = new THREE.DataTexture(parsed.data, parsed.width, parsed.height, THREE.RGBAFormat, parsed.type)
   texture.colorSpace = THREE.LinearSRGBColorSpace
   texture.mapping = THREE.EquirectangularReflectionMapping

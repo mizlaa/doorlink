@@ -1,11 +1,11 @@
 'use client'
 
-import { useActionState } from 'react'
-import { useRouter } from 'next/navigation'
-import { useEffect } from 'react'
+import { useActionState, useState } from 'react'
 import { AssetType } from '@prisma/client'
 import { Field, Input, Select } from '@/components/ui/Field'
 import { Button } from '@/components/ui/Button'
+import { AU_STATES } from '@/lib/australia'
+import { keepValuesOnSubmit } from '@/lib/keep-form-values'
 import { ASSET_TYPE_LABELS } from '@/lib/labels'
 import {
   createAssetAction,
@@ -27,25 +27,22 @@ function ErrorLine({ state }: { state: InspectionActionState }) {
 }
 
 /**
- * On success each form advances the cascade by pushing the new record's
- * id into the query string, so the browser back button walks back
- * through the steps and a half-finished selection survives a refresh.
+ * Sent with every form here, so pressing twice makes one record. On success
+ * the action itself moves to the next step, with the new record's id in the
+ * address: the back button walks back through the steps and a half-made
+ * selection survives a refresh.
  */
-function useAdvance(state: InspectionActionState, buildHref: (id: string) => string) {
-  const router = useRouter()
-  useEffect(() => {
-    if (state.ok && state.id) router.push(buildHref(state.id))
-    // buildHref is recreated each render; the id is what actually changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.ok, state.id])
+function SubmissionKey({ value }: { value: string }) {
+  const [key] = useState(value)
+  return <input type="hidden" name="submissionKey" value={key} />
 }
 
-export function NewClientForm() {
+export function NewClientForm({ submissionKey }: { submissionKey: string }) {
   const [state, action, pending] = useActionState(createClientAction, EMPTY)
-  useAdvance(state, (id) => `/inspections/new?clientId=${id}`)
 
   return (
-    <form action={action} className="grid gap-4">
+    <form onSubmit={keepValuesOnSubmit(action)} className="grid gap-4">
+      <SubmissionKey value={submissionKey} />
       <ErrorLine state={state} />
       <Field label="Customer name" htmlFor="name">
         <Input id="name" name="name" required autoComplete="organization" />
@@ -68,12 +65,12 @@ export function NewClientForm() {
   )
 }
 
-export function NewSiteForm({ clientId }: { clientId: string }) {
+export function NewSiteForm({ clientId, submissionKey }: { clientId: string; submissionKey: string }) {
   const [state, action, pending] = useActionState(createSiteAction, EMPTY)
-  useAdvance(state, (id) => `/inspections/new?clientId=${clientId}&siteId=${id}`)
 
   return (
-    <form action={action} className="grid gap-4">
+    <form onSubmit={keepValuesOnSubmit(action)} className="grid gap-4">
+      <SubmissionKey value={submissionKey} />
       <input type="hidden" name="clientId" value={clientId} />
       <ErrorLine state={state} />
       <Field label="Site name" htmlFor="siteName" hint="What the site is called on the run sheet">
@@ -87,10 +84,17 @@ export function NewSiteForm({ clientId }: { clientId: string }) {
           <Input id="suburb" name="suburb" />
         </Field>
         <Field label="State" htmlFor="state" hint="Optional">
-          <Input id="state" name="state" maxLength={3} />
+          <Select id="state" name="state" defaultValue="">
+            <option value="">Choose</option>
+            {AU_STATES.map((state) => (
+              <option key={state} value={state}>
+                {state}
+              </option>
+            ))}
+          </Select>
         </Field>
         <Field label="Postcode" htmlFor="postcode" hint="Optional">
-          <Input id="postcode" name="postcode" inputMode="numeric" maxLength={4} />
+          <Input id="postcode" name="postcode" inputMode="numeric" maxLength={4} pattern="[0-9]{4}" title="Four digits, like 3220" />
         </Field>
       </div>
       <Button type="submit" disabled={pending}>
@@ -100,12 +104,12 @@ export function NewSiteForm({ clientId }: { clientId: string }) {
   )
 }
 
-export function NewAssetForm({ clientId, siteId }: { clientId: string; siteId: string }) {
+export function NewAssetForm({ siteId, submissionKey }: { siteId: string; submissionKey: string }) {
   const [state, action, pending] = useActionState(createAssetAction, EMPTY)
-  useAdvance(state, (id) => `/inspections/new?clientId=${clientId}&siteId=${siteId}&assetId=${id}`)
 
   return (
-    <form action={action} className="grid gap-4">
+    <form onSubmit={keepValuesOnSubmit(action)} className="grid gap-4">
+      <SubmissionKey value={submissionKey} />
       <input type="hidden" name="siteId" value={siteId} />
       <ErrorLine state={state} />
       <Field label="Asset name" htmlFor="assetName" hint="How the site refers to it — “Main roller shutter”">
@@ -152,29 +156,26 @@ export function StartInspectionForm({
   assetId,
   templates,
   technicianName,
+  submissionKey,
 }: {
   assetId: string
   templates: { id: string; name: string; description: string | null }[]
   technicianName: string
+  submissionKey: string
 }) {
   const [state, action, pending] = useActionState(startInspectionAction, EMPTY)
-  const router = useRouter()
-  useEffect(() => {
-    if (state.ok && state.id) router.push(`/inspections/${state.id}`)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.ok, state.id])
 
   if (templates.length === 0) {
     return (
       <div className="rounded border border-caution/30 bg-caution-tint px-4 py-3 text-sm text-graphite-soft">
-        No inspection template is published for this equipment type yet. An admin can publish one from
-        the template library.
+        There’s no checklist for this type of equipment yet. Contact Doorlink support and ask for one.
       </div>
     )
   }
 
   return (
-    <form action={action} className="grid gap-4">
+    <form onSubmit={keepValuesOnSubmit(action)} className="grid gap-4">
+      <SubmissionKey value={submissionKey} />
       <input type="hidden" name="assetId" value={assetId} />
       <ErrorLine state={state} />
 

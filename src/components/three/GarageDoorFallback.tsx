@@ -6,6 +6,8 @@ import type { DoorLook } from './GarageDoorScene'
 
 interface GarageDoorFallbackProps {
   isOpen: boolean
+  /** 0–1 when something else is driving it; otherwise it glides between open and closed. */
+  progress?: number
   onToggle: () => void
   look?: DoorLook
   showControls?: boolean
@@ -21,6 +23,7 @@ interface GarageDoorFallbackProps {
  */
 export function GarageDoorFallback({
   isOpen,
+  progress,
   onToggle,
   look,
   showControls = true,
@@ -81,7 +84,11 @@ export function GarageDoorFallback({
         data-profile={look?.profile ?? 'raised'}
         data-finish={look?.finish ?? 'satin'}
         data-windows={look?.windows ?? 'none'}
-        style={{ width: doorWidth, height: doorHeight }}
+        style={{
+          width: doorWidth,
+          height: doorHeight,
+          ...(progress === undefined ? {} : { transform: `translate(-50%, ${-102 * progress}%)`, transition: 'none' }),
+        }}
         aria-hidden="true"
       >
         {Array.from({ length: panelCount }, (_, panel) => (

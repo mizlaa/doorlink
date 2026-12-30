@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Create a logo' }
 
 export default async function LogoPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const gate = await businessPage('OWNER', '/business/settings/logo')
+  const gate = await businessPage('OWNER', '/business/settings/logo', { withoutPlan: true })
   if (!gate.ok) return gate.screen
   const { business } = gate
   const brand = await loadBrand(business)

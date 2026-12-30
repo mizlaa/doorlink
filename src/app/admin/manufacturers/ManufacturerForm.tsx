@@ -16,7 +16,14 @@ const DATA_SOURCE_OPTIONS = [
 
 const initialState: ManufacturerFormState = {}
 
-export function ManufacturerForm({ manufacturer }: { manufacturer?: Manufacturer }) {
+export function ManufacturerForm({
+  manufacturer,
+  accounts,
+}: {
+  manufacturer?: Manufacturer
+  /** Manufacturer accounts a brand can be linked to. Null for a manufacturer, who can't choose this or the source label. */
+  accounts: Array<{ id: string; name: string }> | null
+}) {
   const action = manufacturer ? updateManufacturerAction.bind(null, manufacturer.id) : createManufacturerAction
   const [state, formAction, isPending] = useActionState(action, initialState)
 
@@ -30,15 +37,42 @@ export function ManufacturerForm({ manufacturer }: { manufacturer?: Manufacturer
         <Input id="slug" name="slug" defaultValue={manufacturer?.slug} placeholder="auto-generated" />
       </Field>
 
-      <Field label="Data source" htmlFor="dataSource">
-        <Select id="dataSource" name="dataSource" defaultValue={manufacturer?.dataSource ?? 'ADMIN_VERIFIED'}>
-          {DATA_SOURCE_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
-      </Field>
+      {accounts ? (
+        <>
+          <Field label="Data source" htmlFor="dataSource">
+            <Select
+              id="dataSource"
+              name="dataSource"
+              defaultValue={manufacturer?.dataSource ?? 'ADMIN_VERIFIED'}
+            >
+              {DATA_SOURCE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+
+          <Field
+            label="Looked after by"
+            htmlFor="organizationId"
+            hint="The manufacturer account that can edit this brand and its products. Check they really are this brand first."
+          >
+            <Select id="organizationId" name="organizationId" defaultValue={manufacturer?.organizationId ?? ''}>
+              <option value="">Doorlink only</option>
+              {accounts.map((account) => (
+                <option key={account.id} value={account.id}>
+                  {account.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </>
+      ) : (
+        <p className="text-sm text-graphite-soft">
+          Your changes show as “Community submitted” until Doorlink has checked them.
+        </p>
+      )}
 
       {state.error && (
         <p role="alert" className="text-sm text-bad">

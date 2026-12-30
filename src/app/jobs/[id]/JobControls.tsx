@@ -5,6 +5,8 @@ import type { JobStatus } from '@prisma/client'
 import { transitionJobAction, reviewJobAction, replyToReviewAction, type JobActionState } from '../actions'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Textarea } from '@/components/ui/Field'
+import { PhotoPicker } from '@/components/uploads/PhotoPicker'
+import { keepValuesOnSubmit } from '@/lib/keep-form-values'
 
 const initialState: JobActionState = {}
 
@@ -23,7 +25,7 @@ const TRANSITION_LABELS: Record<JobStatus, string> = {
   BUSINESS_COMPLETED: 'Mark work as finished',
   COMPLETED: 'Confirm the work is complete',
   CANCELLED: 'Cancel this job',
-  DISPUTED: 'Raise a dispute',
+  DISPUTED: 'Report a problem',
   DECLINED: 'Decline',
 }
 
@@ -31,10 +33,10 @@ const TRANSITION_PROMPTS: Partial<Record<JobStatus, string>> = {
   SCHEDULED: 'Pick the time you have agreed with the other side. They will see it on this page.',
   IN_PROGRESS: 'This tells the customer you are on site and have started.',
   BUSINESS_COMPLETED:
-    'Only mark this once the work is genuinely finished. The customer is asked to confirm it, and it completes itself after 7 days if they don’t respond.',
+    'The customer is asked to confirm. If they don’t reply in 7 days, it’s done.',
   COMPLETED: 'Confirm the work has been done to your satisfaction. You can then leave a verified review.',
   CANCELLED: 'Cancelling is final. Say why, so there is a record both sides can read.',
-  DISPUTED: 'Describe what has gone wrong. A Doorlink admin reviews disputes before a job can move again.',
+  DISPUTED: 'Tell us what went wrong. Doorlink looks into it before the job can continue.',
 }
 
 // Which transitions need more than a confirmation before they are safe
@@ -64,6 +66,9 @@ export function JobTransitionControls({
 
   if (transitions.length === 0) return null
 
+  // One main button: the next step, with the rest beside it.
+  const firstMove = transitions.find((status) => !DESTRUCTIVE.includes(status))
+
   if (!active) {
     return (
       <div className="flex flex-col gap-2">
@@ -72,7 +77,7 @@ export function JobTransitionControls({
             <Button
               key={status}
               type="button"
-              variant={DESTRUCTIVE.includes(status) ? 'secondary' : 'primary'}
+              variant={DESTRUCTIVE.includes(status) ? 'secondary' : status === firstMove ? 'primary' : 'secondary'}
               onClick={() => setSelected(status)}
             >
               {label(status)}
@@ -171,7 +176,7 @@ export function ReviewForm({
   const [rating, setRating] = useState(existing?.rating ?? 0)
 
   return (
-    <form action={formAction} className="flex flex-col gap-4 rounded-md border border-line bg-paper p-4">
+    <form action={formAction} onSubmit={keepValuesOnSubmit(formAction)} className="flex flex-col gap-4 rounded-md border border-line bg-rail p-4">
       <input type="hidden" name="jobId" value={jobId} />
 
       <StarRating value={rating} onChange={setRating} />
@@ -185,7 +190,7 @@ export function ReviewForm({
               <select
                 name={name}
                 defaultValue={existing?.[name] ? String(existing[name]) : ''}
-                className="h-10 rounded-md border border-line bg-paper px-2 text-graphite"
+                className="h-11 rounded border border-edge/60 bg-rail px-2 text-graphite"
               >
                 <option value="">–</option>
                 {[5, 4, 3, 2, 1].map((n) => (
@@ -208,7 +213,7 @@ export function ReviewForm({
           ].map(([value, label]) => (
             <label
               key={value}
-              className="cursor-pointer rounded-full border border-line bg-paper px-3.5 py-1.5 text-sm text-graphite has-[:checked]:border-signal has-[:checked]:bg-signal has-[:checked]:text-paper"
+              className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-edge/60 bg-rail px-5 text-sm text-graphite has-[:checked]:border-signal has-[:checked]:bg-signal has-[:checked]:text-paper"
             >
               <input
                 type="radio"
@@ -232,8 +237,14 @@ export function ReviewForm({
       </Field>
 
       {uploads && (existing?.photoCount ?? 0) < 4 && (
-        <Field label="Photos of the finished job (optional, up to 4)" htmlFor="photos">
-          <Input id="photos" name="photos" type="file" multiple accept="image/jpeg,image/png,image/webp" />
+        <Field label={`Photos of the finished job (optional, up to ${4 - (existing?.photoCount ?? 0)}${existing?.photoCount ? ' more' : ''})`} htmlFor="photos">
+          <PhotoPicker
+            id="photos"
+            name="photos"
+            max={4 - (existing?.photoCount ?? 0)}
+            sending={isPending}
+            clearWhen={state.ok ? state : undefined}
+          />
         </Field>
       )}
 

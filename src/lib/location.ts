@@ -38,6 +38,36 @@ export function stateForPostcode(postcode: string): AuState | null {
   return RANGES.find(([from, to]) => value >= from && value <= to)?.[2] ?? null
 }
 
+// Postcodes Australia Post delivers across a border, and the other states they reach.
+const BORDER: Record<string, AuState[]> = {
+  '0872': ['SA', 'WA', 'QLD'],
+  '2406': ['QLD'],
+  '2540': ['ACT'],
+  '2611': ['NSW'],
+  '2618': ['NSW'],
+  '2620': ['ACT'],
+  '2648': ['VIC'],
+  '3585': ['NSW'],
+  '3586': ['NSW'],
+  '3644': ['NSW'],
+  '3691': ['NSW'],
+  '3707': ['NSW'],
+  '4375': ['NSW'],
+  '4377': ['NSW'],
+  '4380': ['NSW'],
+  '4383': ['NSW'],
+  '4385': ['NSW'],
+  '4825': ['NT'],
+}
+
+/** Why a state and postcode can't both be right, in one line, or null when they can. */
+export function stateMismatch(state: string, postcode: string): string | null {
+  const usual = stateForPostcode(postcode)
+  if (!usual) return 'That postcode isn’t in use. Check it and try again.'
+  if (state === usual || BORDER[postcode]?.includes(state as AuState)) return null
+  return `Postcode ${postcode} is in ${usual}, not ${state}. Check the state and postcode.`
+}
+
 /** "Paddington" from " paddington  " — tidy, title-cased, letters and the usual punctuation only. */
 export function tidySuburb(value: string): string | null {
   const cleaned = value
@@ -73,4 +103,18 @@ export function locationCookieValue(location: CustomerLocation): string {
 /** "Paddington, QLD" or "4064, QLD". */
 export function locationLabel(location: CustomerLocation): string {
   return `${location.suburb ?? location.postcode}${location.state ? `, ${location.state}` : ''}`
+}
+
+/**
+ * The area to start a form with, from the most to the least current: the
+ * address the customer followed, the area they last chose, then the area on
+ * their last quote. A postcode without a suburb borrows it from the next
+ * source that has the same postcode.
+ */
+export function startingLocation(...sources: Array<{ postcode?: unknown; suburb?: unknown } | null | undefined>): CustomerLocation | null {
+  const found = sources.flatMap((source) => (source ? [readLocation(source)] : [])).filter((l): l is CustomerLocation => l !== null)
+  const first = found[0]
+  if (!first) return null
+  const suburb = first.suburb ?? found.find((l) => l.postcode === first.postcode && l.suburb)?.suburb ?? null
+  return { ...first, suburb }
 }

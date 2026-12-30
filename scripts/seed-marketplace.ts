@@ -1,6 +1,7 @@
 /**
- * Seeds the marketplace's reference data: service categories,
- * subscription plans and the default commission rate.
+ * Puts the wording, order and price of the services and plans back to what
+ * src/lib/reference-data.ts says, after that file changes. New installs don't
+ * need it: `npm run db:deploy` and `npm run db:seed` add these rows themselves.
  *
  * Run with: npx tsx scripts/seed-marketplace.ts
  *
@@ -8,60 +9,10 @@
  * product actually offers, so they are upserted (safe to re-run) and
  * live outside prisma/seed.ts, which fabricates example catalogue data.
  */
-import { BillingInterval, PrismaClient } from '@prisma/client'
-import { COMMISSION_SETTING_KEY, DEFAULT_COMMISSION_BPS } from '../src/lib/commission'
+import { PrismaClient } from '@prisma/client'
+import { installReferenceData, PLANS, SERVICE_CATEGORIES } from '../src/lib/reference-data'
 
 const prisma = new PrismaClient()
-
-const SERVICE_CATEGORIES = [
-  { slug: 'garage-door-repair', name: 'Garage door repair', description: 'Door not opening, off its tracks, noisy or damaged.' },
-  { slug: 'garage-door-installation', name: 'Garage door installation', description: 'Supply and install a new garage door.' },
-  { slug: 'garage-door-replacement', name: 'Garage door replacement', description: 'Replace an existing door, keeping or upgrading the opener.' },
-  { slug: 'motor-opener-repair', name: 'Motor / opener repair', description: 'Opener or motor faults, including control board issues.' },
-  { slug: 'motor-opener-replacement', name: 'Motor / opener replacement', description: 'Replace a failed or obsolete opener unit.' },
-  { slug: 'gate-installation', name: 'Gate installation', description: 'New swing or sliding gate, manual or automated.' },
-  { slug: 'gate-repair', name: 'Gate repair', description: 'Gate or gate automation not working correctly.' },
-  { slug: 'automated-gate-installation', name: 'Automated gate installation', description: 'Automate an existing gate, or install a new automated gate.' },
-  { slug: 'remote-programming', name: 'Remote & keypad programming', description: 'Pair remotes, code keypads, replace lost transmitters.' },
-  { slug: 'access-control', name: 'Access control', description: 'Intercoms, keypads, card readers and entry systems.' },
-  { slug: 'roller-shutter', name: 'Roller shutter work', description: 'Roller shutter installation, repair or motorisation.' },
-  { slug: 'maintenance-service', name: 'Maintenance & servicing', description: 'Scheduled servicing, lubrication, balance and safety checks.' },
-  { slug: 'safety-inspection', name: 'Safety inspection', description: 'Inspection and compliance check of an automated system.' },
-  { slug: 'emergency-repair', name: 'Emergency repair', description: 'Urgent callout — door or gate stuck, security compromised.' },
-  { slug: 'other', name: 'Something else', description: 'Anything not covered by the categories above.' },
-]
-
-// Trade accounts subscribe monthly at $9.99 AUD. Weekly and annual plans
-// stay in the database for history but are not offered for new sign-ups.
-const PLANS = [
-  {
-    code: 'doorlink-weekly',
-    name: 'Doorlink Weekly',
-    description: 'Legacy weekly billing.',
-    interval: BillingInterval.WEEK,
-    priceCents: 499,
-    sortOrder: 1,
-    isActive: false,
-  },
-  {
-    code: 'doorlink-monthly',
-    name: 'Doorlink Trade',
-    description: 'Trade access for technicians, suppliers, and manufacturers, billed monthly.',
-    interval: BillingInterval.MONTH,
-    priceCents: 999,
-    sortOrder: 2,
-    isActive: true,
-  },
-  {
-    code: 'doorlink-annual',
-    name: 'Doorlink Annual',
-    description: 'Full access, billed yearly.',
-    interval: BillingInterval.YEAR,
-    priceCents: null,
-    sortOrder: 3,
-    isActive: false,
-  },
-]
 
 async function main() {
   for (const [index, category] of SERVICE_CATEGORIES.entries()) {
@@ -89,17 +40,8 @@ async function main() {
   }
   console.log(`  ✓ ${PLANS.length} subscription plans (monthly trade plan at $9.99 AUD)`)
 
-  // Seeded only if absent — re-running this script must never reset a
-  // rate an admin has deliberately changed.
-  const existing = await prisma.platformSetting.findUnique({ where: { key: COMMISSION_SETTING_KEY } })
-  if (existing) {
-    console.log(`  · commission rate already set (${JSON.stringify(existing.value)} bps) — left alone`)
-  } else {
-    await prisma.platformSetting.create({
-      data: { key: COMMISSION_SETTING_KEY, value: DEFAULT_COMMISSION_BPS },
-    })
-    console.log(`  ✓ commission rate seeded at ${DEFAULT_COMMISSION_BPS} bps`)
-  }
+  // Everything else is only added when missing: this must never reset a fee an admin has changed.
+  await installReferenceData(prisma)
 }
 
 main()

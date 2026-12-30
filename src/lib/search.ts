@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { ListingCondition, ListingStatus, type Prisma } from '@prisma/client'
+import { coversPostcodeWhere } from './business/service-areas'
 import { prisma } from './prisma'
 import { isDatabaseUnreachable } from './db-errors'
 import { formatMoney } from './money'
@@ -194,7 +195,8 @@ async function searchProducts(q: string): Promise<SearchGroup> {
     hits: rows.map((model) => ({
       kind: 'product' as const,
       id: model.id,
-      title: `${model.modelCode} — ${model.name}`,
+      // Most names already start with the code.
+      title: model.name.includes(model.modelCode) ? model.name : `${model.modelCode} · ${model.name}`,
       subtitle: [model.manufacturer?.name, model.category?.name].filter(Boolean).join(' · ') || null,
       href: `/model/${model.id}`,
       tag:
@@ -210,8 +212,10 @@ async function searchTechnicians(q: string): Promise<SearchGroup> {
   // already public on their profile page. No contact details are read
   // here — search must not become the way around Doorlink withholding
   // them until a job is agreed.
+  const covers = coversPostcodeWhere(q.trim())
   const where: Prisma.TechnicianProfileWhereInput = {
     OR: [
+      ...(covers ? [covers] : []),
       { businessName: contains(q) },
       { headline: contains(q) },
       { bio: contains(q) },

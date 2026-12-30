@@ -1,10 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { JobStatus, VerificationStatus } from '@prisma/client'
+import { JobStatus } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { formatWindow, groupByDay } from '@/lib/availability'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
+import { serviceAreaLabels } from '@/lib/business/service-areas'
+import { publicBadge } from '@/lib/technician'
 import { formatMoney } from '@/lib/money'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -24,7 +26,6 @@ async function loadTechnician(userId: string) {
             include: { category: { select: { id: true, name: true } } },
             orderBy: { createdAt: 'asc' },
           },
-          serviceAreas: { orderBy: { postcode: 'asc' } },
           availability: { orderBy: [{ dayOfWeek: 'asc' }, { startMinute: 'asc' }] },
           certifications: { orderBy: { createdAt: 'desc' } },
         },
@@ -56,12 +57,13 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
   let user
   let reviews
   let completedJobs
+  let areas
   try {
     user = await loadTechnician(id)
     if (!user?.technicianProfile) notFound()
-    ;[reviews, completedJobs] = await Promise.all([
+    ;[reviews, completedJobs, areas] = await Promise.all([
       prisma.workerReview.findMany({
-        where: { workerId: id },
+        where: { workerId: id, status: 'PUBLISHED' },
         orderBy: { createdAt: 'desc' },
         take: 20,
         include: {
@@ -70,12 +72,13 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
         },
       }),
       prisma.job.count({ where: { workerId: id, status: JobStatus.COMPLETED } }),
+      serviceAreaLabels(id),
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
     return (
-      <div className="mx-auto max-w-shell px-4 py-10">
-        <NotConnected feature="This profile" reason="Can't reach the database right now." />
+      <div className="mx-auto w-full max-w-shell px-4 pb-14 pt-6 sm:pt-10">
+        <NotConnected feature="This profile" />
       </div>
     )
   }
@@ -84,10 +87,10 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
   const displayName = profile.businessName || user.name
   const location = [profile.baseSuburb, profile.baseState].filter(Boolean).join(' ')
   const availabilityDays = groupByDay(profile.availability)
-  const isVerified = profile.verificationStatus === VerificationStatus.VERIFIED
+  const badge = publicBadge(profile)
 
   return (
-    <div className="mx-auto max-w-shell px-4 py-10 sm:py-14">
+    <div className="mx-auto w-full max-w-shell px-4 pb-14 pt-6 sm:pt-10">
       <div className="flex flex-col gap-10 lg:flex-row">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -95,39 +98,32 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
               <h1 className="text-2xl font-semibold tracking-tight text-graphite">{displayName}</h1>
               {profile.headline && <p className="mt-1 text-graphite-soft">{profile.headline}</p>}
             </div>
-            {/* Publicly there are only two states worth showing: Doorlink
-                has checked this business, or it has not. "Documents
-                submitted" and "In review" are the technician's business,
-                and to a customer they read as almost-verified, which is
-                exactly the impression they must not give. */}
-            <Badge tone={isVerified ? 'good' : 'neutral'}>
-              {isVerified ? 'Verified by Doorlink' : 'Not verified'}
-            </Badge>
+            <Badge tone={badge.tone}>{badge.label}</Badge>
           </div>
 
           {/* What the badge above does and does not mean, in the one place
               a customer is deciding whether to trust it. */}
           <p className="mt-3 max-w-prose text-sm text-zinc-deep">
-            {isVerified
+            {badge.verified
               ? 'A Doorlink admin has matched the licence and insurance details this business supplied to their account. Doorlink is not a licensing authority and has not audited the issuer. Check anything that matters to you directly.'
               : 'Doorlink has not checked this business’s licence or insurance. Ask to see them before work starts.'}
           </p>
 
           {profile.bio && (
             <section className="mt-8">
-              <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-deep">About</h2>
+              <h2 className="mb-2 text-base font-semibold text-graphite">About</h2>
               <p className="max-w-prose whitespace-pre-wrap text-graphite-soft">{profile.bio}</p>
             </section>
           )}
 
           {profile.services.length > 0 && (
             <section className="mt-8">
-              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-deep">Services</h2>
+              <h2 className="mb-3 text-base font-semibold text-graphite">Services</h2>
               <ul className="flex flex-col gap-2">
                 {profile.services.map((service) => (
                   <li
                     key={service.id}
-                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-paper px-4 py-3"
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-rail px-4 py-3"
                   >
                     <span className="text-sm font-medium text-graphite">{service.category.name}</span>
                     <span className="text-sm text-zinc-deep">
@@ -144,12 +140,12 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
 
           {profile.certifications.length > 0 && (
             <section className="mt-8">
-              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-deep">
+              <h2 className="mb-3 text-base font-semibold text-graphite">
                 Certifications
               </h2>
               <ul className="flex flex-col gap-2">
                 {profile.certifications.map((cert) => (
-                  <li key={cert.id} className="rounded-md border border-line bg-paper px-4 py-3">
+                  <li key={cert.id} className="rounded-md border border-line bg-rail px-4 py-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                       <span className="text-sm font-medium text-graphite">{cert.name}</span>
                       {/* Two badges that mean genuinely different things:
@@ -181,7 +177,7 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
           )}
 
           <section className="mt-8">
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-deep">
+            <h2 className="mb-3 text-base font-semibold text-graphite">
               Reviews ({profile.ratingCount})
             </h2>
             {reviews.length === 0 ? (
@@ -192,7 +188,7 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
             ) : (
               <ul className="flex flex-col gap-3">
                 {reviews.map((review) => (
-                  <li key={review.id} className="rounded-md border border-line bg-paper p-4">
+                  <li key={review.id} className="rounded-md border border-line bg-rail p-4">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                       <span className="text-sm font-medium text-graphite">
                         <span aria-hidden="true">{'★'.repeat(review.rating)}</span>
@@ -225,7 +221,7 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
         </div>
 
         <aside className="lg:w-72 lg:shrink-0">
-          <dl className="rounded-md border border-line bg-paper p-4 text-sm">
+          <dl className="rounded-md border border-line bg-rail p-4 text-sm">
             <Row
               label="Rating"
               value={
@@ -242,18 +238,18 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
             <Row label="Taking work" value={profile.acceptingWork ? 'Yes' : 'Not at the moment'} />
           </dl>
 
-          {profile.serviceAreas.length > 0 && (
+          {areas.length > 0 && (
             <div className="mt-6">
-              <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-deep">
+              <h2 className="mb-2 text-base font-semibold text-graphite">
                 Areas covered
               </h2>
               <ul className="flex flex-wrap gap-1.5">
-                {profile.serviceAreas.map((area) => (
+                {areas.map((area) => (
                   <li
-                    key={area.id}
-                    className="rounded border border-line bg-paper px-2 py-1 font-code text-micro text-graphite"
+                    key={area}
+                    className="rounded border border-line bg-rail px-2 py-1 font-code text-micro text-graphite"
                   >
-                    {[area.suburb, area.postcode].filter(Boolean).join(' ')}
+                    {area}
                   </li>
                 ))}
               </ul>
@@ -262,7 +258,7 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
 
           {profile.availability.length > 0 && (
             <div className="mt-6">
-              <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-deep">Usual hours</h2>
+              <h2 className="mb-2 text-base font-semibold text-graphite">Usual hours</h2>
               <dl className="flex flex-col gap-1 text-sm">
                 {availabilityDays
                   .filter((day) => day.windows.length > 0)

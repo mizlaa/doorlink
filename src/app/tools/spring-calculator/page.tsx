@@ -1,9 +1,12 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { getSession } from '@/lib/auth'
+import { readableRegister } from '@/lib/inspections/scope'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { ASSET_TYPE_LABELS } from '@/lib/labels'
+import { PageHeader } from '@/components/business/ui'
+import { Page } from '@/components/customer/Page'
+import { SavedResults, type SavedCalculation } from './SavedResults'
 import { SpringCalculator } from './SpringCalculator'
 
 export const metadata: Metadata = {
@@ -16,50 +19,51 @@ export const metadata: Metadata = {
 export default async function SpringCalculatorPage() {
   const session = await getSession()
 
-  // The calculator itself is public and works signed out — saving is
-  // the only part that needs an account. A failed asset lookup must
-  // therefore never stop the page rendering.
+  // The calculator itself is public and works signed out: saving is the
+  // only part that needs an account. A failed lookup must therefore never
+  // stop the page rendering.
   let assets: Array<{ id: string; label: string }> = []
+  let saved: SavedCalculation[] = []
   if (session) {
     try {
-      const rows = await prisma.asset.findMany({
-        where: { organization: { members: { some: { userId: session.userId } } } },
-        orderBy: { name: 'asc' },
-        take: 200,
-        select: {
-          id: true,
-          name: true,
-          reference: true,
-          assetType: true,
-          site: { select: { name: true } },
-        },
-      })
+      const register = await readableRegister(session)
+      const [rows, calculations] = await Promise.all([
+        register
+          ? prisma.asset.findMany({
+              where: { organizationId: register },
+              orderBy: { name: 'asc' },
+              take: 200,
+              select: { id: true, name: true, assetType: true, site: { select: { name: true } } },
+            })
+          : [],
+        prisma.springCalculation.findMany({
+          where: { performedById: session.userId },
+          orderBy: { createdAt: 'desc' },
+          take: 50,
+          include: { asset: { select: { name: true } } },
+        }),
+      ])
       assets = rows.map((asset) => ({
         id: asset.id,
-        label: `${asset.name} — ${ASSET_TYPE_LABELS[asset.assetType]}${
-          asset.site?.name ? ` · ${asset.site.name}` : ''
-        }`,
+        label: `${asset.name} · ${ASSET_TYPE_LABELS[asset.assetType]}${asset.site?.name ? ` · ${asset.site.name}` : ''}`,
       }))
+      saved = calculations
     } catch (error) {
       if (!isDatabaseUnreachable(error)) throw error
-      assets = []
     }
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-8">
-      <header className="mb-6">
-        <Link href="/tools" className="text-sm text-graphite-soft underline">
-          Tools
-        </Link>
-        <h1 className="mt-3 text-2xl font-semibold text-graphite">Spring calculator</h1>
-        <p className="mt-2 max-w-prose text-sm text-graphite-soft">
-          Estimate what a garage door needs from its springs. Answer a few questions rather than
-          filling in a form — you only see the measurements your chosen method actually needs.
-        </p>
-      </header>
+    <Page width="reading">
+      <PageHeader
+        title="Spring calculator"
+        subtitle="Estimate the springs a garage door needs, one question at a time."
+        back={{ href: '/tools', label: 'Tools' }}
+      />
 
       <SpringCalculator assets={assets} canSave={!!session} />
-    </div>
+
+      {saved.length > 0 && <SavedResults saved={saved} />}
+    </Page>
   )
 }

@@ -3,6 +3,7 @@
 import { useActionState } from 'react'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select, Textarea } from '@/components/ui/Field'
+import { PhotoPicker } from '@/components/uploads/PhotoPicker'
 import { keepValuesOnSubmit } from '@/lib/keep-form-values'
 import { AU_TIMEZONES } from '@/lib/timezone'
 import { removeLogoAction, saveSettingsAction, uploadLogoAction, type SettingsState } from './actions'
@@ -18,9 +19,9 @@ export function LogoUploadForm({ hasLogo }: { hasLogo: boolean }) {
   const [removed, remove, removing] = useActionState(removeLogoAction, {})
   return (
     <div className="flex flex-col gap-3">
-      <form action={action} className="flex flex-col gap-3">
-        <Field label="Upload your logo" htmlFor="logo" hint="PNG or JPEG, up to 2 MB. A wide logo on a white or clear background works best.">
-          <Input id="logo" name="logo" type="file" accept="image/png,image/jpeg" required className="h-auto py-2" />
+      <form action={action} onSubmit={keepValuesOnSubmit(action)} className="flex flex-col gap-3">
+        <Field label="Upload your logo" htmlFor="logo" hint="PNG or JPEG. A wide logo on a white or clear background works best.">
+          <PhotoPicker id="logo" name="logo" max={1} logo maxBytes={2 * 1024 * 1024} required sending={pending} clearWhen={state.ok ? state : undefined} />
         </Field>
         <Button type="submit" variant="secondary" disabled={pending}>
           {pending ? 'Uploading…' : 'Upload logo'}
@@ -62,7 +63,7 @@ export function SettingsForm({
           <input type="radio" name="gstRegistered" value="no" defaultChecked={!values.gstRegistered} className="mt-0.5" />
           <span>
             <span className="font-medium text-graphite">No</span>
-            <span className="block text-micro text-zinc-deep">Invoices are titled “Invoice” and charge no GST, as the ATO requires.</span>
+            <span className="block text-micro text-zinc-deep">Invoices are titled “Invoice” and charge no GST, as the ATO requires. Customers see your full price only. Any price you saved as “plus GST” is hidden until you check it on your Prices page.</span>
           </span>
         </label>
       </fieldset>

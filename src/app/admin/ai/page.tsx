@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { can } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
 import { formatMoney } from '@/lib/money'
@@ -26,7 +27,7 @@ async function window(days: number) {
 
 export default async function AdminAiPage() {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
   if (!can(session.role, 'admin:settings')) redirect('/admin')
 
   const [settings, today, week, month, unpriced, topUsers, recent] = await Promise.all([
@@ -63,14 +64,14 @@ export default async function AdminAiPage() {
   return (
     <div className="flex flex-col gap-10">
       <section>
-        <h2 className="text-lg font-semibold text-graphite">AI generation</h2>
+        <h1 className="text-2xl font-semibold tracking-tight text-graphite">AI generation</h1>
         <p className="mt-1 max-w-prose text-sm text-graphite-soft">
           Free for customers; Doorlink pays the image provider ({AI_MODEL}). Identical designs are served from the
           cache at no cost. {aiImagesAvailable() ? 'The provider is connected.' : 'No provider key is set (OPENAI_API_KEY), so generation is off.'}
         </p>
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
           {stats.map((s) => (
-            <div key={s.label} className="rounded-lg border border-line bg-paper p-4">
+            <div key={s.label} className="rounded-lg border border-line bg-rail p-4">
               <p className="text-micro font-semibold uppercase tracking-wide text-zinc-deep">{s.label}</p>
               <p className="mt-1 text-2xl font-semibold text-graphite">
                 {settings.costPerImageCents === null && s.billable > 0 ? '—' : formatMoney(s.spendCents)}
@@ -110,7 +111,7 @@ export default async function AdminAiPage() {
           ) : (
             <ol className="mt-3 flex flex-col gap-1 text-sm">
               {topUsers.map((u) => (
-                <li key={u.userId ?? 'none'} className="flex justify-between rounded-md border border-line bg-paper px-3 py-2">
+                <li key={u.userId ?? 'none'} className="flex justify-between rounded-md border border-line bg-rail px-3 py-2">
                   <span>{nameOf(u.userId)}</span>
                   <span className="font-medium">{u._count._all}</span>
                 </li>
@@ -125,7 +126,7 @@ export default async function AdminAiPage() {
           ) : (
             <ol className="mt-3 flex flex-col gap-1 text-sm">
               {recent.map((g) => (
-                <li key={g.id} className="flex flex-wrap justify-between gap-2 rounded-md border border-line bg-paper px-3 py-2">
+                <li key={g.id} className="flex flex-wrap justify-between gap-2 rounded-md border border-line bg-rail px-3 py-2">
                   <span>
                     {g.user?.name ?? 'Deleted account'} · {g.productType}
                     {g.hasPhoto ? ' · with photo' : ''}

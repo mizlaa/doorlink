@@ -7,8 +7,9 @@ import { prisma } from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
 import { requireSession, RbacError } from '@/lib/rbac'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
-import { parseSpec, type ProductType } from '@/lib/configurator/options'
-import { makeReference } from '@/lib/reference'
+import { parseDesign } from '@/lib/configurator/design'
+import { parseSpec } from '@/lib/configurator/options'
+import { createDesign, updateDesign } from '@/lib/saved-designs'
 import { generateDesignImage } from '@/lib/ai/generate'
 import { aiImagesAvailable } from '@/lib/ai/design-image'
 import { PREVIEW_IMAGE_MAX_BYTES, sniffPreviewImageMime } from '@/lib/configurator/preview-image-mime'
@@ -27,7 +28,11 @@ import {
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'
 
-export type ConfigurationActionState = { error?: string; savedId?: string }
+export type ConfigurationActionState = {
+  error?: string
+  /** The design as it was kept, and the exact one that was sent, so the form knows when it has changed since. */
+  saved?: { id: string; name: string; spec: string }
+}
 
 export type PreviewActionState = {
   error?: string
@@ -61,24 +66,19 @@ export async function saveConfigurationAction(
   try {
     raw = JSON.parse(parsed.data.spec)
   } catch {
-    return { error: 'That configuration could not be read.' }
+    return { error: 'That design could not be read. Reload the page and try again.' }
   }
 
-  const spec = parseSpec(raw)
+  const design = parseDesign(raw)
+  const existing = formData.get('how') === 'update' ? String(formData.get('savedId') ?? '') : null
 
   try {
-    const saved = await prisma.doorConfiguration.create({
-      data: {
-        userId,
-        name: parsed.data.name,
-        spec: spec as unknown as object,
-        shareSlug: makeReference('CFG').toLowerCase(),
-      },
-    })
+    const saved = existing ? await updateDesign(userId, existing, parsed.data.name, design) : await createDesign(userId, parsed.data.name, design)
+    if (!saved) return { error: 'That design isn’t in your list any more. Save this one as new.' }
     revalidatePath('/saved')
-    return { savedId: saved.id }
+    return { saved: { ...saved, spec: parsed.data.spec } }
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t save your design just now. Please try again in a few minutes.' }
     throw error
   }
 }
@@ -160,7 +160,7 @@ export async function generateDesignImageAction(
     if (!result.ok) return { error: result.error }
     return { imageDataUrl: result.imageUrl, cached: result.cached }
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'Can’t reach the database right now. Try again in a moment.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 }

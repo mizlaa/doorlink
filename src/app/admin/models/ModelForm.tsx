@@ -26,11 +26,14 @@ interface ProductLineOption extends Option {
 const initialState: ModelFormState = {}
 
 export function ModelForm({
+  admin,
   model,
   manufacturers,
   categories,
   productLines,
 }: {
+  /** Only Doorlink admins choose the source label. */
+  admin: boolean
   model?: Model
   manufacturers: Option[]
   categories: Option[]
@@ -109,15 +112,21 @@ export function ModelForm({
         <Textarea id="summary" name="summary" defaultValue={model?.summary ?? ''} />
       </Field>
 
-      <Field label="Data source" htmlFor="dataSource">
-        <Select id="dataSource" name="dataSource" defaultValue={model?.dataSource ?? 'ADMIN_VERIFIED'}>
-          {DATA_SOURCE_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
-      </Field>
+      {admin ? (
+        <Field label="Data source" htmlFor="dataSource">
+          <Select id="dataSource" name="dataSource" defaultValue={model?.dataSource ?? 'ADMIN_VERIFIED'}>
+            {DATA_SOURCE_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      ) : (
+        <p className="text-sm text-graphite-soft">
+          Your changes show as “Community submitted” until Doorlink has checked them.
+        </p>
+      )}
 
       {state.error && (
         <p role="alert" className="text-sm text-bad">

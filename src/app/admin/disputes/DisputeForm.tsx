@@ -33,7 +33,6 @@ export function DisputeForm({ disputeId, jobIsDisputed }: { disputeId: string; j
             <Button
               key={option}
               type="button"
-              size="sm"
               variant={option === 'RESOLVED' ? 'primary' : 'secondary'}
               onClick={() => setDecision(option)}
             >
@@ -103,12 +102,11 @@ export function DisputeForm({ disputeId, jobIsDisputed }: { disputeId: string; j
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" disabled={isPending}>
+        <Button type="submit" disabled={isPending}>
           {isPending ? 'Saving…' : 'Confirm'}
         </Button>
         <Button
           type="button"
-          size="sm"
           variant="secondary"
           onClick={() => setDecision(null)}
           disabled={isPending}

@@ -120,7 +120,7 @@ interface SceneProps {
 /** The app's GarageDoorScene, unchanged, with the portal behind the panels. */
 export function PortalGarageScene({ progress, isDragging, dragHandlers, poweredBy, paused = false }: SceneProps & { paused?: boolean }) {
   return (
-    <div className={`garage-door-scene ${isDragging ? 'is-dragging' : ''}`} {...dragHandlers} role="group" aria-label="Interactive automated garage door">
+    <div className={`garage-door-scene ${isDragging ? 'is-dragging' : ''}`} role="group" aria-label="Garage door preview">
       <div className="garage-door-stage">
         <img
           className="garage-door-plate"
@@ -134,14 +134,13 @@ export function PortalGarageScene({ progress, isDragging, dragHandlers, poweredB
           decoding="async"
           fetchPriority="high"
         />
-        <div className="garage-door-opening">
+        <div className="garage-door-opening" {...dragHandlers}>
           <div className="garage-door-interior" aria-hidden="true" />
           <PortalGlimpse progress={progress} paused={paused} />
           {poweredBy && <AutomatedDoorsIntro progress={progress} name={poweredBy} />}
           <GarageDoorPanels progress={progress} />
         </div>
       </div>
-      <div className="garage-door-fade" aria-hidden="true" />
     </div>
   )
 }

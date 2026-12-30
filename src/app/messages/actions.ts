@@ -7,13 +7,15 @@ import { prisma } from '@/lib/prisma'
 import { getSession, type Session } from '@/lib/auth'
 import { requireSession, RbacError } from '@/lib/rbac'
 import { isDatabaseUnreachable, isRecordNotFound } from '@/lib/db-errors'
-import { conversationFor, isParticipant, postMessage } from '@/lib/messaging'
+import { limitFor, tooManyMessage } from '@/lib/rate-limit'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
+import { conversationFor, isParticipant, isThreadOpen, postMessage } from '@/lib/messaging'
 
 export type MessageActionState = { error?: string; ok?: boolean }
 
 const sendSchema = z.object({
   conversationId: z.string().trim().min(1),
-  body: z.string().trim().min(1, 'Write a message first.').max(4000),
+  body: z.string().trim().min(1, 'Write a message first.').max(4000, 'Keep messages under 4,000 characters.'),
 })
 
 export async function sendMessageAction(
@@ -34,6 +36,9 @@ export async function sendMessageAction(
   })
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Write a message first.' }
 
+  const limited = await limitFor('messageSend', session.userId)
+  if (!limited.ok) return { error: tooManyMessage(limited) }
+
   try {
     // Membership is re-checked here rather than trusted from the page
     // that rendered the form. A conversation id in a form field is not
@@ -41,6 +46,12 @@ export async function sendMessageAction(
     if (!(await isParticipant(parsed.data.conversationId, session.userId))) {
       return { error: 'Conversation not found.' }
     }
+
+    const thread = await prisma.conversation.findUnique({
+      where: { id: parsed.data.conversationId },
+      select: { job: { select: { status: true } } },
+    })
+    if (!isThreadOpen(thread?.job ?? null)) return { error: 'This job was cancelled, so its messages are closed.' }
 
     await postMessage({
       conversationId: parsed.data.conversationId,
@@ -50,7 +61,7 @@ export async function sendMessageAction(
     })
   } catch (error) {
     if (isRecordNotFound(error)) return { error: 'Conversation not found.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -66,7 +77,8 @@ export async function sendMessageAction(
  * existing empty from the moment a quote is sent.
  */
 export async function openConversationAction(formData: FormData): Promise<void> {
-  const session = requireSession(await getSession())
+  const session = await getSession()
+  if (!session) return redirectToSignIn()
 
   const jobId = String(formData.get('jobId') ?? '').trim()
   const leadId = String(formData.get('leadId') ?? '').trim()

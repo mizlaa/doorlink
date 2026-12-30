@@ -1,21 +1,24 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
-import { describeSpec, parseSpec } from '@/lib/configurator/options'
+import { parseDesign } from '@/lib/configurator/design'
+import { describeSpec } from '@/lib/configurator/options'
 import { formatFileSize } from '@/lib/manuals'
 import { NotConnected } from '@/components/ui/NotConnected'
+import { PageHeader } from '@/components/business/ui'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Badge } from '@/components/ui/Badge'
+import { DesignControls } from './DesignControls'
 import { DOCUMENT_KIND_LABELS, DOCUMENT_ORIGIN_LABELS, DOCUMENT_ORIGIN_TONE } from '@/lib/labels'
 
 export const metadata: Metadata = { title: 'Saved' }
 
 export default async function SavedPage() {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
 
   let configurations
   let manuals
@@ -42,40 +45,37 @@ export default async function SavedPage() {
     if (!isDatabaseUnreachable(error)) throw error
     return (
       <div className="mx-auto max-w-shell px-4 py-10">
-        <NotConnected feature="Your saved items" reason="Can't reach the database right now." />
+        <NotConnected feature="Your saved items" />
       </div>
     )
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10 sm:py-14">
-      <header className="mb-8">
-        <h1 className="text-2xl font-semibold tracking-tight text-graphite">Saved</h1>
-        <p className="mt-1 text-graphite-soft">Door configurations and manuals you have kept.</p>
-      </header>
+    <div className="mx-auto max-w-3xl px-4 py-6 sm:py-8">
+      <PageHeader title="Saved" subtitle="Designs and manuals you’ve kept." />
 
-      <section className="mb-12">
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-deep">
-            Door configurations ({configurations.length})
+      <section id="designs" className="mb-10 scroll-mt-6">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-semibold text-graphite">
+            Your designs ({configurations.length})
           </h2>
-          <Link href="/configure" className="text-sm font-medium text-signal hover:text-signal-hover">
+          <Link href="/configure" className="inline-flex min-h-11 items-center text-sm font-medium text-signal hover:text-signal-hover">
             Design another →
           </Link>
         </div>
 
         {configurations.length === 0 ? (
           <EmptyState
-            title="Nothing saved yet"
-            description="Design a door and save it, then send the specification to technicians for a price."
+            title="No designs yet"
+            description="Design a door, gate, fence or shutter and save it. Then get prices for it."
           />
         ) : (
           <ul className="flex flex-col gap-3">
             {configurations.map((configuration) => {
-              const spec = parseSpec(configuration.spec)
+              const spec = parseDesign(configuration.spec)
               const rows = describeSpec(spec)
               return (
-                <li key={configuration.id} className="rounded-md border border-line bg-paper p-5">
+                <li key={configuration.id} className="rounded-lg border border-line bg-rail shadow-panel p-5">
                   <div className="flex flex-wrap items-baseline justify-between gap-3">
                     <p className="font-medium text-graphite">{configuration.name}</p>
                     <span className="text-micro text-zinc-deep">
@@ -90,19 +90,20 @@ export default async function SavedPage() {
                       .join(' · ')}
                   </p>
 
-                  <div className="mt-4 flex flex-wrap gap-4 text-sm">
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 text-sm">
                     <Link
-                      href={`/configure?spec=${encodeURIComponent(JSON.stringify(spec))}`}
-                      className="font-medium text-signal hover:text-signal-hover"
+                      href={`/configure?saved=${configuration.id}&spec=${encodeURIComponent(JSON.stringify(spec))}`}
+                      className="inline-flex min-h-11 items-center font-medium text-signal hover:text-signal-hover"
                     >
-                      Open in the configurator
+                      Edit design
                     </Link>
                     <Link
-                      href={`/request-technician?spec=${encodeURIComponent(JSON.stringify(spec))}`}
-                      className="font-medium text-signal hover:text-signal-hover"
+                      href={`/quote?spec=${encodeURIComponent(JSON.stringify(spec))}`}
+                      className="inline-flex min-h-11 items-center font-medium text-signal hover:text-signal-hover"
                     >
-                      Get quotes on this
+                      Get prices
                     </Link>
+                    <DesignControls id={configuration.id} name={configuration.name} />
                   </div>
                 </li>
               )
@@ -111,20 +112,20 @@ export default async function SavedPage() {
         )}
       </section>
 
-      <section>
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-deep">
+      <section id="manuals" className="scroll-mt-6">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-semibold text-graphite">
             Manuals ({manuals.length})
           </h2>
-          <Link href="/manuals" className="text-sm font-medium text-signal hover:text-signal-hover">
-            Search the library →
+          <Link href="/manuals" className="inline-flex min-h-11 items-center text-sm font-medium text-signal hover:text-signal-hover">
+            Find a manual →
           </Link>
         </div>
 
         {manuals.length === 0 ? (
           <EmptyState
             title="No saved manuals"
-            description="Save a manual from its page and it will be here next time you are under a door with no signal to search."
+            description="Save a manual from its page and it’s here when you need it."
           />
         ) : (
           <ul className="flex flex-col gap-2">
@@ -132,7 +133,7 @@ export default async function SavedPage() {
               <li key={saved.id}>
                 <Link
                   href={`/manuals/${saved.document.slug}`}
-                  className="block rounded-md border border-line bg-paper p-4 transition-colors hover:border-signal"
+                  className="block rounded-lg border border-line bg-rail shadow-panel p-4 transition-colors hover:border-signal"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">

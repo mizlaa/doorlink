@@ -2,7 +2,6 @@
 
 import { getSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { requireSession } from '@/lib/rbac'
 
 export type ReportState = { error?: string; ok?: boolean }
 
@@ -14,7 +13,8 @@ const REASONS = ['fake', 'abusive', 'private-information', 'not-a-customer', 'ot
  * by reporting it. One open report per person per review.
  */
 export async function reportReviewAction(_prev: ReportState, formData: FormData): Promise<ReportState> {
-  const session = requireSession(await getSession())
+  const session = await getSession()
+  if (!session) return { error: 'Sign in to report a review.' }
   const reviewId = String(formData.get('reviewId') ?? '')
   const reason = String(formData.get('reason') ?? '')
   const detail = String(formData.get('detail') ?? '').trim().slice(0, 1000)

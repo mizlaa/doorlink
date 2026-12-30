@@ -79,6 +79,18 @@ role needed it.
 Nothing needs migrating. The repository is the project; both tools are
 just views onto it.
 
+## Putting a change live
+
+- **Today:** Replit's Deploy, by the owner. If the change includes a new folder
+  in `prisma/migrations`, update the production database first
+  (`docs/OPERATIONS.md` section 1), or signed-in pages will fail.
+- **After the move to Vercel** (`docs/MIGRATION.md`): every pull request gets a
+  private preview with its own practice database. Merging to `main` builds the
+  live version but doesn't show it to anyone. The owner presses **Promote to
+  Production**.
+
+CI checks every pull request to `main`. It never deploys.
+
 ## GitHub Import — do not use it
 
 Replit **Import from GitHub** is not safe for Doorlink. Agent auto-starts
@@ -132,12 +144,12 @@ git reset --hard origin/replit-ui-improvements
 
 ```
 npm install
-npm run db:push
+npm run db:deploy
 npm run db:seed
 npm run dev
 ```
 
-A 500 about a missing table means `db:push` has not run — that should stay loud.
+A 500 about a missing table means `db:deploy` has not run — that should stay loud.
 
 ## If the Repl disappears
 

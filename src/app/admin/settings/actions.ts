@@ -3,8 +3,8 @@
 import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { getSession } from '@/lib/auth'
-import { requirePermission, RbacError } from '@/lib/rbac'
+import { requireAdmin, requireAdminOrRedirect } from '@/lib/admin-access'
+import { RbacError } from '@/lib/rbac'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { COMMISSION_EXEMPT_SETTING_KEY, COMMISSION_SETTING_KEY, MAX_COMMISSION_BPS } from '@/lib/commission'
 import { commissionExemptKeys, currentCommissionBps } from '@/lib/commission-settings'
@@ -35,7 +35,7 @@ export async function updateCommissionAction(
     // Deliberately `admin:settings`, not the `catalogue:write` the rest
     // of /admin is gated on: a manufacturer can edit the catalogue and
     // must not be able to change what Doorlink charges technicians.
-    const session = requirePermission(await getSession(), 'admin:settings')
+    const session = await requireAdmin()
     actorId = session.userId
   } catch (error) {
     if (error instanceof RbacError) return { error: error.message }
@@ -82,7 +82,7 @@ export async function updateCommissionAction(
       })
     })
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -116,7 +116,7 @@ export async function updateCompliancePriceAction(
 ): Promise<SettingsFormState> {
   let actorId: string
   try {
-    const session = requirePermission(await getSession(), 'admin:settings')
+    const session = await requireAdmin()
     actorId = session.userId
   } catch (error) {
     if (error instanceof RbacError) return { error: error.message }
@@ -155,7 +155,7 @@ export async function updateCompliancePriceAction(
       })
     })
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -174,7 +174,7 @@ export async function updateCompliancePriceAction(
  * recorded with; only new ones change.
  */
 export async function setFeeExemptAction(formData: FormData): Promise<void> {
-  const session = requirePermission(await getSession(), 'admin:settings')
+  const session = await requireAdminOrRedirect('/admin/settings')
   const raw = String(formData.get('business') ?? '')
   const key = decodeBusinessKey(raw)
   if (!key) return

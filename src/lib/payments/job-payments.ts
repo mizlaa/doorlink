@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { JobStatus, NotificationType, PaymentKind, Prisma, TransactionStatus } from '@prisma/client'
+import { syncJobWithAppointments } from '@/lib/appointments'
 import { calculateBasedSplit, proportionalBase } from '@/lib/commission'
 import { commissionBpsForWorker } from '@/lib/commission-settings'
 import { splitDeposit } from '@/lib/business/deposit'
@@ -197,6 +198,8 @@ export async function applyCheckoutCompleted(event: CheckoutCompletion) {
           note: `${transaction.kind === PaymentKind.DEPOSIT ? 'Deposit' : 'Payment'} of ${amount} confirmed by Stripe.`,
         },
       })
+      // A visit already in the calendar puts the job straight back to booked.
+      await syncJobWithAppointments(tx, job.id, null)
     }
     const label = transaction.kind === PaymentKind.BALANCE ? 'balance' : transaction.kind === PaymentKind.DEPOSIT ? 'deposit' : 'payment'
     if (job.customerId)

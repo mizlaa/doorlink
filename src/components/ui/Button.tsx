@@ -14,16 +14,16 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary: 'bg-signal text-paper hover:bg-signal-hover',
-  secondary: 'border border-line bg-paper text-graphite hover:bg-rail',
-  ghost: 'bg-transparent text-graphite hover:bg-rail',
+  secondary: 'border border-edge/60 bg-rail text-graphite hover:border-edge hover:bg-paper',
+  ghost: 'bg-transparent text-graphite hover:bg-graphite/5',
 }
 
 // md/lg meet the 44px minimum touch target — this gets used outdoors,
 // often gloved, so an undersized button isn't an option.
 const SIZE_CLASSES: Record<ButtonSize, string> = {
-  sm: 'h-8 px-3 text-sm',
+  sm: 'h-9 px-3 text-sm',
   md: 'h-11 px-4 text-sm',
-  lg: 'h-11 px-6 text-base',
+  lg: 'h-12 px-6 text-base',
 }
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(

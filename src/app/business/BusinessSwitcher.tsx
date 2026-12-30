@@ -17,7 +17,7 @@ export function BusinessSwitcher({ choices, currentId }: { choices: Array<{ id: 
         name="businessId"
         defaultValue={currentId}
         onChange={(event) => event.currentTarget.form?.requestSubmit()}
-        className="field-select h-9 max-w-[11rem] appearance-none truncate rounded border border-line bg-rail pl-2.5 pr-8 text-sm text-graphite"
+        className="field-select h-11 max-w-[11rem] appearance-none truncate rounded border border-line bg-rail pl-2.5 pr-8 text-sm text-graphite"
       >
         {choices.map((c) => (
           <option key={c.id} value={c.id}>
@@ -26,7 +26,7 @@ export function BusinessSwitcher({ choices, currentId }: { choices: Array<{ id: 
         ))}
       </select>
       <noscript>
-        <button type="submit" className="h-9 rounded border border-line px-2 text-sm">
+        <button type="submit" className="h-11 rounded border border-line px-2 text-sm">
           Switch
         </button>
       </noscript>

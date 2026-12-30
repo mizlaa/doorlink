@@ -5,11 +5,10 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { getSession } from '@/lib/auth'
-import { requirePermission, RbacError } from '@/lib/rbac'
+import { requireAdmin } from '@/lib/admin-access'
+import { RbacError } from '@/lib/rbac'
 import { isDatabaseUnreachable, isRecordNotFound } from '@/lib/db-errors'
 import { slugify } from '@/lib/slug'
-import { requireTradeSubscription, isTradeSubscriptionRequiredError } from '@/lib/trade-subscription'
 
 export type CategoryFormState = { error?: string }
 
@@ -19,24 +18,12 @@ const categorySchema = z.object({
   parentId: z.string().trim().optional(),
 })
 
-async function assertCanManageCatalogue() {
-  const session = await getSession()
-  const allowed = requirePermission(session, 'catalogue:write')
-  try {
-    await requireTradeSubscription(allowed)
-  } catch (error) {
-    if (isTradeSubscriptionRequiredError(error)) throw new RbacError(error.message, 403)
-    throw error
-  }
-  return allowed
-}
-
 export async function createCategoryAction(
   _prevState: CategoryFormState,
   formData: FormData
 ): Promise<CategoryFormState> {
   try {
-    await assertCanManageCatalogue()
+    await requireAdmin()
   } catch (error) {
     if (error instanceof RbacError) return { error: error.message }
     throw error
@@ -62,7 +49,7 @@ export async function createCategoryAction(
       data: { name: parsed.data.name, slug, parentId: parsed.data.parentId || null },
     })
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'The catalogue database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -76,7 +63,7 @@ export async function updateCategoryAction(
   formData: FormData
 ): Promise<CategoryFormState> {
   try {
-    await assertCanManageCatalogue()
+    await requireAdmin()
   } catch (error) {
     if (error instanceof RbacError) return { error: error.message }
     throw error
@@ -108,7 +95,7 @@ export async function updateCategoryAction(
     })
   } catch (error) {
     if (isRecordNotFound(error)) return { error: 'This category no longer exists.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The catalogue database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -121,7 +108,7 @@ export async function deleteCategoryAction(
   formData: FormData
 ): Promise<CategoryFormState> {
   try {
-    await assertCanManageCatalogue()
+    await requireAdmin()
   } catch (error) {
     if (error instanceof RbacError) return { error: error.message }
     throw error
@@ -137,7 +124,7 @@ export async function deleteCategoryAction(
       return { error: 'Cannot delete: this category still has models or subcategories linked to it.' }
     }
     if (isRecordNotFound(error)) return { error: 'This category no longer exists.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The catalogue database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 

@@ -34,7 +34,12 @@ function FormStatus({ state, savedLabel = 'Saved.' }: { state: ProfileActionStat
       </p>
     )
   }
-  if (state.ok) return <p className="text-sm text-good">{savedLabel}</p>
+  if (state.ok)
+    return (
+      <p role="status" className="text-sm text-good">
+        {state.notice ?? savedLabel}
+      </p>
+    )
   return null
 }
 
@@ -44,9 +49,6 @@ export function DetailsForm({
   profile,
 }: {
   profile: {
-    businessName: string | null
-    businessPhone: string | null
-    abn: string | null
     headline: string | null
     bio: string | null
     yearsExperience: number | null
@@ -57,43 +59,19 @@ export function DetailsForm({
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Business or trading name" htmlFor="businessName" hint="What customers will see.">
-          <Input
-            id="businessName"
-            name="businessName"
-            defaultValue={profile.businessName ?? ''}
-            maxLength={120}
-          />
-        </Field>
-        <Field label="Contact number" htmlFor="businessPhone" hint="Shared only once someone hires you.">
-          <Input
-            id="businessPhone"
-            name="businessPhone"
-            type="tel"
-            defaultValue={profile.businessPhone ?? ''}
-            maxLength={40}
-          />
-        </Field>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="ABN" htmlFor="abn" hint="Optional here, required before verification.">
-          <Input id="abn" name="abn" defaultValue={profile.abn ?? ''} maxLength={20} />
-        </Field>
-        <Field label="Years in the trade" htmlFor="yearsExperience">
-          <Input
-            id="yearsExperience"
-            name="yearsExperience"
-            type="number"
-            min="0"
-            max="70"
-            step="1"
-            inputMode="numeric"
-            defaultValue={profile.yearsExperience ?? ''}
-          />
-        </Field>
-      </div>
+      <Field label="Years in the trade" htmlFor="yearsExperience">
+        <Input
+          id="yearsExperience"
+          name="yearsExperience"
+          type="number"
+          min="0"
+          max="70"
+          step="1"
+          inputMode="numeric"
+          defaultValue={profile.yearsExperience ?? ''}
+          className="max-w-40"
+        />
+      </Field>
 
       <Field
         label="One-line summary"
@@ -121,8 +99,7 @@ export function DetailsForm({
         <span className="text-sm">
           <span className="font-medium text-graphite">Available for work</span>
           <span className="mt-0.5 block text-graphite-soft">
-            Turn this off while you are booked out. Your profile stays up; you just stop being suggested for new
-            jobs.
+            Turn this off while you’re booked out. Your profile stays up.
           </span>
         </span>
       </label>
@@ -139,50 +116,15 @@ export function DetailsForm({
 
 // ---------------------------------------------------------------------
 
-export function BaseForm({
-  profile,
-}: {
-  profile: {
-    baseSuburb: string | null
-    baseState: string | null
-    basePostcode: string | null
-    serviceRadiusKm: number | null
-  }
-}) {
+export function BaseForm({ profile }: { profile: { serviceRadiusKm: number | null } }) {
   const [state, formAction, isPending] = useActionState(updateBaseAction, initial)
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Field label="Base suburb" htmlFor="baseSuburb">
-          <Input id="baseSuburb" name="baseSuburb" defaultValue={profile.baseSuburb ?? ''} maxLength={120} />
-        </Field>
-        <Field label="State" htmlFor="baseState">
-          <Select id="baseState" name="baseState" defaultValue={profile.baseState ?? ''}>
-            <option value="">Select one</option>
-            {AU_STATES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Field label="Postcode" htmlFor="basePostcode">
-          <Input
-            id="basePostcode"
-            name="basePostcode"
-            inputMode="numeric"
-            pattern="\d{4}"
-            maxLength={4}
-            defaultValue={profile.basePostcode ?? ''}
-          />
-        </Field>
-      </div>
-
       <Field
         label="How far you travel"
         htmlFor="serviceRadiusKm"
-        hint="Kilometres from your base. Optional. The postcodes below are what actually matter."
+        hint="Kilometres from your base. Optional: jobs are matched on postcodes."
       >
         <Input
           id="serviceRadiusKm"
@@ -200,7 +142,7 @@ export function BaseForm({
       <FormStatus state={state} />
       <div>
         <Button type="submit" disabled={isPending}>
-          {isPending ? 'Saving…' : 'Save location'}
+          {isPending ? 'Saving…' : 'Save distance'}
         </Button>
       </div>
     </form>
@@ -211,8 +153,11 @@ export function BaseForm({
 
 export function ServiceAreaEditor({
   areas,
+  canAdd,
 }: {
   areas: Array<{ id: string; postcode: string; suburb: string | null; state: string | null }>
+  /** Owners add postcodes to the business instead, so there is one list to keep. */
+  canAdd: boolean
 }) {
   const [state, formAction, isPending] = useActionState(addServiceAreaAction, initial)
 
@@ -233,35 +178,37 @@ export function ServiceAreaEditor({
         </ul>
       )}
 
-      <form action={formAction} className="flex flex-wrap items-end gap-3">
-        <Field label="Postcode" htmlFor="postcode">
-          <Input
-            id="postcode"
-            name="postcode"
-            inputMode="numeric"
-            pattern="\d{4}"
-            maxLength={4}
-            required
-            className="w-28"
-          />
-        </Field>
-        <Field label="Suburb" htmlFor="suburb">
-          <Input id="suburb" name="suburb" maxLength={120} className="w-48" />
-        </Field>
-        <Field label="State" htmlFor="areaState">
-          <Select id="areaState" name="state" className="w-28">
-            <option value="">Select one</option>
-            {AU_STATES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        <Button type="submit" variant="secondary" disabled={isPending}>
-          {isPending ? 'Adding…' : 'Add area'}
-        </Button>
-      </form>
+      {canAdd && (
+        <form action={formAction} className="flex flex-wrap items-end gap-3">
+          <Field label="Postcode" htmlFor="postcode">
+            <Input
+              id="postcode"
+              name="postcode"
+              inputMode="numeric"
+              pattern="\d{4}"
+              maxLength={4}
+              required
+              className="w-28"
+            />
+          </Field>
+          <Field label="Suburb" htmlFor="suburb">
+            <Input id="suburb" name="suburb" maxLength={120} className="w-48" />
+          </Field>
+          <Field label="State" htmlFor="areaState">
+            <Select id="areaState" name="state" className="w-28">
+              <option value="">Select one</option>
+              {AU_STATES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Button type="submit" variant="secondary" disabled={isPending}>
+            {isPending ? 'Adding…' : 'Add area'}
+          </Button>
+        </form>
+      )}
 
       <FormStatus state={state} savedLabel="Area added." />
     </div>
@@ -293,7 +240,7 @@ export function ServiceEditor({
           {services.map((service) => (
             <li
               key={service.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-paper px-4 py-3"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-rail px-4 py-3"
             >
               <div className="min-w-0">
                 <p className="text-sm font-medium text-graphite">{service.category.name}</p>
@@ -317,7 +264,11 @@ export function ServiceEditor({
       )}
 
       {available.length === 0 ? (
-        <p className="text-sm text-zinc-deep">You have listed every service Doorlink offers.</p>
+        <p className="text-sm text-graphite-soft">
+          {services.length > 0
+            ? 'You’ve listed every service.'
+            : 'There aren’t any services to choose from yet.'}
+        </p>
       ) : (
         <form action={formAction} className="flex flex-wrap items-end gap-3">
           <Field label="Service" htmlFor="categoryId">
@@ -371,6 +322,10 @@ export function CredentialsForm({
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
+      <p className="text-sm text-graphite-soft">
+        If you&apos;re verified, changing any of these takes the badge off until Doorlink has checked the new
+        details.
+      </p>
       <Field label="Licence number" htmlFor="licenceNumber">
         <Input
           id="licenceNumber"
@@ -452,7 +407,7 @@ export function CertificationEditor({
           {certifications.map((cert) => (
             <li
               key={cert.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-paper px-4 py-3"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-rail px-4 py-3"
             >
               <div className="min-w-0">
                 <p className="text-sm font-medium text-graphite">{cert.name}</p>
@@ -559,7 +514,7 @@ function RemoveChip({
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex items-center gap-1.5 rounded border border-line bg-paper px-3 py-1.5 text-sm text-graphite hover:border-signal disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded border border-line bg-rail px-3 py-1.5 text-sm text-graphite hover:border-signal disabled:opacity-50"
         >
           <span className="font-code">{label}</span>
           <span aria-hidden="true" className="text-zinc-deep">

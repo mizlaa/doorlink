@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { FinderCascade } from '@/components/finder/FinderCascade'
-import { Panel, PanelBody, PanelHeader } from '@/components/ui/Panel'
+import { PageHeader } from '@/components/business/ui'
+import { Page } from '@/components/customer/Page'
+import { Panel, PanelBody } from '@/components/ui/Panel'
 
 export const metadata: Metadata = {
   title: 'Find your part',
@@ -10,19 +12,13 @@ export const metadata: Metadata = {
 
 export default function FindPage() {
   return (
-    <div className="mx-auto max-w-shell px-4 py-10">
-      <h1 className="text-2xl font-semibold text-graphite">Find your product</h1>
-      <p className="mt-2 max-w-prose text-graphite-soft">
-        Pick the category, then the make and model.
-      </p>
-      <Panel className="mt-6">
-        <PanelHeader>
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-deep">Product finder</h2>
-        </PanelHeader>
+    <Page width="reading">
+      <PageHeader title="Find your product" subtitle="Pick the type, then the make and model." />
+      <Panel>
         <PanelBody>
           <FinderCascade />
         </PanelBody>
       </Panel>
-    </div>
+    </Page>
   )
 }

@@ -1,14 +1,24 @@
 name: CI
 
+# Checks only. Nothing here deploys the app or touches a real database:
+# going live is a person pressing Promote (docs/MIGRATION.md).
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,5 +28,81 @@ jobs:
       - run: npm ci
       - run: npx prisma generate
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
+      - run: npm run test:scripts
+      - run: npm run rules:check
       - run: bash .github/scripts/check-import-integrity.sh
+
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      # Made-up values: enough to build, useless for anything else.
+      NEXT_PUBLIC_SUPABASE_URL: https://ci-not-a-project.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-not-a-key
+      NEXT_PUBLIC_SITE_URL: https://doorlink.example
+      DATABASE_URL: postgresql://ci:ci@127.0.0.1:9/ci
+      DIRECT_URL: postgresql://ci:ci@127.0.0.1:9/ci
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Signed-in pages are never frozen into the build
+        run: node scripts/ops/check-static-pages.mjs
+
+  database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: doorlink
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U ci -d doorlink"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/doorlink
+      DIRECT_URL: postgresql://ci:ci@localhost:5432/doorlink
+      AUTH_SECRET: ci-only-not-a-secret-ci-only-not-a-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Build the database from the migrations
+        run: npm run db:deploy
+      - name: The migrations and prisma/schema.prisma agree
+        run: npm run db:check
+      - run: npm run test:db
+      - name: The copy and checking scripts work
+        run: scripts/ops/test-copy.sh
+      - name: Older and stuck databases can be brought up to date
+        run: scripts/ops/test-upgrade.sh
+
+  dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Report every known problem
+        run: npm audit || true
+      - name: Stop on a critical one in the live site
+        run: npm audit --omit=dev --audit-level=critical

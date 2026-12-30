@@ -25,7 +25,6 @@ export function ReportActions({ reportId }: { reportId: string }) {
             type="submit"
             name="decision"
             value={decision}
-            size="sm"
             variant={decision === 'ACTIONED' ? 'primary' : 'secondary'}
             disabled={isPending}
           >

@@ -12,6 +12,9 @@ export default defineConfig({
       'server-only': path.resolve(import.meta.dirname, 'test/server-only-stub.ts'),
     },
   },
+  // Next compiles JSX itself (tsconfig says "preserve"), so tests that reach a
+  // server action's page guard need it compiled here.
+  oxc: { jsx: { runtime: 'automatic' } },
   test: {
     environment: 'node',
     include: ['src/**/*.test.ts'],

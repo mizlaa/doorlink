@@ -4,6 +4,7 @@ import { ResetMfaForm } from './ResetMfaForm'
 import { redirect } from 'next/navigation'
 import { Role, type Prisma } from '@prisma/client'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { can } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
@@ -21,7 +22,7 @@ type PageProps = { searchParams: Promise<{ q?: string; role?: string; page?: str
 
 export default async function AdminUsersPage({ searchParams }: PageProps) {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
   if (!can(session.role, 'admin:settings')) redirect('/admin')
 
   const params = await searchParams
@@ -57,7 +58,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="Users" reason="Can't reach the database right now." />
+    return <NotConnected feature="Users" />
   }
 
   const pages = Math.ceil(total / PAGE_SIZE)
@@ -76,10 +77,9 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h2 className="text-lg font-semibold text-graphite">Users ({total})</h2>
+        <h1 className="text-2xl font-semibold tracking-tight text-graphite">Users ({total})</h1>
         <p className="mt-1 max-w-prose text-sm text-graphite-soft">
-          Everyone with an account. Roles are set at registration; this screen reads them rather than changing
-          them, because changing someone&apos;s role changes what they can see and is not a one-click action.
+          Everyone with an account. People choose their role when they register, and it can’t be changed here.
         </p>
       </div>
 
@@ -93,12 +93,12 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
           type="search"
           defaultValue={q}
           placeholder="Name or email"
-          className="h-10 min-w-0 flex-1 rounded border border-line bg-paper px-3 text-sm text-graphite placeholder:text-zinc focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal"
+          className="h-11 min-w-0 flex-1 rounded border border-edge/70 bg-rail px-3 text-base sm:text-sm text-graphite placeholder:text-zinc focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal"
         />
         {role && <input type="hidden" name="role" value={role} />}
         <button
           type="submit"
-          className="inline-flex h-10 items-center rounded bg-signal px-4 text-sm font-medium text-paper hover:bg-signal-hover"
+          className="inline-flex h-11 items-center rounded bg-signal px-4 text-sm font-medium text-paper hover:bg-signal-hover"
         >
           Search
         </button>
@@ -122,7 +122,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
           {users.map((user) => (
             <li
               key={user.id}
-              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-paper px-4 py-3 text-sm"
+              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-lg border border-line bg-rail px-4 py-3 text-sm"
             >
               <span className="min-w-0">
                 <span className="font-medium text-graphite">
@@ -144,7 +144,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
                 {user.technicianProfile && (
                   <Link
                     href={`/technicians/${user.id}`}
-                    className="font-medium text-signal hover:text-signal-hover"
+                    className="inline-flex min-h-11 items-center font-medium text-signal hover:text-signal-hover"
                   >
                     Profile
                   </Link>
@@ -160,7 +160,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
           {page > 1 && (
             <Link
               href={qs({ page: String(page - 1) })}
-              className="font-medium text-signal hover:text-signal-hover"
+              className="inline-flex min-h-11 items-center font-medium text-signal hover:text-signal-hover"
             >
               ← Previous
             </Link>
@@ -171,7 +171,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
           {page < pages && (
             <Link
               href={qs({ page: String(page + 1) })}
-              className="font-medium text-signal hover:text-signal-hover"
+              className="inline-flex min-h-11 items-center font-medium text-signal hover:text-signal-hover"
             >
               Next →
             </Link>
@@ -188,10 +188,10 @@ function RoleChip({ href, active, children }: { href: string; active: boolean; c
       href={href}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'rounded border px-3 py-1.5 text-sm transition-colors',
+        'inline-flex min-h-11 items-center rounded-full border px-4 text-sm transition-colors',
         active
           ? 'border-signal bg-signal-tint font-medium text-signal'
-          : 'border-line bg-paper text-graphite hover:border-zinc'
+          : 'border-line bg-rail text-graphite hover:border-edge'
       )}
     >
       {children}

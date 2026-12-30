@@ -15,6 +15,9 @@ export type UnitSystem = 'metric' | 'imperial'
 export const KG_PER_LB = 0.45359237
 export const MM_PER_INCH = 25.4
 
+/** One newton metre in inch-pounds, the unit spring suppliers list strength in. */
+export const IN_LB_PER_NM = 8.850746
+
 export const lbFromKg = (kg: number): number => kg / KG_PER_LB
 export const kgFromLb = (lb: number): number => lb * KG_PER_LB
 export const inchFromMm = (mm: number): number => mm / MM_PER_INCH
@@ -54,6 +57,25 @@ export function round(value: number, places = 2): number | null {
   if (!Number.isFinite(value)) return null
   const factor = 10 ** places
   return Math.round(value * factor) / factor
+}
+
+/**
+ * A spring's strength per turn. Metric leads with N·m and keeps the in-lb
+ * figure beside it, because that is what springs are ordered by.
+ */
+export function springRate(ippt: number, system: UnitSystem): { value: string; unit: string; also: string | null } {
+  const ordering = round(ippt, 1)
+  if (system === 'imperial') return { value: String(ordering ?? '—'), unit: 'in-lb per turn', also: null }
+  return {
+    value: String(round(ippt / IN_LB_PER_NM, 2) ?? '—'),
+    unit: 'N·m per turn',
+    also: ordering === null ? null : `${ordering} in-lb per turn`,
+  }
+}
+
+export function springRateText(ippt: number, system: UnitSystem): string {
+  const rate = springRate(ippt, system)
+  return `${rate.value} ${rate.unit}${rate.also ? ` (${rate.also})` : ''}`
 }
 
 /**

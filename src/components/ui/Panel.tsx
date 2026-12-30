@@ -2,7 +2,7 @@ import type { HTMLAttributes } from 'react'
 import { cn } from '@/lib/utils'
 
 export function Panel({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('rounded-md border border-line bg-paper shadow-panel', className)} {...props} />
+  return <div className={cn('min-w-0 rounded-lg border border-line bg-rail shadow-panel', className)} {...props} />
 }
 
 export function PanelHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {

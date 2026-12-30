@@ -3,6 +3,8 @@ import { isUsableResult, round } from './engine'
 import {
   lengthFromInch,
   lengthUnit,
+  springRateText,
+  IN_LB_PER_NM,
   weightFromLb,
   weightUnit,
   type UnitSystem,
@@ -25,7 +27,7 @@ export interface SummaryContext {
   advanced?: boolean
 }
 
-const STATUS_LINE = 'Status: Estimate — verify before replacement'
+const STATUS_LINE = 'Status: Estimate, verify before replacement'
 
 function line(label: string, value: string): string {
   return `${label}: ${value}`
@@ -60,7 +62,7 @@ export function buildSummary(result: SpringResult, context: SummaryContext): str
     const weight = num(weightFromLb(result.doorWeightLb, context.system), 1)
     lines.push(
       line('Door weight', `${weight} ${w}`),
-      line('Estimated IPPT', `${num(result.ipptPerSpring, 1)} in-lb/turn per spring`),
+      line('Strength needed, each spring', springRateText(result.ipptPerSpring, context.system)),
       line('Estimated turns', `${num(result.turns, 2)}`),
       line('Springs', String(result.springCount))
     )
@@ -68,18 +70,23 @@ export function buildSummary(result: SpringResult, context: SummaryContext): str
       const drum = num(lengthFromInch(result.drumRadiusIn * 2, context.system), 1)
       lines.push(
         line('Drum diameter', `${drum} ${l}`),
-        line('Total moment', `${num(result.totalMomentInLb, 1)} in-lb`)
+        line(
+          'Total moment',
+          context.system === 'metric'
+            ? `${num(result.totalMomentInLb / IN_LB_PER_NM, 1)} N·m (${num(result.totalMomentInLb, 1)} in-lb)`
+            : `${num(result.totalMomentInLb, 1)} in-lb`
+        )
       )
     }
   }
 
   if (result.kind === 'torsion-measurement') {
     lines.push(
-      line('Measured spring rate', `${num(result.ipptPerSpring, 1)} in-lb/turn per spring`),
+      line('Strength of the measured spring', springRateText(result.ipptPerSpring, context.system)),
       line('Springs', String(result.springCount))
     )
     if (result.requiredIpptPerSpring != null) {
-      lines.push(line('Required rate', `${num(result.requiredIpptPerSpring, 1)} in-lb/turn`))
+      lines.push(line('Strength needed, each spring', springRateText(result.requiredIpptPerSpring, context.system)))
     }
     if (context.advanced) {
       const mean = num(lengthFromInch(result.meanDiameterIn, context.system), 2)

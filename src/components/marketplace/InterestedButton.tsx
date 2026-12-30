@@ -26,11 +26,11 @@ export function InterestedButton({ listingId }: { listingId: string }) {
   }
 
   return (
-    <div className="flex flex-col items-start gap-1">
-      <Button type="button" size="sm" variant="secondary" onClick={handleClick} disabled={isPending}>
-        {isPending ? 'Loading…' : "I'm interested"}
+    <div className="flex flex-col gap-1">
+      <Button type="button" variant="secondary" className="w-full" onClick={handleClick} disabled={isPending}>
+        {isPending ? 'Loading…' : 'Get seller’s contact'}
       </Button>
-      {result?.error && <p className="text-micro text-bad">{result.error}</p>}
+      {result?.error && <p className="text-sm text-bad">{result.error}</p>}
     </div>
   )
 }

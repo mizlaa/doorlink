@@ -10,12 +10,12 @@ export function MarkAllRead() {
   const [state, formAction, isPending] = useActionState(markAllReadAction, initial)
 
   return (
-    <form action={formAction} className="flex flex-col items-end gap-1">
-      <Button type="submit" variant="secondary" size="sm" disabled={isPending}>
+    <form action={formAction} className="flex flex-col gap-1 sm:items-end">
+      <Button type="submit" variant="secondary" disabled={isPending}>
         {isPending ? 'Marking…' : 'Mark all as read'}
       </Button>
       {state.error && (
-        <p role="alert" className="text-micro text-bad">
+        <p role="alert" className="text-sm text-bad">
           {state.error}
         </p>
       )}

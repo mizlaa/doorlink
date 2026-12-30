@@ -249,6 +249,22 @@ export function withExtras(option: QuoteOptionDraft, extras: QuoteLine[]): Quote
 }
 
 /**
+ * A price from a business that isn't registered for GST: the same total,
+ * with no GST in it. "Plus GST" lines never get here (see quotableRules).
+ */
+export function withoutGst(option: QuoteOptionDraft): QuoteOptionDraft {
+  return { ...option, subtotalExGstCents: option.totalIncGstCents, gstCents: 0 }
+}
+
+/**
+ * The prices a business may quote. One that isn't registered for GST can't
+ * charge "plus GST", so those prices wait until it says what they come to.
+ */
+export function quotableRules<T extends { gst: GstTreatmentId }>(prices: T[], gstRegistered: boolean): T[] {
+  return gstRegistered ? prices : prices.filter((price) => price.gst === 'INCLUSIVE')
+}
+
+/**
  * Every option one business can quote for a request, cheapest first, or
  * the reason it cannot quote at all. The reason is deliberately coarse:
  * it tells the customer what kind of mismatch it is without revealing the

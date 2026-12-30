@@ -5,7 +5,8 @@ import { KIND_LABELS } from '@/lib/appointments/rules'
 import { businessPage } from '@/lib/business/guard'
 import { formatAddress } from '@/lib/business/crm'
 import { invoiceNumberLabel, PAYMENT_STATE_LABELS, paymentState } from '@/lib/invoices/money'
-import { JOB_STATUS_LABELS } from '@/lib/labels'
+import { jobTitle } from '@/lib/jobs/title'
+import { jobStatus } from '@/lib/labels'
 import { formatMoney } from '@/lib/money'
 import { prisma } from '@/lib/prisma'
 import { formatInZone } from '@/lib/timezone'
@@ -34,7 +35,7 @@ export default async function CustomerPage({ params }: { params: Promise<{ id: s
   if (!customer) notFound()
   const tz = business.timezone
   const history: Array<HistoryItem & { propertyId: string | null }> = [
-    ...customer.jobs.map((j) => ({ at: j.createdAt, title: j.title ?? j.description.split('\n')[0], detail: `${j.reference} · ${JOB_STATUS_LABELS[j.status]}`, href: `/jobs/${j.id}`, propertyId: j.propertyId })),
+    ...customer.jobs.map((j) => ({ at: j.createdAt, title: jobTitle(j), detail: `${j.reference} · ${jobStatus(j.status, 'business').label}`, href: `/jobs/${j.id}`, propertyId: j.propertyId })),
     ...customer.appointments.map((a) => ({ at: a.startsAt, title: `${KIND_LABELS[a.kind]} visit`, detail: `${a.status === 'COMPLETED' ? 'Done' : a.status.toLowerCase().replace('_', ' ')}${a.technician ? ` · ${a.technician.name}` : ''}${a.completionNotes ? ` · ${a.completionNotes.slice(0, 80)}` : ''}`, href: `/business/calendar/${a.id}`, propertyId: a.propertyId })),
     ...customer.invoices.map((i) => ({ at: i.issuedAt ?? i.createdAt, title: i.status === 'DRAFT' ? 'Draft invoice' : `Invoice ${invoiceNumberLabel(i.number)}`, detail: `${i.status === 'DRAFT' ? '' : `${formatMoney(i.totalCents, i.currency)} · `}${PAYMENT_STATE_LABELS[paymentState(i)]}`, href: i.status === 'DRAFT' ? `/business/invoices/${i.id}/edit` : `/business/invoices/${i.id}`, propertyId: i.propertyId })),
   ].sort((a, b) => b.at.getTime() - a.at.getTime())

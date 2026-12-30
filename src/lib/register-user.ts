@@ -1,6 +1,7 @@
 import { OrgMemberRole, OrgType, Role } from '@prisma/client'
 import { prisma } from './prisma'
 import { readBusinessDetails, type BusinessDetailsInput } from './business-details'
+import { recordAcceptance, type AcceptedDocument } from './legal/acceptance'
 
 /** Roles that sign up as a business and give business details. */
 export function roleIsBusiness(role: string): boolean {
@@ -32,12 +33,14 @@ export async function registerDoorlinkUser(input: {
   role: Role
   organizationName?: string
   business?: BusinessDetailsInput
+  accepted: AcceptedDocument[]
 }) {
   const { name, email, role, business } = input
   const organizationName = role === Role.SUPPLIER && business ? business.businessName : input.organizationName
 
   return prisma.$transaction(async (tx) => {
     const user = await tx.user.create({ data: { name, email, role, phone: business?.phone ?? null } })
+    await recordAcceptance(tx, user.id, input.accepted)
 
     if (role === Role.TECHNICIAN) {
       await tx.technicianProfile.create({

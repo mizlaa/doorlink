@@ -29,6 +29,13 @@
   }
 }
 
+/* Phones have a bar across the bottom: keep whatever the keyboard lands on clear of it. */
+@media (max-width: 639.98px) {
+  html {
+    scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}
+
 body {
   background-color: var(--bg);
   color: var(--text);
@@ -419,31 +426,22 @@ body {
 
 .garage-door-hero-inner {
   display: grid;
-  width: min(1248px, calc(100% - 32px));
+  /* The same shell and gutter as every other page, so the edges line up. */
+  max-width: 78rem;
   margin: 0 auto;
-  gap: 32px;
-  padding: 56px 0 64px;
+  gap: 24px;
+  padding: 28px 16px 40px;
 }
 
 .garage-door-hero-copy {
   display: grid;
   gap: 24px;
-  align-items: end;
-}
-
-.garage-door-kicker {
-  color: var(--text-muted);
-  font-family: var(--font-plex-mono), ui-monospace, monospace;
-  font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.16em;
-  line-height: 16px;
-  text-transform: uppercase;
+  align-content: center;
 }
 
 .garage-door-hero-copy h1 {
   color: var(--text);
-  font-size: clamp(36px, 4.4vw, 56px);
+  font-size: clamp(29px, 2.75vw, 40px);
   font-weight: 600;
   letter-spacing: -0.035em;
   line-height: 1.04;
@@ -455,65 +453,76 @@ body {
 }
 
 
-.garage-door-hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
+.garage-door-hero-lede {
+  display: none;
+  margin-top: 14px;
+  color: var(--text-muted);
+  font-size: 18px;
 }
 
-.garage-door-primary-action,
-.garage-door-secondary-action,
-.garage-door-open-button,
-.garage-door-replay-button {
-  display: inline-flex;
-  min-height: 44px;
-  align-items: center;
-  justify-content: center;
+/* The three main jobs, beside the door rather than under it. */
+.garage-door-tasks {
+  display: grid;
   gap: 10px;
-  border-radius: 10px;
-  padding: 0 18px;
-  font-size: 14px;
-  font-weight: 600;
-  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease,
-    box-shadow 160ms ease, transform 160ms ease;
 }
 
-.garage-door-primary-action {
+.garage-door-task {
+  display: flex;
+  min-height: 64px;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  padding: 10px 16px 10px 12px;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.garage-door-task:hover {
+  border-color: var(--accent);
+}
+
+.garage-door-task[data-lead] {
+  border-color: var(--accent);
   background: var(--accent);
   color: #FFFFFF;
-  box-shadow: 0 1px 2px rgba(23, 50, 77, 0.12);
 }
 
-.garage-door-primary-action:hover {
+.garage-door-task[data-lead]:hover {
   background: var(--accent-hover);
 }
 
-.garage-door-secondary-action {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-}
-
-.garage-door-secondary-action:hover {
-  border-color: #B9C6D3;
-  background: var(--surface-raised);
-}
-
-.garage-door-primary-action:focus-visible,
-.garage-door-secondary-action:focus-visible,
-.garage-door-open-button:focus-visible,
-.garage-door-replay-button:focus-visible {
+.garage-door-task:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 
-.garage-door-primary-action:active,
-.garage-door-secondary-action:active,
-.garage-door-open-button:active,
-.garage-door-replay-button:active {
-  transform: translateY(1px);
+.garage-door-task-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  place-items: center;
+  border-radius: 10px;
+  background: rgba(23, 105, 210, 0.1);
+  color: var(--accent);
 }
 
+.garage-door-task[data-lead] .garage-door-task-icon {
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+}
+
+.garage-door-task-hint {
+  display: block;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.garage-door-task[data-lead] .garage-door-task-hint {
+  color: rgba(255, 255, 255, 0.9);
+}
 
 /* The card. White, a hairline border and a soft shadow: separated from
    the page without a dark frame. */
@@ -529,19 +538,14 @@ body {
 .garage-door-scene {
   position: relative;
   container-type: size;
-  /* Taller than the plate: the extra depth below it is where the driveway
-     fades out and the controls sit, clear of the door. */
-  aspect-ratio: 1534 / 770;
-  min-height: 300px;
+  aspect-ratio: 1534 / 686;
   overflow: hidden;
-  cursor: ns-resize;
-  touch-action: none;
   background: #CFE3F5;
   user-select: none;
   -webkit-user-select: none;
 }
 
-.garage-door-scene.is-dragging {
+.garage-door-scene.is-dragging .garage-door-opening {
   cursor: grabbing;
 }
 
@@ -552,7 +556,7 @@ body {
   position: absolute;
   top: 0;
   left: 50%;
-  width: max(100cqw, calc(100cqh * 1534 / 770));
+  width: max(100cqw, calc(100cqh * 1534 / 686));
   aspect-ratio: 1534 / 686;
   transform: translateX(-50%);
 }
@@ -574,6 +578,9 @@ body {
   width: 55.411%;
   height: 59.184%;
   overflow: hidden;
+  /* Only the door is a handle: a swipe on the rest of the photo scrolls the page. */
+  cursor: ns-resize;
+  touch-action: none;
   perspective: 1100px;
   perspective-origin: 50% 0%;
 }
@@ -642,13 +649,8 @@ body {
   background-repeat: no-repeat;
   background-size: 100% 100%;
   backface-visibility: hidden;
+  /* No transition: the simulated drive moves it, a frame at a time. */
   will-change: transform;
-  transition: transform 900ms cubic-bezier(0.33, 0.06, 0.2, 1);
-}
-
-/* While a finger or pointer is on the door, it follows exactly. */
-.garage-door-scene.is-dragging .garage-door-panel {
-  transition: none;
 }
 
 .garage-door-panel:nth-child(1) {
@@ -712,137 +714,80 @@ body {
   overflow: hidden;
 }
 
-/* Lets the driveway fall away into the card, as in an architectural
-   photograph set on a page, and gives the controls a quiet ground. */
-.garage-door-fade {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  /* Starts at the door's sill (79.8% down the scene), never over it. */
-  height: 20%;
-  pointer-events: none;
-  background: linear-gradient(to bottom, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.9) 58%, #FFFFFF 80%);
+/* The handset is the base of the card. */
+.garage-door-remote.rc {
+  border-width: 1px 0 0;
+  border-radius: 0;
+  background: linear-gradient(180deg, #223349 0%, #17263a 46%, #111d2d 100%);
+  backdrop-filter: none;
 }
 
-
-.garage-door-sim-bar {
-  position: absolute;
-  z-index: 3;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 0 24px 22px;
-  pointer-events: none;
-}
-
-.garage-door-hint {
-  display: inline-flex;
-  min-width: 0;
-  white-space: nowrap;
-  align-items: center;
-  gap: 12px;
-  color: var(--text);
-  font-family: var(--font-plex-mono), ui-monospace, monospace;
+.garage-door-note {
+  background: #111D2D;
+  padding: 0 16px 12px;
+  color: #A7B6C9;
   font-size: 12px;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  opacity: 1;
-  transition: opacity 160ms ease;
+  line-height: 1.4;
 }
 
-.garage-door-hint svg {
-  color: var(--text);
-  flex: none;
-}
+@media (min-width: 960px) {
+  .garage-door-hero-inner {
+    grid-template-columns: minmax(20rem, 26rem) minmax(0, 1fr);
+    align-items: stretch;
+    gap: 40px;
+    padding-top: 40px;
+    padding-bottom: 48px;
+  }
 
-.garage-door-hint.is-hidden {
-  opacity: 0;
-}
-
-.garage-door-open-button {
-  flex: none;
-  white-space: nowrap;
-  min-height: 48px;
-  padding: 0 22px;
-  background: var(--accent);
-  color: #FFFFFF;
-  font-family: var(--font-plex-mono), ui-monospace, monospace;
-  letter-spacing: 0.1em;
-  box-shadow: 0 8px 20px -8px rgba(23, 105, 210, 0.55);
-  pointer-events: auto;
-}
-
-.garage-door-open-button:hover {
-  background: var(--accent-hover);
-}
-
-.garage-door-replay {
-  display: flex;
-  min-height: 112px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-  padding: 24px max(16px, calc((100% - 1248px) / 2));
-}
-
-.garage-door-replay-copy {
-  margin-top: 4px;
-  color: var(--text);
-  font-size: 16px;
-  font-weight: 500;
-}
-
-.garage-door-replay-button {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-}
-
-.garage-door-replay-button:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.garage-door-replay-icon {
-  color: var(--accent);
-  font-size: 20px;
-}
-
-@media (min-width: 900px) {
+  /* Headline level with the top of the picture, tasks with its base. */
   .garage-door-hero-copy {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 48px;
+    align-content: space-between;
+  }
+
+  .garage-door-hero-lede {
+    display: block;
+  }
+
+  .garage-door-task {
+    min-height: 80px;
+    padding-left: 16px;
+  }
+
+  .garage-door-remote.rc {
+    padding: 14px 24px 10px;
+  }
+
+  .garage-door-note {
+    padding: 0 24px 14px;
   }
 }
 
-/* Phones: a taller scene so the door stays large, and the controls move
-   below the photograph instead of covering it. */
+/* Phones: a taller frame so the door stays large. */
 @media (max-width: 719px) {
   .garage-door-hero-inner {
-    width: min(100% - 24px, 1248px);
-    gap: 24px;
-    padding: 32px 0 40px;
+    padding-top: 20px;
+    gap: 20px;
   }
 
-  .garage-door-hero-copy h1 {
-    font-size: 36px;
+  .garage-door-hero-copy {
+    gap: 16px;
   }
 
+  .garage-door-tasks {
+    gap: 8px;
+  }
+
+  .garage-door-task {
+    min-height: 60px;
+    padding-block: 7px;
+  }
 
   .garage-door-sim {
     border-radius: 16px;
   }
 
   .garage-door-scene {
-    aspect-ratio: 4 / 3;
-    min-height: 0;
+    aspect-ratio: 3 / 2;
   }
 
   /* Cover the taller frame: the plate's sides are cropped, door centred. */
@@ -851,56 +796,11 @@ body {
     width: max(100cqw, calc(100cqh * 1534 / 686));
     transform: translate(-51.43%, -50%);
   }
-
-  .garage-door-fade {
-    height: 9%;
-  }
-
-
-  .garage-door-sim-bar {
-    position: static;
-    padding: 14px 16px 16px;
-  }
-
-  .garage-door-hint {
-    gap: 8px;
-    font-size: 10px;
-    letter-spacing: 0.1em;
-  }
-
-  .garage-door-open-button {
-    min-height: 44px;
-    padding: 0 14px;
-    font-size: 12px;
-    letter-spacing: 0.06em;
-  }
-
-  .garage-door-replay {
-    align-items: flex-start;
-    flex-direction: column;
-    padding: 20px 12px;
-  }
-}
-
-@media (max-width: 380px) {
-  .garage-door-sim-bar {
-    gap: 10px;
-    padding-right: 12px;
-    padding-left: 12px;
-  }
-
-  .garage-door-hint {
-    letter-spacing: 0.04em;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .garage-door-panel,
   .garage-door-intro,
-  .garage-door-primary-action,
-  .garage-door-secondary-action,
-  .garage-door-open-button,
-  .garage-door-replay-button {
+  .garage-door-task {
     transition: none;
   }
 }

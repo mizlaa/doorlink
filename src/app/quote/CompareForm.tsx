@@ -10,7 +10,7 @@ import { Field, Input, Select } from '@/components/ui/Field'
 const initialState: CompareState = {}
 
 const chip =
-  'cursor-pointer rounded-full border border-line bg-paper px-3.5 py-1.5 text-sm text-graphite has-[:checked]:border-signal has-[:checked]:bg-signal has-[:checked]:text-paper has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal'
+  'cursor-pointer rounded-full border border-edge/60 bg-rail inline-flex min-h-11 items-center px-4 text-sm text-graphite has-[:checked]:border-signal has-[:checked]:bg-signal has-[:checked]:text-paper has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal'
 
 export function CompareForm({
   spec,
@@ -47,9 +47,10 @@ export function CompareForm({
     <form
       action={formAction}
       onSubmit={keepValuesOnSubmit(formAction)}
-      className="flex flex-col gap-5 rounded-lg border border-line bg-paper p-5 shadow-panel"
+      className="flex flex-col gap-5 rounded-lg border border-line bg-rail p-5 shadow-panel"
     >
       <input type="hidden" name="spec" value={spec} />
+      <h2 className="-mb-2 text-base font-semibold text-graphite">Where is it going?</h2>
       <div className="grid grid-cols-[7rem_1fr] gap-3">
         <Field label="Postcode" htmlFor="postcode">
           <Input
@@ -121,7 +122,7 @@ export function CompareForm({
       ) : (
         <Link
           href={signInHref}
-          className="inline-flex h-12 items-center justify-center rounded-md bg-signal px-5 text-base font-semibold text-paper hover:bg-signal-hover"
+          className="inline-flex h-12 items-center justify-center rounded bg-signal px-5 text-base font-semibold text-paper hover:bg-signal-hover"
         >
           Sign in to compare free quotes
         </Link>

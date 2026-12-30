@@ -2,9 +2,8 @@
 
 import { revalidatePath } from 'next/cache'
 import { NotificationType } from '@prisma/client'
-import { getSession } from '@/lib/auth'
+import { requireAdminOrRedirect } from '@/lib/admin-access'
 import { prisma } from '@/lib/prisma'
-import { requirePermission } from '@/lib/rbac'
 import { recomputeWorkerRating } from '@/lib/marketplace'
 import { notify } from '@/lib/notifications'
 
@@ -15,7 +14,7 @@ import { notify } from '@/lib/notifications'
  * hidden just because the business dislikes it.
  */
 export async function moderateReviewAction(formData: FormData): Promise<void> {
-  const session = requirePermission(await getSession(), 'admin:settings')
+  const session = await requireAdminOrRedirect('/admin/reports')
   const reviewId = String(formData.get('reviewId') ?? '')
   const status = formData.get('status') === 'HIDDEN' ? 'HIDDEN' : 'PUBLISHED'
   const note = String(formData.get('note') ?? '').trim().slice(0, 500)

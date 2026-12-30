@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { PayoutStatus } from '@prisma/client'
 import type Stripe from 'stripe'
+import { applyComplianceRefund } from '@/lib/compliance/purchase'
 import { paymentProvider, isPaymentsNotConfigured } from '@/lib/payments'
 import {
   applyPaymentFailed,
@@ -107,6 +108,7 @@ async function handleVerifiedEvent(type: string, payload: unknown): Promise<void
       if (!intentId || refunded === null) return
       // amount_refunded is the charge's running total, so set it, never add it.
       await applyRefundTotal(intentId, refunded)
+      await applyComplianceRefund(intentId, refunded)
       return
     }
 

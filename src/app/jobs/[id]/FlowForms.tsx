@@ -1,16 +1,22 @@
 'use client'
 
-import { useActionState, useState } from 'react'
+import { useActionState, useEffect, useRef, useState } from 'react'
 import {
   acceptAndPayAction,
   confirmBookingAction,
   declineBookingAction,
   payBalanceAction,
   postJobUpdateAction,
+  setPriceAction,
   type FlowState,
 } from './flow-actions'
 import { Button } from '@/components/ui/Button'
+import { LineItemsEditor } from '@/components/invoices/LineItemsEditor'
+import { AcceptTerms } from '@/components/legal/AcceptTerms'
 import { Field, Input, Textarea } from '@/components/ui/Field'
+import { PhotoPicker } from '@/components/uploads/PhotoPicker'
+import { BUSINESS_FEE_LINE } from '@/lib/pricing/payment-wording'
+import { keepValuesOnSubmit } from '@/lib/keep-form-values'
 
 const initialState: FlowState = {}
 
@@ -26,10 +32,14 @@ export function ConfirmBookingForm({
   jobId,
   estimate,
   quotedPrice,
+  gstRegistered,
+  gstInPrice,
 }: {
   jobId: string
   estimate: boolean
   quotedPrice: string
+  gstRegistered: boolean
+  gstInPrice: boolean
 }) {
   const [state, formAction, isPending] = useActionState(confirmBookingAction, initialState)
   const [declineState, declineAction, declining] = useActionState(declineBookingAction, initialState)
@@ -59,7 +69,7 @@ export function ConfirmBookingForm({
       <input type="hidden" name="jobId" value={jobId} />
       {estimate ? (
         <Field
-          label="Final price, including GST ($)"
+          label={gstRegistered ? 'Final price, including GST ($)' : 'Final price ($)'}
           htmlFor="finalPrice"
           hint={`Your estimate was ${quotedPrice}. Confirm it, or set the price after inspecting the site.`}
         >
@@ -67,7 +77,8 @@ export function ConfirmBookingForm({
         </Field>
       ) : (
         <p className="text-sm text-graphite">
-          Fixed price: <span className="font-semibold">{quotedPrice}</span> inc GST.
+          Fixed price: <span className="font-semibold">{quotedPrice}</span>
+          {gstInPrice ? ' inc GST' : ''}.
         </p>
       )}
       <Field label="Note to the customer (optional)" htmlFor="note" hint="Availability, what you’ll need on the day, anything to prepare.">
@@ -80,6 +91,25 @@ export function ConfirmBookingForm({
         </Button>
         <Button type="button" variant="secondary" onClick={() => setShowDecline(true)}>
           Decline
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+export function SetPriceForm({ jobId, gstRegistered }: { jobId: string; gstRegistered: boolean }) {
+  const [state, formAction, isPending] = useActionState(setPriceAction, initialState)
+  return (
+    <form action={formAction} onSubmit={keepValuesOnSubmit(formAction)} className="flex flex-col gap-4">
+      <input type="hidden" name="jobId" value={jobId} />
+      <LineItemsEditor initial={[]} gstRegistered={gstRegistered} fullPricesOnly />
+      <Field label="Note to the customer (optional)" htmlFor="price-note" hint="What’s included, what isn’t, and when you could do it.">
+        <Textarea id="price-note" name="note" maxLength={1000} className="min-h-20" />
+      </Field>
+      <ErrorNote state={state} />
+      <div>
+        <Button type="submit" disabled={isPending}>
+          {isPending ? 'Sending…' : 'Send price to customer'}
         </Button>
       </div>
     </form>
@@ -101,24 +131,21 @@ export function AcceptAndPayForm({
   return (
     <form action={formAction} className="flex flex-col gap-3">
       <input type="hidden" name="jobId" value={jobId} />
-      <label className="flex items-start gap-2 text-sm text-graphite">
-        <input type="checkbox" name="accept" required className="mt-0.5 h-4 w-4 accent-signal" />
-        <span>
-          I accept the final price and terms above.
-          {online
-            ? dueLater
-              ? ` I pay a ${dueNow} deposit now and the ${dueLater} balance when the work is finished.`
-              : ` I pay ${dueNow} now.`
-            : ' I’ll pay the business directly, as agreed with them.'}
-        </span>
-      </label>
+      <AcceptTerms context="payment">
+        I accept the final price and terms above.
+        {online
+          ? dueLater
+            ? ` I pay a ${dueNow} deposit now and the ${dueLater} balance when the work is finished.`
+            : ` I pay ${dueNow} now.`
+          : ' I’ll pay the business directly, as agreed with them.'}
+      </AcceptTerms>
       <ErrorNote state={state} />
       <Button type="submit" disabled={isPending} className="h-12 text-base">
         {isPending ? 'Working…' : online ? `Pay ${dueNow} securely` : 'Accept price and terms'}
       </Button>
       {online && (
         <p className="text-center text-micro text-zinc-deep">
-          Card payment by Stripe, paid to the business. Doorlink adds no fees to your price.
+          Card payment by Stripe, paid to the business. {BUSINESS_FEE_LINE}
         </p>
       )}
     </form>
@@ -140,12 +167,17 @@ export function PayBalanceForm({ jobId, amount }: { jobId: string; amount: strin
 
 export function JobUpdateForm({ jobId, uploads }: { jobId: string; uploads: boolean }) {
   const [state, formAction, isPending] = useActionState(postJobUpdateAction, initialState)
+  const formRef = useRef<HTMLFormElement>(null)
+  // Emptied once it is posted, and only then.
+  useEffect(() => {
+    if (state.ok) formRef.current?.reset()
+  }, [state])
   return (
-    <form action={formAction} className="flex flex-col gap-3" key={state.ok ? Date.now() : 'form'}>
+    <form ref={formRef} action={formAction} onSubmit={keepValuesOnSubmit(formAction)} className="flex flex-col gap-3">
       <input type="hidden" name="jobId" value={jobId} />
       <Textarea name="note" maxLength={1000} className="min-h-20" placeholder="What’s happened, what’s next…" aria-label="Update" />
       {uploads && (
-        <Input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-label="Photos (up to 4)" />
+        <PhotoPicker id="update-photos" name="photos" max={4} sending={isPending} aria-label="Photos (up to 4)" />
       )}
       <ErrorNote state={state} />
       <div>

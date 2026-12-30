@@ -7,6 +7,7 @@ import { Footer } from '@/components/layout/Footer'
 import { MobileTabBar } from '@/components/layout/MobileTabBar'
 import { InstallPrompt } from '@/components/layout/InstallPrompt'
 import { ServiceWorkerRegister } from '@/components/layout/ServiceWorkerRegister'
+import { ActionRedirectGuard } from '@/components/layout/ActionRedirectGuard'
 import { NavigationSpinner } from '@/components/layout/NavigationSpinner'
 import { SiteChrome } from '@/components/layout/SiteChrome'
 import { toJsonLd } from '@/lib/json-ld'
@@ -91,6 +92,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {/* useSearchParams needs a boundary, or every page would opt out of static rendering. */}
         <Suspense fallback={null}>
           <NavigationSpinner />
+          <ActionRedirectGuard />
         </Suspense>
         <SiteChrome>
           <InstallPrompt />

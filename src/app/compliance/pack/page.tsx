@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { NotConnected } from '@/components/ui/NotConnected'
@@ -11,12 +11,14 @@ import { complianceAccess } from '@/lib/compliance/entitlement'
 import { completeness } from '@/lib/compliance/profile'
 import { documentsBySection } from '@/lib/compliance/catalogue'
 import { availableCodes } from '@/lib/compliance/content'
+import { CURRENT_EDITION, EDITIONS } from '@/lib/compliance/editions'
+import { legalDate } from '@/lib/legal/date'
 
 export const metadata: Metadata = { title: 'Your Compliance & Safety Pack' }
 
 export default async function CompliancePackPage() {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
 
   const access = await complianceAccess(session.userId)
 
@@ -25,7 +27,7 @@ export default async function CompliancePackPage() {
       <div className="mx-auto max-w-3xl px-4 py-10">
         <NotConnected
           feature="Your pack"
-          reason="Your purchase could not be confirmed because the database is unreachable. This is not a statement that you have not bought it."
+          reason="If you’ve bought the pack, you still have it. Please try again in a few minutes."
         />
       </div>
     )
@@ -50,7 +52,7 @@ export default async function CompliancePackPage() {
     if (!isDatabaseUnreachable(error)) throw error
     return (
       <div className="mx-auto max-w-3xl px-4 py-10">
-        <NotConnected feature="Your pack" reason="Can't reach the database right now." />
+        <NotConnected feature="Your pack" />
       </div>
     )
   }
@@ -99,6 +101,43 @@ export default async function CompliancePackPage() {
           </PanelBody>
         </Panel>
       )}
+
+      <Panel>
+        <PanelBody className="flex flex-col gap-3">
+          <h2 className="font-medium text-graphite">
+            Edition {CURRENT_EDITION.id}, {legalDate(CURRENT_EDITION.releasedOn)}
+          </h2>
+          <p className="max-w-prose text-sm text-graphite-soft">
+            {CURRENT_EDITION.lawCheckedOn && `We last checked the laws it names on ${legalDate(CURRENT_EDITION.lawCheckedOn)}. `}
+            If you printed a document before this date, print it again and replace your copy.
+          </p>
+          <details>
+            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-medium text-signal hover:text-signal-hover">What changed</summary>
+            <div className="flex flex-col gap-4">
+              {EDITIONS.map((edition) => (
+                <div key={edition.id} className="text-sm text-graphite-soft">
+                  <p className="font-medium text-graphite">
+                    Edition {edition.id}, {legalDate(edition.releasedOn)}
+                  </p>
+                  <ul className="mt-1 flex max-w-prose list-disc flex-col gap-1 pl-5">
+                    {edition.changes.map((change) => (
+                      <li key={change}>{change}</li>
+                    ))}
+                  </ul>
+                  {edition !== CURRENT_EDITION && status.canIssue && (
+                    <Link
+                      href={`/compliance/pack/all?edition=${edition.id}`}
+                      className="inline-flex min-h-11 items-center font-medium text-signal hover:text-signal-hover"
+                    >
+                      Open edition {edition.id}
+                    </Link>
+                  )}
+                </div>
+              ))}
+            </div>
+          </details>
+        </PanelBody>
+      </Panel>
 
       <div className="flex flex-col gap-6">
         {documentsBySection().map(({ section, documents }) => (

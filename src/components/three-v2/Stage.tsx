@@ -1,23 +1,30 @@
 'use client'
 
-import { memo, Suspense, useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { memo, Suspense, useContext, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Environment, PerformanceMonitor, Sky } from '@react-three/drei'
 import { DepthOfField, EffectComposer, N8AO, SMAA, ToneMapping } from '@react-three/postprocessing'
-import { ToneMappingMode } from 'postprocessing'
+import { ToneMappingMode, type EffectComposer as EffectComposerImpl } from 'postprocessing'
 import * as THREE from 'three'
 import { useParkEnvironment } from './assets'
 import { CameraRig, type CameraBus, type CameraView, type ViewName } from './CameraRig'
 import { prefersReducedMotion, stepDown, TIERS, type Tier } from './quality'
 import { windUniforms } from './wind'
-import { ShadowsOnDemand, wakeShadows } from './shadows'
+import { setSurroundings } from './materials'
+import { drawingLeft, RestContext, RestWhenStill, ShadowsOnDemand, wakeFrames, wakeShadows } from './shadows'
 
 /** Late-morning sun from the north-east, as an Australian street would get. */
-export const SUN: [number, number, number] = [14, 17, 11]
+export const SUN: [number, number, number] = [14, 15, 13]
 
-function WindClock({ enabled }: { enabled: boolean }) {
+/** The breeze; it dies down before a resting viewer stops drawing, rather than freezing mid-sway. */
+function WindClock({ enabled, rests }: { enabled: boolean; rests: boolean }) {
+  const rate = useRef(1)
   useFrame((_, delta) => {
-    if (enabled) windUniforms.uTime.value += Math.min(delta, 0.05)
+    if (!enabled) return
+    const step = Math.min(delta, 0.05)
+    const want = rests ? THREE.MathUtils.clamp(drawingLeft() / 1200, 0, 1) : 1
+    rate.current = Math.min(want, rate.current + step * 1.5)
+    windUniforms.uTime.value += step * rate.current
   })
   return null
 }
@@ -34,6 +41,12 @@ function ToneMappingSwitch({ composer }: { composer: boolean }) {
 
 function ParkLight({ intensity, rotation }: { intensity: number; rotation: number }) {
   const map = useParkEnvironment()
+  // Materials with their own reflection level follow the scene's (see `reflect`).
+  useLayoutEffect(() => {
+    if (!map) return
+    setSurroundings(map, intensity, rotation)
+    wakeFrames(2000)
+  }, [map, intensity, rotation])
   if (!map) return null
   return <Environment map={map} environmentIntensity={intensity} environmentRotation={[0, rotation, 0]} />
 }
@@ -99,6 +112,7 @@ export function Stage({
   children: ReactNode
 }) {
   const settings = TIERS[tier]
+  const rests = useContext(RestContext)
   // The composer stays mounted on every tier: removing it switches the
   // renderer's output path, which recompiles every material in the scene (a
   // visible freeze mid-animation). Quality tiers only toggle the AO pass.
@@ -121,7 +135,7 @@ export function Stage({
     <Canvas
       shadows={{ type: THREE.PCFShadowMap }}
       dpr={settings.dpr}
-      frameloop={paused ? 'never' : 'always'}
+      frameloop={paused ? 'never' : rests ? 'demand' : 'always'}
       gl={{ antialias: true, powerPreference: 'high-performance', stencil: false }}
       camera={{ fov, near: 0.1, far: 260, position: views[initialView].position }}
       onCreated={({ gl, camera }) => {
@@ -137,17 +151,18 @@ export function Stage({
         // Quality only steps down: bouncing between tiers was itself a source of hitches.
       />
       <ToneMappingSwitch composer={composer} />
-      <WindClock enabled={settings.wind && !reduced} />
+      {rests && <RestWhenStill />}
+      <WindClock enabled={settings.wind && !reduced} rests={rests} />
       <color attach="background" args={[studio ? '#E9EEF3' : night ? '#0b1322' : '#cfe0ec']} />
       {!studio && !night && <Sky sunPosition={SUN} turbidity={2.2} rayleigh={0.9} mieCoefficient={0.004} mieDirectionalG={0.86} distance={4000} />}
       <fog attach="fog" args={studio ? ['#E9EEF3', 14, 34] : night ? ['#0b1322', 30, 120] : ['#d9e3eb', haze?.[0] ?? 45, haze?.[1] ?? 190]} />
-      <ParkLight intensity={night ? 0.07 : 0.75} rotation={2.2} />
-      <hemisphereLight args={night ? ['#2c3c5c', '#0c0f12', 0.22] : ['#e3edf5', '#5f6a4a', 0.32]} />
+      <ParkLight intensity={night ? 0.2 : 1.5} rotation={2.2} />
+      <hemisphereLight args={night ? ['#2c3c5c', '#0c0f12', 0.22] : ['#f4f1ea', '#a39c90', 0.7]} />
       <directionalLight
         ref={light}
         position={night ? [-10, 18, 8] : SUN}
-        intensity={night ? 0.32 : 3.1}
-        color={night ? '#a9bde6' : '#fff2df'}
+        intensity={night ? 0.32 : 2.95}
+        color={night ? '#a9bde6' : '#fff6ea'}
         castShadow
         shadow-mapSize={[settings.shadowMapSize, settings.shadowMapSize]}
         shadow-bias={-0.00025}
@@ -162,7 +177,7 @@ export function Stage({
       />
       <Suspense fallback={null}>
         {children}
-        {onDemandShadows && <ShadowsOnDemand tier={tier} />}
+        {(onDemandShadows || rests) && <ShadowsOnDemand tier={tier} />}
         <Ready onReady={onReady} />
       </Suspense>
       {composer && <Effects settings={settings} focus={focus} focusFollow={focusFollow} dof={dof} focusDof={focusDof} />}
@@ -203,8 +218,19 @@ const Effects = memo(function Effects({
   dof: React.MutableRefObject<{ target: THREE.Vector3 | null } | null>
   focusDof: React.MutableRefObject<{ bokehScale: number } | null>
 }) {
+  const composer = useRef<EffectComposerImpl>(null)
+  // Dropping the last depth-reading pass (the AO, when quality steps down)
+  // leaves the composer's buffers bound to a depth texture that no longer
+  // exists: every later frame fails to resolve and the picture freezes.
+  // Disposing them makes three rebuild both on the next frame.
+  useEffect(() => {
+    // Both buffers exist at runtime but are missing from the library's types.
+    const buffers = composer.current as unknown as Record<'inputBuffer' | 'outputBuffer', THREE.WebGLRenderTarget> | null
+    buffers?.inputBuffer.dispose()
+    buffers?.outputBuffer.dispose()
+  }, [settings.ambientOcclusion])
   return (
-    <EffectComposer multisampling={settings.multisampling} enableNormalPass={false}>
+    <EffectComposer ref={composer} multisampling={settings.multisampling} enableNormalPass={false}>
       {settings.ambientOcclusion ? <N8AO halfRes={settings.aoHalfRes} aoRadius={0.9} distanceFalloff={0.6} intensity={2.4} quality={settings.aoHalfRes ? 'performance' : 'medium'} /> : <></>}
       {settings.multisampling === 0 ? <SMAA /> : <></>}
       {focus ? (

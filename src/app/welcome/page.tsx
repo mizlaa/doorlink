@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
 import { Role } from '@prisma/client'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { onboardingFor, type OnboardingStep } from '@/lib/onboarding'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { Panel, PanelBody } from '@/components/ui/Panel'
@@ -23,7 +23,7 @@ const HEADING: Record<Role, string> = {
 
 export default async function WelcomePage() {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
 
   const onboarding = await onboardingFor(session)
 
@@ -32,7 +32,7 @@ export default async function WelcomePage() {
       <div className="mx-auto max-w-2xl px-4 py-10">
         <NotConnected
           feature="Getting started"
-          reason="This checklist is counted from your account each time you open it, and the database can't be reached right now."
+          reason="We can't load your list right now. Please try again soon."
         />
       </div>
     )
@@ -41,7 +41,7 @@ export default async function WelcomePage() {
   const isAdmin = session.role === Role.ADMIN
 
   return (
-    <div className="mx-auto flex max-w-2xl flex-col gap-8 px-4 py-10">
+    <div className="mx-auto flex max-w-2xl flex-col gap-8 px-4 py-6 sm:py-8">
       <header className="flex flex-col gap-3">
         <h1 className="text-2xl font-semibold text-graphite">{HEADING[session.role]}</h1>
         <p className="max-w-prose text-sm text-zinc-deep">{onboarding.summary}</p>
@@ -52,9 +52,7 @@ export default async function WelcomePage() {
               {onboarding.done} of {onboarding.total}
             </span>{' '}
             done.{' '}
-            {onboarding.complete
-              ? 'Nothing else is needed. The rest is optional.'
-              : 'Each item is checked against your account when this page loads, so it stays accurate.'}
+            {onboarding.complete && 'That’s all you need. The rest is optional.'}
           </p>
         )}
       </header>
@@ -69,7 +67,7 @@ export default async function WelcomePage() {
 
       <footer className="border-t border-line pt-6">
         <p className="text-sm text-zinc-deep">
-          You can leave this and come back. Nothing here expires.{' '}
+          You can come back to this any time.{' '}
           <Link href="/account" className="font-medium text-signal hover:text-signal-hover">
             Go to your account
           </Link>
@@ -102,10 +100,10 @@ function StepRow({ step, index, showNumber }: { step: OnboardingStep; index: num
 
           <Link
             href={step.href}
-            className="mt-3 inline-flex text-sm font-medium text-signal hover:text-signal-hover"
+            className="mt-1 inline-flex min-h-11 items-center gap-1 text-sm font-medium text-signal hover:text-signal-hover"
           >
             {step.cta}
-            <span aria-hidden="true"> →</span>
+            <span aria-hidden="true">→</span>
           </Link>
         </div>
       </PanelBody>

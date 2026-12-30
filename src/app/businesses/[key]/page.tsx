@@ -66,7 +66,7 @@ export default async function BusinessProfilePage({ params, searchParams }: Prop
   const backTo = from && /^DL-CMP-[0-9A-Z]{6,12}$/.test(from) ? `/compare/${from}` : null
 
   return (
-    <div className="mx-auto w-full max-w-shell px-4 py-10 sm:py-14">
+    <div className="mx-auto w-full max-w-shell px-4 pb-14 pt-6 sm:pt-10">
       {backTo && (
         <Link href={backTo} className="mb-4 inline-block text-sm font-medium text-signal hover:text-signal-hover">
           ← Back to your quotes
@@ -94,7 +94,7 @@ export default async function BusinessProfilePage({ params, searchParams }: Prop
           </h1>
           <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
             <Stars average={card.ratingAvg} count={card.ratingCount} />
-            {card.jobsCompleted > 0 && <span className="text-sm text-zinc-deep">{card.jobsCompleted} jobs completed on Doorlink</span>}
+            {card.jobsCompleted > 0 && <span className="text-sm text-zinc-deep">{card.jobsCompleted} {card.jobsCompleted === 1 ? 'job' : 'jobs'} completed on Doorlink</span>}
           </div>
         </div>
         <Link
@@ -109,19 +109,19 @@ export default async function BusinessProfilePage({ params, searchParams }: Prop
         <div className="min-w-0">
           {profile.description && (
             <section className="mb-8">
-              <h2 className="mb-2 text-sm font-medium text-graphite">About</h2>
+              <h2 className="mb-2 text-base font-semibold text-graphite">About</h2>
               <p className="whitespace-pre-line text-graphite-soft">{profile.description}</p>
             </section>
           )}
 
           {profile.portfolio.length > 0 && (
             <section className="mb-8" aria-labelledby="portfolio-heading">
-              <h2 id="portfolio-heading" className="mb-3 text-sm font-medium text-graphite">
+              <h2 id="portfolio-heading" className="mb-3 text-base font-semibold text-graphite">
                 Recent installations
               </h2>
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {profile.portfolio.map((item) => (
-                  <li key={item.id} className="overflow-hidden rounded-lg border border-line bg-paper">
+                  <li key={item.id} className="overflow-hidden rounded-lg border border-line bg-rail">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={mediaUrl(item.imageKey)!} alt={item.caption ?? 'Installation'} className="aspect-[4/3] w-full object-cover" loading="lazy" />
                     {item.caption && <p className="px-2 py-1.5 text-micro text-zinc-deep">{item.caption}</p>}
@@ -132,7 +132,7 @@ export default async function BusinessProfilePage({ params, searchParams }: Prop
           )}
 
           <section id="reviews" aria-labelledby="reviews-heading" className="scroll-mt-24">
-            <h2 id="reviews-heading" className="mb-1 text-sm font-medium text-graphite">
+            <h2 id="reviews-heading" className="mb-1 text-base font-semibold text-graphite">
               Verified reviews
             </h2>
             <p className="mb-4 text-sm text-zinc-deep">
@@ -141,7 +141,7 @@ export default async function BusinessProfilePage({ params, searchParams }: Prop
             {detailAverages.length > 0 && (
               <dl className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
                 {detailAverages.map((d) => (
-                  <div key={d.label} className="rounded-lg border border-line bg-paper p-3">
+                  <div key={d.label} className="rounded-lg border border-line bg-rail p-3">
                     <dt className="text-micro text-zinc-deep">{d.label}</dt>
                     <dd className="text-lg font-semibold text-graphite">{d.value!.toFixed(1)}/5</dd>
                   </div>
@@ -169,7 +169,7 @@ export default async function BusinessProfilePage({ params, searchParams }: Prop
             ) : (
               <ul className="flex flex-col gap-3">
                 {reviews.map((review) => (
-                  <li key={review.id} className="rounded-lg border border-line bg-paper p-4">
+                  <li key={review.id} className="rounded-lg border border-line bg-rail p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="flex items-center gap-2">
                         <span className="text-caution" aria-label={`${review.rating} out of 5`}>
@@ -210,7 +210,7 @@ export default async function BusinessProfilePage({ params, searchParams }: Prop
           </section>
         </div>
 
-        <aside className="flex h-fit flex-col gap-4 rounded-lg border border-line bg-paper p-4 text-sm shadow-panel">
+        <aside className="flex h-fit flex-col gap-4 rounded-lg border border-line bg-rail p-4 text-sm shadow-panel">
           {profile.products.length > 0 && (
             <div>
               <h2 className="mb-1 font-medium text-graphite">Products</h2>

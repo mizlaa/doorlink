@@ -101,7 +101,7 @@ export async function createListingAction(
       },
     })
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'The catalogue database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -146,7 +146,7 @@ export async function updateListingAction(
       },
     })
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'The catalogue database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -181,7 +181,7 @@ export async function deleteListingAction(
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2003') {
       return { error: 'Cannot delete: this listing is referenced by an existing cart, order, or review.' }
     }
-    if (isDatabaseUnreachable(error)) return { error: 'The catalogue database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 

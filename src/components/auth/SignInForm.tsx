@@ -5,6 +5,7 @@ import { keepValuesOnSubmit } from '@/lib/keep-form-values'
 import { signInAction } from '@/lib/auth-session'
 import type { SignInState } from '@/lib/auth-state'
 import { Field, Input } from '@/components/ui/Field'
+import { CheckEmail } from './CheckEmail'
 import { Button } from '@/components/ui/Button'
 
 const DEMO_ACCOUNTS = [
@@ -22,6 +23,7 @@ export function SignInForm({ mode, next }: { mode: 'dev' | 'supabase'; next?: st
 
   return (
     <div className="flex flex-col gap-8">
+      {state.checkEmail && <CheckEmail email={state.checkEmail} next={next} />}
       <form action={formAction} onSubmit={keepValuesOnSubmit(formAction)} className="flex flex-col gap-4">
         {next && <input type="hidden" name="next" value={next} />}
         <Field label="Email" htmlFor="email" error={state.error}>

@@ -7,6 +7,8 @@ import { audit } from '@/lib/audit'
 import { businessUserIds } from '@/lib/pricing/business'
 import { businessAction } from '@/lib/business/guard'
 import { notify } from '@/lib/notifications'
+import { limitFor, tooManyMessage } from '@/lib/rate-limit'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
 import { dayRange, parseDateString, addDays } from '@/lib/timezone'
@@ -25,6 +27,9 @@ export async function inviteMemberAction(_prev: TeamState, form: FormData): Prom
   const email = text(form, 'email').toLowerCase()
   const role = text(form, 'role') === 'MANAGER' ? 'MANAGER' : 'TECHNICIAN'
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return { error: 'Enter their email address.' }
+  // Each try says whether an email has an account, so the tries are limited.
+  const limited = await limitFor('teamInvite', session.userId)
+  if (!limited.ok) return { error: tooManyMessage(limited) }
   const user = await prisma.user.findUnique({ where: { email }, select: { id: true, name: true } })
   if (!user) return { error: 'There’s no Doorlink account with that email. Ask them to create a free account with it, then add them here.' }
   if ((await businessUserIds(business.key)).includes(user.id)) return { error: 'They already run this business.' }
@@ -99,7 +104,7 @@ export async function removeTimeOffAction(_prev: TeamState, form: FormData): Pro
 /** The invited person says yes or no. Checked against their own session only. */
 export async function answerInviteAction(form: FormData): Promise<void> {
   const session = await getSession()
-  if (!session) return
+  if (!session) return redirectToSignIn()
   const id = text(form, 'id')
   const accept = text(form, 'answer') === 'accept'
   const member = await prisma.businessMember.findFirst({ where: { id, userId: session.userId, status: 'INVITED' } })

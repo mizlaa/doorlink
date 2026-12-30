@@ -15,7 +15,7 @@ Repl** in `WORKFLOW.md`. Never use `replit.com/import` or Import from Vercel.
 
 ```bash
 npm install
-npm run db:push
+npm run db:deploy
 npm run db:seed
 npm run dev
 ```
@@ -27,6 +27,10 @@ the preview. For hot-reload development, use `npm run dev` instead.
 The optimized preview has a separate `.next-preview` build directory and a
 lifetime lock. Do not run another preview outside the managed workflow.
 Normal `npm run build` uses `.next` and cannot overwrite live preview assets.
+
+An older workspace whose tables came from `db:push` stops with error P3005 or
+P3009. See "If this code is published on Replit before the move" in
+`docs/MIGRATION.md`.
 
 Secrets: `DATABASE_URL` and `DIRECT_URL` (same Postgres URL on Replit).
 

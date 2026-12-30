@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import type { CompatibilityConfidence, DocumentKind } from '@prisma/client'
+import type { CompatibilityConfidence } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { signInPath } from '@/lib/safe-next'
 import { getSession } from '@/lib/auth'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { isConnected } from '@/lib/integrations'
@@ -12,6 +13,8 @@ import { Badge } from '@/components/ui/Badge'
 import { SourceBadge } from '@/components/ui/SourceBadge'
 import { SpecList } from '@/components/ui/Table'
 import { EmptyState } from '@/components/ui/EmptyState'
+import { PageHeader, PrimaryLink, SecondaryLink } from '@/components/business/ui'
+import { Page } from '@/components/customer/Page'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { DOCUMENT_KIND_LABELS } from '@/lib/labels'
 import { AddToCartButton } from '@/app/cart/AddToCartButton'
@@ -102,12 +105,9 @@ export default async function ModelProfilePage({ params }: PageProps) {
     // query bug isn't caught here — it's rethrown to Next.js's own error
     // handling instead of being disguised as "not connected".
     return (
-      <div className="mx-auto max-w-shell px-4 py-12">
-        <NotConnected
-          feature="The product catalogue"
-          reason="The database isn't reachable right now, so this model's details can't be loaded."
-        />
-      </div>
+      <Page>
+        <NotConnected feature="Product details" />
+      </Page>
     )
   }
 
@@ -164,40 +164,34 @@ export default async function ModelProfilePage({ params }: PageProps) {
   }
 
   return (
-    <div className="mx-auto max-w-shell px-4 py-10">
+    <Page>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(productJsonLd) }} />
-      <nav aria-label="Breadcrumb" className="mb-4 text-sm text-zinc-deep">
-        <Link href="/find" className="hover:text-signal">
-          Finder
-        </Link>{' '}
-        / <span className="text-graphite">{model.name}</span>
-      </nav>
-
-      <div className="flex flex-col gap-2 border-b border-line pb-6 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="font-code text-sm text-zinc-deep">{model.modelCode}</p>
-          <h1 className="text-2xl font-semibold text-graphite">{model.name}</h1>
-          <p className="mt-1 text-sm text-zinc-deep">
-            {model.manufacturer.name} · {model.category.name}
+      <PageHeader
+        title={model.name}
+        subtitle={
+          <>
+            <span className="font-code">{model.modelCode}</span> · {model.manufacturer.name} · {model.category.name}
             {model.productLine ? ` · ${model.productLine.name}` : ''}
-          </p>
-        </div>
-        <SourceBadge source={model.dataSource} />
-      </div>
+          </>
+        }
+        back={{ href: '/find', label: 'Find your product' }}
+      />
+      <SourceBadge source={model.dataSource} />
 
       {model.summary && <p className="mt-4 max-w-prose text-graphite-soft">{model.summary}</p>}
 
-      <div className="mt-10 grid gap-10 lg:grid-cols-3">
+      <div className="mt-8 grid gap-8 lg:grid-cols-3">
         <div className="flex flex-col gap-10 lg:col-span-2">
           <section aria-labelledby="specs-heading">
             <h2
               id="specs-heading"
-              className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-deep"
+              className="mb-3 text-base font-semibold text-graphite"
             >
               Specifications
             </h2>
             {ratings.length > 0 ? (
               <>
+                <div className="rounded-lg border border-line bg-rail p-5 shadow-panel">
                 <SpecList
                   items={ratings.map((spec) => ({
                     label: spec.label,
@@ -205,6 +199,7 @@ export default async function ModelProfilePage({ params }: PageProps) {
                     unit: spec.unit ?? undefined,
                   }))}
                 />
+                </div>
                 {specSource && (
                   <p className="mt-3 text-sm text-zinc-deep">
                     Ratings from{' '}
@@ -222,36 +217,45 @@ export default async function ModelProfilePage({ params }: PageProps) {
                 )}
               </>
             ) : (
-              <EmptyState title="No specifications recorded yet" />
+              <EmptyState title="No specifications yet" />
             )}
           </section>
 
           <section aria-labelledby="documents-heading">
             <h2
               id="documents-heading"
-              className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-deep"
+              className="mb-3 text-base font-semibold text-graphite"
             >
               Documents
             </h2>
             {model.documents.length === 0 ? (
-              <EmptyState title="No documents on file for this model yet" />
+              <EmptyState title="No manuals for this one yet" />
             ) : !storageConnected ? (
-              <NotConnected
-                feature="Document downloads"
-                reason={`${model.documents.length} document${model.documents.length === 1 ? '' : 's'} on file (${model.documents
-                  .map((doc) => DOCUMENT_KIND_LABELS[doc.kind])
-                  .join(', ')}), but file storage isn't connected, so they can't be served yet.`}
-              />
+              <div className="rounded-lg border border-line bg-rail p-5 shadow-panel">
+                <p className="font-medium text-graphite">
+                  {model.documents.length === 1 ? 'This manual isn’t ready to download yet' : 'These manuals aren’t ready to download yet'}
+                </p>
+                <ul className="mt-2 text-sm text-graphite-soft">
+                  {model.documents.map((doc) => (
+                    <li key={doc.id}>
+                      {doc.title} · {DOCUMENT_KIND_LABELS[doc.kind].toLowerCase()}
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <SecondaryLink href="/support">Ask support</SecondaryLink>
+                </div>
+              </div>
             ) : (
               <ul className="flex flex-col gap-2">
                 {model.documents.map((doc) => (
                   <li
                     key={doc.id}
-                    className="flex items-center justify-between rounded border border-line px-4 py-3"
+                    className="flex items-center justify-between rounded-lg border border-line bg-rail px-4 py-3"
                   >
                     <div>
                       <p className="text-sm font-medium text-graphite">{doc.title}</p>
-                      <p className="text-micro uppercase tracking-wide text-zinc-deep">
+                      <p className="text-sm text-zinc-deep">
                         {DOCUMENT_KIND_LABELS[doc.kind]} · v{doc.version}
                       </p>
                     </div>
@@ -265,21 +269,20 @@ export default async function ModelProfilePage({ params }: PageProps) {
           <section aria-labelledby="compatible-heading">
             <h2
               id="compatible-heading"
-              className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-deep"
+              className="mb-3 text-base font-semibold text-graphite"
             >
               Compatible parts
             </h2>
             {compatible.length === 0 ? (
               <EmptyState
-                title="No compatibility records yet"
-                description="Nothing has been linked to this model."
+                title="No matching parts listed yet"
               />
             ) : (
               <ul className="flex flex-col gap-2">
                 {compatible.map((link) => (
                   <li
                     key={link.id}
-                    className="flex items-center justify-between gap-4 rounded border border-line px-4 py-3"
+                    className="flex items-center justify-between gap-4 rounded-lg border border-line bg-rail px-4 py-3"
                   >
                     <div>
                       <Link
@@ -288,7 +291,7 @@ export default async function ModelProfilePage({ params }: PageProps) {
                       >
                         {link.related.name}
                       </Link>
-                      <p className="text-micro uppercase tracking-wide text-zinc-deep">
+                      <p className="text-sm text-zinc-deep">
                         {link.related.category.name} · {link.kind.replace(/_/g, ' ').toLowerCase()}
                       </p>
                     </div>
@@ -303,41 +306,39 @@ export default async function ModelProfilePage({ params }: PageProps) {
         <aside aria-labelledby="listings-heading">
           <h2
             id="listings-heading"
-            className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-deep"
+            className="mb-3 text-base font-semibold text-graphite"
           >
             Available from
           </h2>
           {model.listings.length === 0 ? (
             <EmptyState
-              title="No active listings"
-              description="No supplier currently lists this model for sale."
+              title="Not for sale right now"
+              description="No member is selling this one at the moment."
             />
           ) : (
             <ul className="flex flex-col gap-3">
               {model.listings.map((listing) => (
-                <li key={listing.id} className="rounded-md border border-line p-4">
+                <li key={listing.id} className="rounded-lg border border-line bg-rail p-4 shadow-panel">
                   <p className="text-sm font-medium text-graphite">
                     {listing.organization?.name ?? listing.seller?.name ?? 'a Doorlink member'}
                   </p>
                   <p className="mt-1 text-lg font-semibold text-graphite">
                     {formatMoney(listing.priceCents, listing.currency)}
                   </p>
-                  <p className="mt-1 text-micro uppercase tracking-wide text-zinc-deep">
-                    {listing.condition.toLowerCase()} · {listing.stockQty} in stock
+                  <p className="mt-1 text-sm text-zinc-deep">
+                    {listing.condition.charAt(0) + listing.condition.slice(1).toLowerCase()} · {listing.stockQty} in stock
                   </p>
                   <div className="mt-2">
                     <SourceBadge source={listing.dataSource} />
                   </div>
-                  <div className="mt-3 flex flex-col items-start gap-2">
+                  <div className="mt-3 flex flex-col gap-2">
                     {session ? (
                       <>
                         <AddToCartButton listingId={listing.id} />
                         <InterestedButton listingId={listing.id} />
                       </>
                     ) : (
-                      <Link href="/sign-in" className="text-sm font-medium text-signal hover:text-signal-hover">
-                        Sign in to buy
-                      </Link>
+                      <PrimaryLink href={signInPath(`/model/${model.id}`)}>Sign in to buy</PrimaryLink>
                     )}
                   </div>
                 </li>
@@ -346,6 +347,6 @@ export default async function ModelProfilePage({ params }: PageProps) {
           )}
         </aside>
       </div>
-    </div>
+    </Page>
   )
 }

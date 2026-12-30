@@ -1,9 +1,13 @@
 'use client'
 
 import { NavigationLink as Link } from '@/components/ui/NavigationLink'
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { GarageDoorScene } from './GarageDoorScene'
-import { useDoorDrag } from './useDoorDrag'
+import { useDrivenDoor } from './useDrivenDoor'
+import { HireIcon, DoorIcon, IdentifyIcon } from '@/components/ui/TaskIcons'
+import { RemoteControl } from '@/components/remote/RemoteControl'
+import { useDrive } from '@/components/remote/useDrive'
+import type { MotionProfile } from '@/lib/motion/profile'
 import { FEATURE_3D_V2 } from '@/lib/feature-flags'
 import { PortalGarageScene, PortalTravel } from '@/components/doorlink-world/Portal'
 import { HOME_LINES, IntroCaption, introSeen, type IntroBusiness } from '@/components/doorlink-world/Intro'
@@ -15,11 +19,23 @@ import '@/components/xray/xray.css'
 const DoorlinkWorld = lazy(() => import('@/components/doorlink-world/DoorlinkWorld'))
 const XRayGarage = lazy(() => import('@/components/xray/XRayGarage'))
 
-const SESSION_KEY = 'doorlink:garage-door-intro-seen'
+const MAIN_TASKS = [
+  { href: '/configure', title: 'Design yours', hint: 'Door, gate, fence or shutter', icon: <DoorIcon /> },
+  { href: '/request-technician', title: 'Hire a pro', hint: 'Post a job, get quotes', icon: <HireIcon /> },
+  { href: '/find', title: 'Find your product', hint: 'Match a make and model', icon: <IdentifyIcon /> },
+]
 
-export function GarageDoorHero({ poweredBy, businesses = [] }: { poweredBy: string | null; businesses?: IntroBusiness[] }) {
-  const [mounted, setMounted] = useState(false)
-  const [hasPlayed, setHasPlayed] = useState(false)
+export function GarageDoorHero({
+  poweredBy,
+  profile,
+  businesses = [],
+}: {
+  poweredBy: string | null
+  /** How the previewed door moves, for the handset. */
+  profile: MotionProfile
+  businesses?: IntroBusiness[]
+}) {
+  const drive = useDrive(profile)
 
   // Experience state (used only when the 3D flag is on).
   const [xray, setXray] = useState(false)
@@ -34,20 +50,7 @@ export function GarageDoorHero({ poweredBy, businesses = [] }: { poweredBy: stri
   const homeTimers = useRef<number[]>([])
   useEffect(() => () => homeTimers.current.forEach(clearTimeout), [])
 
-  const markPlayed = useCallback(() => {
-    if (typeof window !== 'undefined') {
-      window.sessionStorage.setItem(SESSION_KEY, '1')
-    }
-  }, [])
-
-  const { progress, isDragging, open, toggle, dragHandlers } = useDoorDrag({
-    onOpened: markPlayed,
-  })
-
-  useEffect(() => {
-    setMounted(true)
-    setHasPlayed(window.sessionStorage.getItem(SESSION_KEY) === '1')
-  }, [])
+  const { progress, isDragging, dragHandlers } = useDrivenDoor(drive)
 
   // Scene 1 captions appear as the door rises, on a first visit only.
   useEffect(() => {
@@ -60,11 +63,6 @@ export function GarageDoorHero({ poweredBy, businesses = [] }: { poweredBy: stri
   useEffect(() => {
     if (FEATURE_3D_V2 && progress > 0.15) void import('@/components/doorlink-world/DoorlinkWorld')
   }, [progress > 0.15]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const replay = () => {
-    window.sessionStorage.removeItem(SESSION_KEY)
-    setHasPlayed(false)
-  }
 
   const enter = () => {
     unlockVoice()
@@ -84,97 +82,73 @@ export function GarageDoorHero({ poweredBy, businesses = [] }: { poweredBy: stri
     setRevealed(false)
   }
 
-  if (mounted && hasPlayed && progress === 0) {
-    return (
-      <section className="garage-door-replay" aria-label="Doorlink introduction">
-        <div>
-          <p className="garage-door-kicker">{poweredBy ? `POWERED BY ${poweredBy.toUpperCase()}` : 'DOORLINK'}</p>
-          <p className="garage-door-replay-copy">Your workspace is ready.</p>
-        </div>
-        <button type="button" onClick={replay} className="garage-door-replay-button">
-          <span className="garage-door-replay-icon" aria-hidden="true">↟</span>
-          Replay door intro
-        </button>
-      </section>
-    )
-  }
-
-  const isOpen = progress > 0.5
   const fullyOpen = progress >= 0.999 && !isDragging
 
   return (
     <section className="garage-door-hero">
       <div className="garage-door-hero-inner">
         <div className="garage-door-hero-copy">
-          <h1>
-            Everything for your door.
-            <span>One connected system.</span>
-          </h1>
-          <div className="garage-door-hero-actions">
-            <Link href="/request-technician" className="garage-door-primary-action">
-              Hire a pro <span aria-hidden="true">↗</span>
-            </Link>
-            <Link href="/configure" className="garage-door-secondary-action">
-              Design yours
-            </Link>
+          <div>
+            <h1>
+              Everything for your door.
+              <span>One connected system.</span>
+            </h1>
+            <p className="garage-door-hero-lede">Design it, compare prices and book a local pro.</p>
           </div>
+          <ul className="garage-door-tasks">
+            {MAIN_TASKS.map((task, index) => (
+              <li key={task.href}>
+                <Link href={task.href} className="garage-door-task" data-lead={index === 0 ? '' : undefined}>
+                  <span className="garage-door-task-icon">{task.icon}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block font-semibold">{task.title}</span>
+                    <span className="garage-door-task-hint">{task.hint}</span>
+                  </span>
+                  <span aria-hidden="true">→</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
 
         <div className="garage-door-sim" ref={sim}>
-          {FEATURE_3D_V2 ? (
-            <PortalGarageScene
-              progress={progress}
-              isDragging={isDragging}
-              dragHandlers={dragHandlers}
-              poweredBy={poweredBy}
-              paused={world || xray}
-            />
-          ) : (
-            <GarageDoorScene
-              progress={progress}
-              isDragging={isDragging}
-              dragHandlers={dragHandlers}
-              poweredBy={poweredBy}
-            />
-          )}
-          {FEATURE_3D_V2 && homeLine >= 0 && progress >= 0.04 && !world && (
-            <IntroCaption text={HOME_LINES[homeLine]} scene={0} placement="hero" />
-          )}
-          {FEATURE_3D_V2 && fullyOpen && !xray && !world && (
-            <div className="portal-invite">
-              <p className="portal-invite-title">YOUR WORLD. YOUR DESIGN.</p>
-              <button type="button" className="portal-invite-button" onClick={enter}>
-                Enter Doorlink
-              </button>
-              <button type="button" className="portal-invite-link" onClick={() => setXray(true)}>
-                or X-ray this garage door
-              </button>
-            </div>
-          )}
-          <div className="garage-door-sim-bar">
-            <p className={`garage-door-hint ${isDragging ? 'is-hidden' : ''}`}>
-              <svg viewBox="0 0 16 24" width="14" height="22" aria-hidden="true" focusable="false">
-                <path
-                  d="M8 1v22M3.5 5.5 8 1l4.5 4.5M3.5 18.5 8 23l4.5-4.5"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              {isOpen ? 'DRAG DOWN TO CLOSE' : 'DRAG UP TO OPEN'}
-            </p>
-            <button type="button" onClick={toggle} className="garage-door-open-button">
-              {isOpen ? 'CLOSE THE DOOR' : 'OPEN THE DOOR'}{' '}
-              <span aria-hidden="true">{isOpen ? '↓' : '↑'}</span>
-            </button>
+          {/* The invite and captions sit over the photo, never over the remote below it. */}
+          <div className="relative">
+            {FEATURE_3D_V2 ? (
+              <PortalGarageScene
+                progress={progress}
+                isDragging={isDragging}
+                dragHandlers={dragHandlers}
+                poweredBy={poweredBy}
+                paused={world || xray}
+              />
+            ) : (
+              <GarageDoorScene
+                progress={progress}
+                isDragging={isDragging}
+                dragHandlers={dragHandlers}
+                poweredBy={poweredBy}
+              />
+            )}
+            {FEATURE_3D_V2 && homeLine >= 0 && progress >= 0.04 && !world && (
+              <IntroCaption text={HOME_LINES[homeLine]} scene={0} placement="hero" />
+            )}
+            {FEATURE_3D_V2 && fullyOpen && !xray && !world && (
+              <div className="portal-invite">
+                <p className="portal-invite-title">YOUR WORLD. YOUR DESIGN.</p>
+                <button type="button" className="portal-invite-button" onClick={enter}>
+                  Enter Doorlink
+                </button>
+                <button type="button" className="portal-invite-link" onClick={() => setXray(true)}>
+                  or X-ray this garage door
+                </button>
+              </div>
+            )}
           </div>
+          <RemoteControl drive={drive} profile={profile} variant="bar" className="garage-door-remote" />
+          <p className="garage-door-note">Preview only. Not connected to a real motor. You can drag the door too.</p>
         </div>
       </div>
-      <button type="button" onClick={open} className="sr-only">
-        Open the door
-      </button>
 
       {FEATURE_3D_V2 && xray && (
         <Suspense fallback={<div className="xray-root"><div className="xray-loading">Preparing the X-ray view…</div></div>}>

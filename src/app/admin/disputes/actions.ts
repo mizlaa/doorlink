@@ -4,8 +4,9 @@ import { revalidatePath } from 'next/cache'
 import { DisputeStatus, JobStatus, NotificationType } from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { getSession } from '@/lib/auth'
-import { requirePermission, RbacError } from '@/lib/rbac'
+import { cancelJobVisits, finishJobVisits } from '@/lib/appointments'
+import { requireAdmin } from '@/lib/admin-access'
+import { RbacError } from '@/lib/rbac'
 import { isDatabaseUnreachable, isRecordNotFound } from '@/lib/db-errors'
 import { connectConfigured } from '@/lib/payments/connect'
 import { refundJob } from '@/lib/payments/job-payments'
@@ -29,7 +30,7 @@ export async function decideDisputeAction(
 ): Promise<DisputeActionState> {
   let actorId: string
   try {
-    actorId = requirePermission(await getSession(), 'admin:settings').userId
+    actorId = (await requireAdmin()).userId
   } catch (error) {
     if (error instanceof RbacError) return { error: error.message }
     throw error
@@ -83,6 +84,9 @@ export async function decideDisputeAction(
             ...(next === JobStatus.CANCELLED ? { cancelledAt: new Date() } : {}),
           },
         })
+        // Nobody should be sent to, or reminded of, a visit on a settled job.
+        if (next === JobStatus.CANCELLED) await cancelJobVisits(tx, dispute.job.id, actorId, parsed.data.resolution ?? 'The job was cancelled.')
+        else await finishJobVisits(tx, dispute.job.id, actorId)
         await tx.jobStatusEvent.create({
           data: {
             jobId: dispute.job.id,
@@ -134,7 +138,7 @@ export async function decideDisputeAction(
     }
   } catch (error) {
     if (isRecordNotFound(error)) return { error: 'That dispute no longer exists.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 

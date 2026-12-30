@@ -8,17 +8,18 @@ import { prisma } from '@/lib/prisma'
 import { localDateString } from '@/lib/timezone'
 import { InvoiceDocument } from '@/components/invoices/InvoiceDocument'
 import { Card, Notice, PageHeader, PrimaryLink, SectionTitle } from '@/components/business/ui'
+import { PlanReminder } from '@/components/subscription/PlanReminder'
 import { LogoUploadForm, SettingsForm } from './SettingsForms'
 
 export const dynamic = 'force-dynamic'
-export const metadata: Metadata = { title: 'Business settings' }
+export const metadata: Metadata = { title: 'Logo and invoices' }
 
 /**
  * The brand, set once and reused everywhere: marketplace profile, quotes,
  * invoices, receipts and the customer portal.
  */
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ logo?: string }> }) {
-  const gate = await businessPage('OWNER', '/business/settings')
+  const gate = await businessPage('OWNER', '/business/settings', { withoutPlan: true })
   if (!gate.ok) return gate.screen
   const { business } = gate
   const brand = await loadBrand(business)
@@ -29,13 +30,14 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
   return (
     <>
-      <PageHeader title="Settings" subtitle="Set your brand once. It goes on your profile, quotes, invoices, receipts and customer portal." />
+      <PageHeader title="Logo and invoices" subtitle="Your logo and details go on your profile, quotes and invoices." />
+      <PlanReminder session={gate.session} />
       {saved && (
         <div className="mb-5">
           <Notice tone="ok">Logo saved. Invoices you issue from now on carry it.</Notice>
         </div>
       )}
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <div className="flex flex-col gap-6">
           <Card>
             <SectionTitle>Logo</SectionTitle>
@@ -55,26 +57,26 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
 
           <Card>
             <SectionTitle>Business details</SectionTitle>
-            <dl className="grid grid-cols-[7rem_1fr] gap-y-1.5 text-sm">
+            <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-y-1.5 text-sm">
               <dt className="text-zinc-deep">Trading name</dt>
               <dd className="text-graphite">{brand.name}</dd>
               <dt className="text-zinc-deep">ABN</dt>
               <dd className="text-graphite">{brand.abn || <span className="text-caution">Not added</span>}</dd>
               <dt className="text-zinc-deep">Phone</dt>
-              <dd className="text-graphite">{brand.phone || '—'}</dd>
+              <dd className="text-graphite">{brand.phone || 'Not added'}</dd>
               <dt className="text-zinc-deep">Email</dt>
-              <dd className="break-all text-graphite">{brand.email || '—'}</dd>
+              <dd className="break-all text-graphite">{brand.email || 'Not added'}</dd>
               <dt className="text-zinc-deep">Based in</dt>
-              <dd className="text-graphite">{[brand.suburb, brand.state, brand.postcode].filter(Boolean).join(' ') || '—'}</dd>
+              <dd className="text-graphite">{[brand.suburb, brand.state, brand.postcode].filter(Boolean).join(' ') || 'Not added'}</dd>
               <dt className="text-zinc-deep">Service areas</dt>
               <dd className="text-graphite">{areas > 0 ? `${areas} postcode range${areas === 1 ? '' : 's'}` : <span className="text-caution">None yet: you won’t appear to customers</span>}</dd>
             </dl>
-            <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium">
-              <Link href="/pricing/business" className="text-signal hover:text-signal-hover">
+            <div className="mt-2 flex flex-wrap gap-x-4 text-sm font-medium">
+              <Link href="/pricing/business" className="inline-flex min-h-11 items-center text-signal hover:text-signal-hover">
                 Edit name, ABN and contact
               </Link>
-              <Link href="/pricing/profile" className="text-signal hover:text-signal-hover">
-                Edit service areas
+              <Link href="/pricing/profile#coverage" className="inline-flex min-h-11 items-center text-signal hover:text-signal-hover">
+                Edit postcodes
               </Link>
             </div>
           </Card>

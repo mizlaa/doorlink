@@ -2,10 +2,13 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import type { DocumentKind } from '@prisma/client'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
+import { PageHeader, SecondaryLink } from '@/components/business/ui'
+import { Page } from '@/components/customer/Page'
+import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Field'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Badge } from '@/components/ui/Badge'
-import { SourceBadge } from '@/components/ui/SourceBadge'
 import {
   DOCUMENT_KIND_LABELS,
   DOCUMENT_ORIGIN_LABELS,
@@ -61,85 +64,95 @@ export default async function ManualsPage({ searchParams }: { searchParams: Sear
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
     return (
-      <div className="mx-auto max-w-shell px-4 py-10">
-        <NotConnected feature="The manuals library" reason="Can't reach the document database right now." />
-      </div>
+      <Page>
+        <NotConnected feature="The manuals library" />
+      </Page>
     )
   }
 
-  const hasFilters = Boolean(params.q || params.manufacturer || params.category || params.kind)
-
-  return (
-    <div className="mx-auto max-w-shell px-4 py-10 sm:py-14">
-      <header className="max-w-prose">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-graphite sm:text-3xl">User manuals</h1>
-            <p className="mt-2 text-graphite-soft">
-              Installation, programming, wiring and troubleshooting manuals.
-            </p>
-          </div>
-          <Link
-            href="/manuals/submit"
-            className="inline-flex h-11 shrink-0 items-center rounded border border-line bg-paper px-4 text-sm font-medium text-graphite transition-colors hover:border-signal hover:text-signal"
-          >
-            Submit a manual
-          </Link>
-        </div>
-      </header>
-
-      <form action="/manuals" className="mt-6 flex flex-wrap gap-2">
-        <input
-          type="search"
-          name="q"
-          defaultValue={params.q ?? ''}
-           placeholder="Search by model, document code, or a term inside the manual..."
-          aria-label="Search manuals"
-          className="h-11 min-w-0 flex-1 rounded border border-line bg-paper px-3 text-sm text-graphite placeholder:text-zinc focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal"
-        />
-        {params.manufacturer && <input type="hidden" name="manufacturer" value={params.manufacturer} />}
-        {params.category && <input type="hidden" name="category" value={params.category} />}
-        {params.kind && <input type="hidden" name="kind" value={params.kind} />}
-        <button
-          type="submit"
-          className="h-11 shrink-0 rounded bg-signal px-5 text-sm font-medium text-paper transition-colors hover:bg-signal-hover"
-        >
-          Search
-        </button>
-      </form>
-
-      <div className="mt-8 flex flex-col gap-8 lg:flex-row">
-        <aside className="lg:w-56 lg:shrink-0">
-          <FacetGroup
-            title="Manufacturer"
-            limit={10}
-            items={facets.manufacturers.map((m) => ({
+  const brands = facets.manufacturers.map((m) => ({
               label: m.name,
               count: m.count,
               href: buildHref(params, { manufacturer: params.manufacturer === m.slug ? undefined : m.slug }),
               active: params.manufacturer === m.slug,
-            }))}
-          />
-          <FacetGroup
-            title="Category"
-            items={facets.categories.map((c) => ({
+            }))
+  const categories = facets.categories.map((c) => ({
               label: c.name,
               count: c.count,
               href: buildHref(params, { category: params.category === c.slug ? undefined : c.slug }),
               active: params.category === c.slug,
-            }))}
-          />
-          <FacetGroup
-            title="Document type"
-            items={facets.kinds.map((k) => ({
+            }))
+  const kinds = facets.kinds.map((k) => ({
               label: DOCUMENT_KIND_LABELS[k.kind],
               count: k.count,
               href: buildHref(params, { kind: params.kind === k.kind ? undefined : k.kind }),
               active: params.kind === k.kind,
-            }))}
-          />
+            }))
+
+  const hasFilters = Boolean(params.q || params.manufacturer || params.category || params.kind)
+
+  return (
+    <Page>
+      <PageHeader
+        title="User manuals"
+        subtitle="Installation, programming, wiring and troubleshooting."
+        action={<SecondaryLink href="/manuals/submit">Submit a manual</SecondaryLink>}
+      />
+
+      <form action="/manuals" className="flex gap-2">
+        <Input
+          type="search"
+          name="q"
+          defaultValue={params.q ?? ''}
+          placeholder="Brand, model or a word in the manual"
+          aria-label="Search manuals"
+          className="min-w-0 flex-1"
+        />
+        {params.manufacturer && <input type="hidden" name="manufacturer" value={params.manufacturer} />}
+        {params.category && <input type="hidden" name="category" value={params.category} />}
+        {params.kind && <input type="hidden" name="kind" value={params.kind} />}
+        <Button type="submit">Search</Button>
+      </form>
+
+      {/* Phones: the document types as one scrolling row, and the long lists folded, so results stay on the first screen. */}
+      <div className="mt-4 lg:hidden">
+        <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" aria-label="Document type">
+          {kinds.map((kind) => (
+            <li key={kind.href} className="shrink-0">
+              <Link
+                href={kind.href}
+                aria-current={kind.active ? 'true' : undefined}
+                className={`inline-flex min-h-11 items-center rounded-full border px-4 text-sm ${kind.active ? 'border-signal bg-signal text-white' : 'border-edge/60 bg-rail text-graphite'}`}
+              >
+                {kind.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+        <details className="group mt-2">
+          <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center text-sm font-medium text-signal [&::-webkit-details-marker]:hidden">
+            <span className="group-open:hidden">Filter by brand or category</span>
+            <span className="hidden group-open:inline">Hide filters</span>
+          </summary>
+          <div className="pt-2">
+            <FacetGroup title="Manufacturer" limit={10} items={brands} />
+            <FacetGroup title="Category" items={categories} />
+          </div>
+        </details>
+        {hasFilters && (
+          <Link href="/manuals" className="inline-flex min-h-11 items-center text-sm font-medium text-signal hover:text-signal-hover">
+            Clear all filters
+          </Link>
+        )}
+      </div>
+
+      <div className="mt-4 flex flex-col gap-8 lg:mt-8 lg:flex-row">
+        <aside className="hidden lg:block lg:w-56 lg:shrink-0">
+          <FacetGroup title="Manufacturer" limit={10} items={brands} />
+          <FacetGroup title="Category" items={categories} />
+          <FacetGroup title="Document type" items={kinds} />
           {hasFilters && (
-            <Link href="/manuals" className="mt-4 inline-block text-sm font-medium text-signal hover:text-signal-hover">
+            <Link href="/manuals" className="inline-flex min-h-11 items-center text-sm font-medium text-signal hover:text-signal-hover">
               Clear all filters
             </Link>
           )}
@@ -154,7 +167,12 @@ export default async function ManualsPage({ searchParams }: { searchParams: Sear
           {result.documents.length === 0 ? (
             <EmptyState
               title="No manuals matched"
-              description="Try a broader term, a model code, or clear the filters."
+              description="Try the brand, the model code, or fewer words."
+              action={
+                <SecondaryLink href="/find/unknown" className="mt-2">
+                  Help me find it
+                </SecondaryLink>
+              }
             />
           ) : (
             <ul className="flex flex-col gap-3">
@@ -164,22 +182,22 @@ export default async function ManualsPage({ searchParams }: { searchParams: Sear
                   <li key={doc.id}>
                     <Link
                       href={`/manuals/${doc.slug}`}
-                      className="block rounded-md border border-line bg-paper p-5 transition-colors hover:border-signal"
+                      className="block rounded-lg border border-line bg-rail p-4 shadow-panel transition-colors hover:border-signal"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="font-medium text-graphite">{doc.title}</p>
                           <p className="mt-1 text-sm text-zinc-deep">
-                            {doc.manufacturer?.name ?? 'Unattributed'}
-                            {doc.model && (
-                              <>
-                                {' · '}
-                                <span className="font-code">{doc.model.modelCode}</span>
-                              </>
-                            )}
-                            {doc.category && ` · ${doc.category.name}`}
-                            {doc.pageCount && ` · ${doc.pageCount} pages`}
-                            {formatFileSize(doc.fileSizeBytes) && ` · ${formatFileSize(doc.fileSizeBytes)}`}
+                            {/* Only what is known: a missing brand is left out, not labelled. */}
+                            {[
+                              doc.manufacturer?.name,
+                              doc.model?.modelCode,
+                              doc.category?.name,
+                              doc.pageCount ? `${doc.pageCount} pages` : null,
+                              formatFileSize(doc.fileSizeBytes),
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
                           </p>
                         </div>
                         {/* No shrink-0 here: these two badges together are wider than a
@@ -187,9 +205,9 @@ export default async function ManualsPage({ searchParams }: { searchParams: Sear
                             scroll sideways rather than wrapping them. */}
                         <div className="flex flex-wrap gap-2">
                           <Badge tone="neutral">{DOCUMENT_KIND_LABELS[doc.kind]}</Badge>
-                          <Badge tone={DOCUMENT_ORIGIN_TONE[doc.origin]}>
-                            {DOCUMENT_ORIGIN_LABELS[doc.origin]}
-                          </Badge>
+                          {doc.origin !== 'UNKNOWN' && (
+                            <Badge tone={DOCUMENT_ORIGIN_TONE[doc.origin]}>{DOCUMENT_ORIGIN_LABELS[doc.origin]}</Badge>
+                          )}
                         </div>
                       </div>
 
@@ -230,7 +248,7 @@ export default async function ManualsPage({ searchParams }: { searchParams: Sear
           )}
         </section>
       </div>
-    </div>
+    </Page>
   )
 }
 
@@ -257,7 +275,7 @@ function FacetGroup({
   const rest = top ? items.filter((item) => !top.has(item.href) && !item.active) : []
   return (
     <div className="mb-6">
-      <h2 className="mb-2 text-micro font-semibold uppercase tracking-wide text-zinc-deep">{title}</h2>
+      <h2 className="mb-2 text-sm font-semibold text-graphite">{title}</h2>
       <FacetList items={shown} />
       {rest.length > 0 && (
         <details className="group mt-1">
@@ -283,8 +301,8 @@ function FacetList({ items }: { items: Array<{ label: string; count: number; hre
             href={item.href}
             className={
               item.active
-                ? 'flex items-center justify-between rounded bg-signal-tint px-2 py-1.5 text-sm font-medium text-signal'
-                : 'flex items-center justify-between rounded px-2 py-1.5 text-sm text-graphite hover:bg-rail'
+                ? 'flex items-center justify-between min-h-11 rounded bg-signal-tint px-2 lg:min-h-9 text-sm font-medium text-signal'
+                : 'flex items-center justify-between min-h-11 rounded px-2 text-sm text-graphite hover:bg-rail lg:min-h-9'
             }
           >
             <span className="truncate">{item.label}</span>

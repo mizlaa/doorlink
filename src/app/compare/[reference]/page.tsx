@@ -4,11 +4,15 @@ import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { can } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
+import { showsGst } from '@/lib/pricing/gst'
 import { formatMoney } from '@/lib/money'
 import { accessoryLabel } from '@/lib/pricing/accessories'
 import { businessCard, encodeBusinessKey, type BusinessCard } from '@/lib/pricing/business'
 import { INSTALLATION_LABELS, motorLabel, productLabel } from '@/lib/pricing/products'
 import type { UnavailableBusiness } from '@/lib/pricing/compare'
+import { PageHeader } from '@/components/business/ui'
+import { Page } from '@/components/customer/Page'
+import { QUOTE_STEPS, Steps } from '@/components/customer/Steps'
 import { Badge } from '@/components/ui/Badge'
 import { Stars } from '@/components/quotes/Stars'
 import { cn } from '@/lib/utils'
@@ -90,23 +94,25 @@ export default async function ComparePage({
   })
 
   const from = `?from=${reference}`
+  const carried = new URLSearchParams({ spec: JSON.stringify(comparison.spec), postcode: comparison.postcode })
+  if (comparison.suburb) carried.set('suburb', comparison.suburb)
+  const stepLinks = [`/configure?${carried}`, `/quote?${carried}`]
 
   return (
-    <div className="mx-auto w-full max-w-shell px-4 py-10 sm:py-14">
-      <header className="mb-6">
-        <p className="text-micro font-medium uppercase tracking-wide text-zinc-deep">Your free quotes</p>
-        <h1 className="text-2xl font-semibold tracking-tight text-graphite">
-          {productLabel(comparison.product)} · {comparison.widthMm} × {comparison.heightMm} mm
-        </h1>
-        <p className="mt-1 text-sm text-graphite-soft">
-          {comparison.suburb ? `${comparison.suburb} ` : ''}
-          {comparison.postcode} · {comparison.installRequired ? 'supply and install' : 'supply only'}
-          {comparison.accessories.length > 0 && ` · ${comparison.accessories.map(accessoryLabel).join(', ')}`} ·{' '}
-          <Link href={`/configure?spec=${encodeURIComponent(JSON.stringify(comparison.spec))}`} className="font-medium text-signal hover:text-signal-hover">
-            Edit design
-          </Link>
-        </p>
-      </header>
+    <Page>
+      <PageHeader
+        title="Your free quotes"
+        subtitle={
+          <>
+            {productLabel(comparison.product)} · {comparison.widthMm} × {comparison.heightMm} mm ·{' '}
+            {comparison.suburb ? `${comparison.suburb} ` : ''}
+            {comparison.postcode} · {comparison.installRequired ? 'supply and install' : 'supply only'}
+            {comparison.accessories.length > 0 && ` · ${comparison.accessories.map(accessoryLabel).join(', ')}`}
+          </>
+        }
+        back={{ href: stepLinks[1], label: 'Change area or options' }}
+      />
+      <Steps label="Getting a quote" current={2} steps={QUOTE_STEPS.map((name, i) => ({ name, href: stepLinks[i] }))} />
 
       {priced.length > 1 && (
         <nav className="mb-4 flex flex-wrap items-center gap-2 text-sm" aria-label="Sort quotes">
@@ -117,8 +123,8 @@ export default async function ComparePage({
               href={`/compare/${reference}?sort=${s.id}`}
               scroll={false}
               className={cn(
-                'rounded-full border px-3 py-1',
-                s.id === sort ? 'border-signal bg-signal text-paper' : 'border-line bg-paper text-graphite hover:border-zinc'
+                'inline-flex min-h-11 items-center rounded-full border px-4',
+                s.id === sort ? 'border-signal bg-signal text-paper' : 'border-edge/60 bg-rail text-graphite hover:border-zinc'
               )}
             >
               {s.label}
@@ -145,7 +151,7 @@ export default async function ComparePage({
             <li
               key={quote.id}
               className={cn(
-                'rounded-xl border bg-paper p-5 shadow-panel',
+                'rounded-lg border bg-rail p-5 shadow-panel',
                 index === 0 && sort === 'price' ? 'border-signal/50' : 'border-line'
               )}
             >
@@ -192,9 +198,11 @@ export default async function ComparePage({
                 </div>
                 <div className="shrink-0 md:text-right">
                   <p className="text-2xl font-semibold text-graphite">{formatMoney(option.totalIncGstCents, option.currency)}</p>
-                  <p className="text-sm text-zinc-deep">
-                    {formatMoney(option.subtotalExGstCents, option.currency)} + GST {formatMoney(option.gstCents, option.currency)}
-                  </p>
+                  {showsGst(quote, option, card!.gstRegistered) && (
+                    <p className="text-sm text-zinc-deep">
+                      {formatMoney(option.subtotalExGstCents, option.currency)} + GST {formatMoney(option.gstCents, option.currency)}
+                    </p>
+                  )}
                   <p className="mt-1">
                     {option.priceType === 'ESTIMATE' ? (
                       <Badge tone="caution">Estimate · confirmed on inspection</Badge>
@@ -210,19 +218,19 @@ export default async function ComparePage({
               <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
                 <Link
                   href={`/quotes/${quote.reference}`}
-                  className="inline-flex h-10 items-center rounded-md bg-signal px-4 text-sm font-semibold text-paper hover:bg-signal-hover"
+                  className="inline-flex h-11 items-center rounded bg-signal px-4 text-sm font-semibold text-paper hover:bg-signal-hover"
                 >
                   {quote.status === 'BOOKED' ? 'View booking' : 'Choose business'}
                 </Link>
                 <Link
                   href={`/businesses/${businessKey}${from}`}
-                  className="inline-flex h-10 items-center rounded-md border border-line bg-paper px-4 text-sm font-medium text-graphite hover:bg-rail"
+                  className="inline-flex h-11 items-center rounded border border-line bg-rail px-4 text-sm font-medium text-graphite hover:bg-paper"
                 >
                   View business
                 </Link>
                 <Link
                   href={`/businesses/${businessKey}${from}#reviews`}
-                  className="inline-flex h-10 items-center rounded-md border border-line bg-paper px-4 text-sm font-medium text-graphite hover:bg-rail"
+                  className="inline-flex h-11 items-center rounded border border-line bg-rail px-4 text-sm font-medium text-graphite hover:bg-paper"
                 >
                   View reviews
                 </Link>
@@ -239,7 +247,7 @@ export default async function ComparePage({
           </h2>
           <ul className="flex flex-col gap-3">
             {pending.map(({ quote, card, businessKey }) => (
-              <li key={quote.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-paper p-4">
+              <li key={quote.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-rail p-4">
                 <Link href={`/businesses/${businessKey}${from}`} className="font-medium text-graphite hover:text-signal">
                   {card!.name}
                 </Link>
@@ -247,13 +255,13 @@ export default async function ComparePage({
               </li>
             ))}
             {declined.map(({ quote, card }) => (
-              <li key={quote.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-paper p-4">
+              <li key={quote.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-rail p-4">
                 <span className="font-medium text-graphite">{card!.name}</span>
                 <span className="text-sm text-zinc-deep">Can’t quote this one{quote.declinedReason ? `: ${quote.declinedReason}` : '.'}</span>
               </li>
             ))}
             {unavailable.map((business) => (
-              <li key={business.businessKey} className="flex flex-col gap-3 rounded-lg border border-line bg-paper p-4 sm:flex-row sm:items-center sm:justify-between">
+              <li key={business.businessKey} className="flex flex-col gap-3 rounded-lg border border-line bg-rail p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <Link href={`/businesses/${business.businessKey}${from}`} className="font-medium text-graphite hover:text-signal">
                     {business.name}
@@ -266,6 +274,6 @@ export default async function ComparePage({
           </ul>
         </section>
       )}
-    </div>
+    </Page>
   )
 }

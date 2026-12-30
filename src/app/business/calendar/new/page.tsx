@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto'
 import type { Metadata } from 'next'
 import { JobStatus } from '@prisma/client'
 import { assignableTechnicians } from '@/lib/business/access'
 import { businessPage } from '@/lib/business/guard'
 import { formatAddress } from '@/lib/business/crm'
+import { jobTitle } from '@/lib/jobs/title'
 import { prisma } from '@/lib/prisma'
 import { localDateString, parseDateString } from '@/lib/timezone'
 import { Card, Notice, PageHeader } from '@/components/business/ui'
@@ -30,6 +32,9 @@ export default async function NewVisitPage({ searchParams }: PageProps) {
         id: true,
         reference: true,
         title: true,
+        description: true,
+        lead: { select: { title: true } },
+        automatedQuote: { select: { product: true, widthMm: true, heightMm: true } },
         agreedPriceCents: true,
         businessCustomerId: true,
         businessCustomer: { select: { name: true } },
@@ -58,14 +63,15 @@ export default async function NewVisitPage({ searchParams }: PageProps) {
       )}
       {params.job && !job && (
         <div className="mb-5">
-          <Notice tone="warn">That job is finished or closed, so this visit won’t be added to it. Book it on its own, or pick an open job.</Notice>
+          <Notice tone="warn">That job isn’t open for bookings right now, so this visit won’t be added to it. Book it on its own, or pick an open job.</Notice>
         </div>
       )}
       <Card>
         <BookingForm
+          submissionKey={randomUUID()}
           jobs={jobs.map((j) => ({
             id: j.id,
-            label: `${j.businessCustomer?.name ?? 'Customer'} · ${j.title ?? j.reference}`,
+            label: `${j.businessCustomer?.name ?? 'Customer'} · ${jobTitle(j)}`,
             customerId: j.businessCustomerId,
             hint: [formatAddress(j.property), j.reference].filter(Boolean).join(' · '),
           }))}

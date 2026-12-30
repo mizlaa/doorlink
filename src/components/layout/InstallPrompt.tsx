@@ -14,7 +14,10 @@ function isIos(): boolean {
 }
 
 function isStandalone(): boolean {
-  return window.matchMedia('(display-mode: standalone)').matches || (window.navigator as unknown as { standalone?: boolean }).standalone === true
+  return (
+    window.matchMedia('(display-mode: standalone)').matches ||
+    (window.navigator as unknown as { standalone?: boolean }).standalone === true
+  )
 }
 
 function dismissed(): boolean {
@@ -75,7 +78,7 @@ export function InstallPrompt() {
   }
 
   return (
-    <div className="fixed inset-x-0 bottom-16 z-20 mx-auto flex max-w-sm items-center justify-between gap-3 rounded-xl border border-line bg-paper px-4 py-3 shadow-lg sm:bottom-4 sm:left-4 sm:right-auto sm:mx-0">
+    <div className="fixed inset-x-0 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] z-20 mx-auto flex max-w-sm items-center justify-between gap-3 rounded-xl border border-line bg-rail px-4 py-2 shadow-lg sm:bottom-4 sm:left-4 sm:right-auto sm:mx-0">
       {showIosHint ? (
         <p className="text-sm text-graphite">
           Install Doorlink: tap <span className="font-medium">Share</span>, then{' '}
@@ -87,7 +90,7 @@ export function InstallPrompt() {
           <button
             type="button"
             onClick={handleInstall}
-            className="shrink-0 rounded-full bg-signal px-3 py-1.5 text-sm font-medium text-paper hover:bg-signal-hover"
+            className="h-11 shrink-0 rounded bg-signal px-4 text-sm font-medium text-paper hover:bg-signal-hover"
           >
             Install
           </button>
@@ -97,7 +100,7 @@ export function InstallPrompt() {
         type="button"
         onClick={handleDismiss}
         aria-label="Dismiss"
-        className="shrink-0 text-zinc-deep hover:text-graphite"
+        className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded text-zinc-deep hover:text-graphite"
       >
         ✕
       </button>

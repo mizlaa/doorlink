@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/Button'
+import { ConfirmButton } from '@/components/ui/ConfirmButton'
 import { Field, Input, Select } from '@/components/ui/Field'
 import { keepValuesOnSubmit } from '@/lib/keep-form-values'
 import { addTimeOffAction, changeRoleAction, inviteMemberAction, removeMemberAction, removeTimeOffAction, type TeamState } from './actions'
@@ -32,7 +33,7 @@ export function InviteForm() {
           </Select>
         </Field>
       </div>
-      <p className="text-micro text-zinc-deep">Technicians see their own visits on Today. Office managers also see requests, the calendar, customers and invoices, but not settings or the team.</p>
+      <p className="text-micro text-zinc-deep">Technicians see their own visits. Office managers also see requests, customers and invoices.</p>
       <Button type="submit" disabled={pending}>
         {pending ? 'Adding…' : 'Add to team'}
       </Button>
@@ -43,21 +44,19 @@ export function InviteForm() {
 
 export function MemberControls({ id, role }: { id: string; role: string }) {
   const [roleState, roleAction, rolePending] = useActionState(changeRoleAction, {})
-  const [removeState, removeAction, removePending] = useActionState(removeMemberAction, {})
+  const [removeState, removeAction] = useActionState(removeMemberAction, {})
   return (
     <div className="flex flex-wrap items-center gap-2">
       <form action={roleAction} className="flex items-center gap-2">
         <input type="hidden" name="id" value={id} />
-        <Select name="role" defaultValue={role} aria-label="Role" className="h-9" onChange={(e) => e.currentTarget.form?.requestSubmit()} disabled={rolePending}>
+        <Select name="role" defaultValue={role} aria-label="Role" className="h-11" onChange={(e) => e.currentTarget.form?.requestSubmit()} disabled={rolePending}>
           <option value="TECHNICIAN">Technician</option>
           <option value="MANAGER">Office manager</option>
         </Select>
       </form>
       <form action={removeAction}>
         <input type="hidden" name="id" value={id} />
-        <Button type="submit" size="sm" variant="ghost" className="text-bad" disabled={removePending} onClick={(e) => { if (!confirm('Remove them from the team? Their upcoming visits will need a new technician.')) e.preventDefault() }}>
-          Remove
-        </Button>
+        <ConfirmButton label="Remove" question="Remove them? Their upcoming visits will need a new technician." pendingLabel="Removing…" />
       </form>
       <Result state={roleState.error ? roleState : removeState} />
     </div>
@@ -106,7 +105,7 @@ export function RemoveTimeOff({ id }: { id: string }) {
   return (
     <form action={action}>
       <input type="hidden" name="id" value={id} />
-      <Button type="submit" size="sm" variant="ghost" disabled={pending}>
+      <Button type="submit" variant="ghost" disabled={pending}>
         Remove
       </Button>
     </form>

@@ -1,14 +1,11 @@
+import { randomUUID } from 'node:crypto'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { getSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
-import { NoOrganizationError, requireInspectionScope } from '@/lib/inspections/scope'
+import { inspectionPage } from '@/app/inspections/gate'
 import { templatesForAsset } from '@/lib/inspections/load'
-import { RbacError } from '@/lib/rbac'
-import { tradeSubscriptionAccess } from '@/lib/trade-subscription'
-import { TradeSubscriptionPaywall } from '@/components/subscription/TradeSubscriptionPaywall'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Panel, PanelBody, PanelHeader } from '@/components/ui/Panel'
@@ -68,7 +65,7 @@ function PickList({
         <li key={item.id}>
           <Link
             href={hrefFor(item.id)}
-            className="flex min-h-[44px] items-center justify-between gap-3 rounded border border-line bg-paper px-4 py-3 text-sm hover:border-signal hover:bg-signal-tint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal"
+            className="flex min-h-[44px] items-center justify-between gap-3 rounded border border-line bg-rail px-4 py-3 text-sm hover:border-signal hover:bg-signal-tint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal"
           >
             <span className="min-w-0">
               <span className="block truncate font-medium text-graphite">{item.primary}</span>
@@ -91,35 +88,9 @@ export default async function NewInspectionPage({
 }: {
   searchParams: Promise<{ clientId?: string; siteId?: string; assetId?: string }>
 }) {
-  const session = await getSession()
-  if (!session) redirect('/sign-in')
-
-  const tradeAccess = await tradeSubscriptionAccess(session)
-  if (!tradeAccess.allowed) {
-    return (
-      <div className="mx-auto max-w-shell px-4 py-10">
-        <TradeSubscriptionPaywall />
-      </div>
-    )
-  }
-
-  let scope
-  try {
-    scope = requireInspectionScope(session, 'inspection:write')
-  } catch (error) {
-    if (error instanceof NoOrganizationError) {
-      return (
-        <div className="mx-auto max-w-2xl px-4 py-10">
-          <EmptyState
-            title="Inspections belong to a company"
-            description="Ask an owner to add you to one before starting an inspection."
-          />
-        </div>
-      )
-    }
-    if (error instanceof RbacError) redirect('/inspections')
-    throw error
-  }
+  const gate = await inspectionPage('write')
+  if (!gate.ok) return gate.screen
+  const { scope, session } = gate
 
   const { clientId, siteId, assetId } = await searchParams
 
@@ -152,6 +123,7 @@ export default async function NewInspectionPage({
                 assetId={asset.id}
                 templates={templates}
                 technicianName={session.name}
+                submissionKey={randomUUID()}
               />
             </PanelBody>
           </Panel>
@@ -200,7 +172,7 @@ export default async function NewInspectionPage({
               <h2 className="font-medium text-graphite">Add an asset</h2>
             </PanelHeader>
             <PanelBody>
-              <NewAssetForm clientId={site.client.id} siteId={site.id} />
+              <NewAssetForm siteId={site.id} submissionKey={randomUUID()} />
             </PanelBody>
           </Panel>
         </div>
@@ -245,7 +217,7 @@ export default async function NewInspectionPage({
               <h2 className="font-medium text-graphite">Add a site</h2>
             </PanelHeader>
             <PanelBody>
-              <NewSiteForm clientId={client.id} />
+              <NewSiteForm clientId={client.id} submissionKey={randomUUID()} />
             </PanelBody>
           </Panel>
         </div>
@@ -285,7 +257,7 @@ export default async function NewInspectionPage({
             <h2 className="font-medium text-graphite">Add a customer</h2>
           </PanelHeader>
           <PanelBody>
-            <NewClientForm />
+            <NewClientForm submissionKey={randomUUID()} />
           </PanelBody>
         </Panel>
       </div>
@@ -294,7 +266,7 @@ export default async function NewInspectionPage({
     if (!isDatabaseUnreachable(error)) throw error
     return (
       <div className="mx-auto max-w-2xl px-4 py-10">
-        <NotConnected feature="Inspections" reason="Can't reach the database right now." />
+        <NotConnected feature="Inspections" />
       </div>
     )
   }

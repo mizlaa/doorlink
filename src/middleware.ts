@@ -1,7 +1,9 @@
 import { type NextRequest } from 'next/server'
+import { rememberPath } from '@/lib/current-path'
 import { updateSession } from '@/lib/supabase/middleware'
 
 export async function middleware(request: NextRequest) {
+  rememberPath(request)
   return updateSession(request)
 }
 

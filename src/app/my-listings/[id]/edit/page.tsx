@@ -1,16 +1,21 @@
-import { notFound, redirect } from 'next/navigation'
+import type { Metadata } from 'next'
+import { notFound } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { ListingForm } from '../../ListingForm'
+import { PageHeader } from '@/components/business/ui'
+
+export const metadata: Metadata = { title: 'Edit listing' }
 
 type PageProps = { params: Promise<{ id: string }> }
 
 export default async function EditListingPage({ params }: PageProps) {
   const { id } = await params
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
   const { userId, organizationId } = session
 
   let listing, models
@@ -21,7 +26,7 @@ export default async function EditListingPage({ params }: PageProps) {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="The catalogue database" reason="Can't load this listing right now." />
+    return <NotConnected feature="Your listings" reason="Can't load this listing right now." />
   }
 
   // Not found rather than a permission error — nobody should be able to
@@ -38,7 +43,7 @@ export default async function EditListingPage({ params }: PageProps) {
 
   return (
     <div>
-      <h2 className="mb-4 text-lg font-semibold text-graphite">Edit listing</h2>
+      <PageHeader title="Edit listing" back={{ href: '/my-listings', label: 'My listings' }} />
       <ListingForm listing={listing} models={options} />
     </div>
   )

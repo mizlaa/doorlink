@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { JobStatus, TransactionStatus } from '@prisma/client'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { can } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
@@ -14,13 +15,14 @@ import { NotConnected } from '@/components/ui/NotConnected'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Panel, PanelBody } from '@/components/ui/Panel'
 import { Badge } from '@/components/ui/Badge'
-import { JOB_STATUS_LABELS, JOB_STATUS_TONE, LEAD_STATUS_LABELS, LEAD_STATUS_TONE } from '@/lib/labels'
+import { JobStatusBadge } from '@/components/jobs/JobStatusBadge'
+import { LEAD_STATUS_LABELS, LEAD_STATUS_TONE } from '@/lib/labels'
 
 export const metadata: Metadata = { title: 'Marketplace' }
 
 export default async function AdminMarketplacePage() {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
   if (!can(session.role, 'lead:write:any')) redirect('/admin')
 
   let data
@@ -95,7 +97,7 @@ export default async function AdminMarketplacePage() {
     }
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="Marketplace admin" reason="Can't reach the database right now." />
+    return <NotConnected feature="Marketplace admin" />
   }
 
   const stats = [
@@ -108,7 +110,7 @@ export default async function AdminMarketplacePage() {
   return (
     <div className="flex flex-col gap-10">
       <section>
-        <h2 className="text-lg font-semibold text-graphite">Marketplace</h2>
+        <h1 className="text-2xl font-semibold tracking-tight text-graphite">Marketplace</h1>
         <p className="mt-1 max-w-prose text-sm text-graphite-soft">
           Commission is currently {formatCommissionRate(data.commissionBps)}.{' '}
           <Link href="/admin/settings" className="font-medium text-signal hover:text-signal-hover">
@@ -198,7 +200,7 @@ export default async function AdminMarketplacePage() {
                 <li key={job.id}>
                   <Link
                     href={`/jobs/${job.id}`}
-                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-paper px-4 py-3 text-sm transition-colors hover:border-signal"
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-lg border border-line bg-rail px-4 py-3 text-sm transition-colors hover:border-signal"
                   >
                     <span className="min-w-0">
                       <span className="font-medium text-graphite">
@@ -216,7 +218,7 @@ export default async function AdminMarketplacePage() {
                           fee {formatMoney(job.transactions[0].commissionCents, job.transactions[0].currency)}
                         </span>
                       )}
-                      <Badge tone={JOB_STATUS_TONE[job.status]}>{JOB_STATUS_LABELS[job.status]}</Badge>
+                      <JobStatusBadge status={job.status} viewer="admin" />
                     </span>
                   </Link>
                 </li>
@@ -236,7 +238,7 @@ export default async function AdminMarketplacePage() {
               {data.recentLeads.map((lead) => (
                 <li
                   key={lead.id}
-                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-paper px-4 py-3 text-sm"
+                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-lg border border-line bg-rail px-4 py-3 text-sm"
                 >
                   <span className="min-w-0">
                     <span className="font-medium text-graphite">{lead.title ?? lead.message.slice(0, 60)}</span>

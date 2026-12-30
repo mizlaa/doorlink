@@ -4,7 +4,7 @@ import { limitFor, tooManyMessage } from '@/lib/rate-limit'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { getSession, type Session } from '@/lib/auth'
-import { parseSpec, type DoorSpec } from '@/lib/configurator/options'
+import { parseDesign, type Design } from '@/lib/configurator/design'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { RbacError, requirePermission } from '@/lib/rbac'
 import { isAuPostcode } from '@/lib/australia'
@@ -43,9 +43,9 @@ export async function compareQuotesAction(_prev: CompareState, formData: FormDat
     throw error
   }
 
-  let spec: DoorSpec
+  let spec: Design
   try {
-    spec = parseSpec(JSON.parse(String(formData.get('spec') ?? '')))
+    spec = parseDesign(JSON.parse(String(formData.get('spec') ?? '')))
   } catch {
     return { error: 'The design could not be read. Go back to Design and try again.' }
   }
@@ -75,7 +75,7 @@ export async function compareQuotesAction(_prev: CompareState, formData: FormDat
       accessories,
     })
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t get prices just now. Please try again in a few minutes.' }
     throw error
   }
   redirect(`/compare/${reference}`)

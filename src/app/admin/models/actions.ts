@@ -5,13 +5,15 @@ import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { DataSource, Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { getSession } from '@/lib/auth'
-import { requirePermission, RbacError } from '@/lib/rbac'
+import { requireAdmin } from '@/lib/admin-access'
+import { mayEditBrand, OTHER_BRAND_MESSAGE, requireCatalogueEditor, sourceLabelFor } from '@/lib/catalogue-access'
+import { RbacError } from '@/lib/rbac'
 import { isDatabaseUnreachable, isRecordNotFound } from '@/lib/db-errors'
 import { slugify } from '@/lib/slug'
-import { requireTradeSubscription, isTradeSubscriptionRequiredError } from '@/lib/trade-subscription'
 
 export type ModelFormState = { error?: string }
+
+type CatalogueEditor = Awaited<ReturnType<typeof requireCatalogueEditor>>
 
 const DATA_SOURCES = ['DEMO', 'MANUFACTURER_VERIFIED', 'ADMIN_VERIFIED', 'COMMUNITY_SUBMITTED', 'IMPORTED'] as const
 
@@ -23,20 +25,11 @@ const modelSchema = z.object({
   modelCode: z.string().trim().min(1, 'Enter a model code.'),
   slug: z.string().trim().optional(),
   summary: z.string().trim().optional(),
-  dataSource: z.enum(DATA_SOURCES),
+  // Only offered to admins; lib/catalogue-access.ts decides the label for everyone else.
+  dataSource: z.enum(DATA_SOURCES).optional(),
 })
 
-async function assertCanManageCatalogue() {
-  const session = await getSession()
-  const allowed = requirePermission(session, 'catalogue:write')
-  try {
-    await requireTradeSubscription(allowed)
-  } catch (error) {
-    if (isTradeSubscriptionRequiredError(error)) throw new RbacError(error.message, 403)
-    throw error
-  }
-  return allowed
-}
+const requestedSource = (value: (typeof DATA_SOURCES)[number] | undefined) => (value ? DataSource[value] : null)
 
 function readForm(formData: FormData) {
   return modelSchema.safeParse({
@@ -47,7 +40,7 @@ function readForm(formData: FormData) {
     modelCode: formData.get('modelCode'),
     slug: formData.get('slug') || undefined,
     summary: formData.get('summary') || undefined,
-    dataSource: formData.get('dataSource'),
+    dataSource: formData.get('dataSource') || undefined,
   })
 }
 
@@ -63,8 +56,9 @@ async function validateProductLine(manufacturerId: string, productLineId: string
 }
 
 export async function createModelAction(_prevState: ModelFormState, formData: FormData): Promise<ModelFormState> {
+  let editor: CatalogueEditor
   try {
-    await assertCanManageCatalogue()
+    editor = await requireCatalogueEditor()
   } catch (error) {
     if (error instanceof RbacError) return { error: error.message }
     throw error
@@ -75,6 +69,7 @@ export async function createModelAction(_prevState: ModelFormState, formData: Fo
     return { error: parsed.error.issues[0]?.message ?? 'Check the form and try again.' }
   }
   const { manufacturerId, categoryId, productLineId, name, modelCode, summary, dataSource } = parsed.data
+  if (!mayEditBrand(editor, manufacturerId)) return { error: OTHER_BRAND_MESSAGE }
 
   try {
     const productLineError = await validateProductLine(manufacturerId, productLineId)
@@ -102,11 +97,11 @@ export async function createModelAction(_prevState: ModelFormState, formData: Fo
         modelCode,
         slug,
         summary: summary || null,
-        dataSource: DataSource[dataSource],
+        dataSource: sourceLabelFor(editor, requestedSource(dataSource)),
       },
     })
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'The catalogue database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -119,8 +114,9 @@ export async function updateModelAction(
   _prevState: ModelFormState,
   formData: FormData
 ): Promise<ModelFormState> {
+  let editor: CatalogueEditor
   try {
-    await assertCanManageCatalogue()
+    editor = await requireCatalogueEditor()
   } catch (error) {
     if (error instanceof RbacError) return { error: error.message }
     throw error
@@ -131,8 +127,15 @@ export async function updateModelAction(
     return { error: parsed.error.issues[0]?.message ?? 'Check the form and try again.' }
   }
   const { manufacturerId, categoryId, productLineId, name, modelCode, summary, dataSource } = parsed.data
+  if (!mayEditBrand(editor, manufacturerId)) return { error: OTHER_BRAND_MESSAGE }
 
   try {
+    // Checked on the product as it stands, not only on the brand chosen in
+    // the form: otherwise anyone could move another brand's product into theirs.
+    const current = await prisma.model.findUnique({ where: { id }, select: { manufacturerId: true, dataSource: true } })
+    if (!current) return { error: 'This model no longer exists.' }
+    if (!mayEditBrand(editor, current.manufacturerId)) return { error: OTHER_BRAND_MESSAGE }
+
     const productLineError = await validateProductLine(manufacturerId, productLineId)
     if (productLineError) return { error: productLineError }
 
@@ -159,12 +162,12 @@ export async function updateModelAction(
         modelCode,
         slug,
         summary: summary || null,
-        dataSource: DataSource[dataSource],
+        dataSource: sourceLabelFor(editor, requestedSource(dataSource), current.dataSource),
       },
     })
   } catch (error) {
     if (isRecordNotFound(error)) return { error: 'This model no longer exists.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The catalogue database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -174,7 +177,8 @@ export async function updateModelAction(
 
 export async function deleteModelAction(_prevState: ModelFormState, formData: FormData): Promise<ModelFormState> {
   try {
-    await assertCanManageCatalogue()
+    // Deleting takes the linked manuals and specs with it, so it stays with admins.
+    await requireAdmin()
   } catch (error) {
     if (error instanceof RbacError) return { error: error.message }
     throw error
@@ -190,7 +194,7 @@ export async function deleteModelAction(_prevState: ModelFormState, formData: Fo
       return { error: 'Cannot delete: this model still has active listings. Remove or reassign them first.' }
     }
     if (isRecordNotFound(error)) return { error: 'This model no longer exists.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The catalogue database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 

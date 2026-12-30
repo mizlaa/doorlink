@@ -1,11 +1,14 @@
 'use client'
 
 import { useRef } from 'react'
-import type { GateLook } from './GateScene'
+import { leafPosition } from '@/lib/motion/leaves'
+import type { GateLook } from '@/components/three-v2/GateScene'
 
 interface GatePreviewFallbackProps {
   look: GateLook
   isOpen: boolean
+  /** 0–1 when something else is driving it; otherwise it glides between open and closed. */
+  progress?: number
   onToggle: () => void
 }
 
@@ -116,8 +119,10 @@ function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value))
 }
 
-export function GatePreviewFallback({ look, isOpen, onToggle }: GatePreviewFallbackProps) {
+export function GatePreviewFallback({ look, isOpen, progress, onToggle }: GatePreviewFallbackProps) {
   const pointerStart = useRef<number | null>(null)
+  const travel = progress ?? (isOpen ? 1 : 0)
+  const transition = progress === undefined ? 'transform 650ms cubic-bezier(0.22, 0.7, 0.22, 1)' : 'none'
   const isShutter = look.kind === 'shutter' || look.kind === 'shop'
   const isFence = look.kind === 'fence'
   const gateWidth = isFence ? 570 : look.kind === 'pedestrian' ? 245 : clamp(look.widthM * 112, 300, 530)
@@ -209,8 +214,8 @@ export function GatePreviewFallback({ look, isOpen, onToggle }: GatePreviewFallb
             )}
             <g
               style={{
-                transform: isOpen ? `translateY(-${openingHeight * 0.78}px)` : 'translateY(0)',
-                transition: 'transform 650ms cubic-bezier(0.22, 0.7, 0.22, 1)',
+                transform: `translateY(-${openingHeight * 0.92 * travel}px)`,
+                transition,
               }}
             >
               <rect x={openingX} y={openingY} width={openingWidth} height={openingHeight} fill={look.color} />
@@ -275,8 +280,8 @@ export function GatePreviewFallback({ look, isOpen, onToggle }: GatePreviewFallb
                 {look.kind === 'sliding' ? (
                   <g
                     style={{
-                      transform: isOpen ? `translateX(-${gateWidth * 0.72}px)` : 'translateX(0)',
-                      transition: 'transform 650ms cubic-bezier(0.22, 0.7, 0.22, 1)',
+                      transform: `translateX(${(look.slidesLeft ? -1 : 1) * gateWidth * 0.95 * travel}px)`,
+                      transition,
                     }}
                   >
                     <GateLeaf x={gateX} y={gateY} width={gateWidth} height={gateHeight} look={look} />
@@ -284,15 +289,17 @@ export function GatePreviewFallback({ look, isOpen, onToggle }: GatePreviewFallb
                 ) : (
                   Array.from({ length: leafCount }, (_, index) => {
                     const x = gateX + index * leafWidth
-                    const rotation = isOpen ? (index === 0 ? -38 : 38) : 0
+                    const turned = leafCount === 2 ? leafPosition(travel, index === 0 ? 'first' : 'second') : travel
+                    // Seen from the front, an opening leaf foreshortens towards its hinge.
+                    const foreshortened = Math.max(0.06, Math.cos((turned * Math.PI) / 2))
                     return (
                       <g
                         key={index}
                         style={{
-                          transform: `rotate(${rotation}deg)`,
+                          transform: `scaleX(${foreshortened})`,
                           transformBox: 'fill-box',
                           transformOrigin: index === 0 ? 'left bottom' : 'right bottom',
-                          transition: 'transform 650ms cubic-bezier(0.22, 0.7, 0.22, 1)',
+                          transition,
                         }}
                       >
                         <GateLeaf x={x} y={gateY} width={leafWidth} height={gateHeight} look={look} />

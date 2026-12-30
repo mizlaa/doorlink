@@ -1,15 +1,20 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { after } from 'next/server'
 import { z } from 'zod'
 import { LeadStatus, NotificationType, QuoteStatus } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getSession, type Session } from '@/lib/auth'
 import { can, requireSession, RbacError } from '@/lib/rbac'
 import { isDatabaseUnreachable, isRecordNotFound } from '@/lib/db-errors'
+import { emailConfigured, sendEmail } from '@/lib/email'
+import { guestQuoteEmail } from '@/lib/requests/guest-quote'
+import { quoterProfile, quotingProblem } from '@/lib/business/quoting'
 import { isQuotable } from '@/lib/marketplace'
 import { formatMoney, toMinorUnits } from '@/lib/money'
 import { notify } from '@/lib/notifications'
+import { parseCalendarDate } from '@/lib/timezone'
 import { requireTradeSubscription, isTradeSubscriptionRequiredError } from '@/lib/trade-subscription'
 
 export type QuoteFormState = { error?: string; ok?: boolean }
@@ -25,10 +30,14 @@ async function requireQuoter(): Promise<Session> {
 
 const quoteSchema = z.object({
   leadId: z.string().trim().min(1),
-  amount: z.coerce.number().positive('Enter a quote amount greater than zero.'),
-  message: z.string().trim().min(10, 'Tell the customer what your quote covers (at least 10 characters).'),
-  estimatedDurationMinutes: z.coerce.number().int().positive().optional(),
-  availableFrom: z.string().trim().optional(),
+  amount: z.coerce.number().positive('Enter your full price.').max(1_000_000, 'Quotes can be up to $1,000,000.'),
+  message: z.string().trim().min(10, 'Tell the customer what your quote covers (at least 10 characters).').max(4000, 'Keep the message under 4,000 characters.'),
+  estimatedDurationMinutes: z.coerce.number().int().positive().max(100_000).optional(),
+  availableFrom: z
+    .string()
+    .optional()
+    .transform((value) => (value ? parseCalendarDate(value) : undefined))
+    .refine((value) => value !== null, 'Pick a valid date you could attend from.'),
 })
 
 export async function submitQuoteAction(
@@ -60,6 +69,8 @@ export async function submitQuoteAction(
   }
 
   try {
+    const problem = quotingProblem((await quoterProfile(session.userId))?.status ?? null)
+    if (problem) return { error: `${problem.title}. ${problem.body}` }
     const lead = await prisma.lead.findUnique({ where: { id: parsed.data.leadId } })
     if (!lead) return { error: 'Request not found.' }
     if (!isQuotable(lead.status)) return { error: 'This request is no longer accepting quotes.' }
@@ -71,13 +82,14 @@ export async function submitQuoteAction(
     // the schema. Re-submitting updates the existing quote rather than
     // erroring — a technician revising their price is normal, and
     // stacking duplicates would make the customer's comparison useless.
+    const revised = await prisma.quote.count({ where: { leadId: lead.id, workerId: session.userId } })
     await prisma.quote.upsert({
       where: { leadId_workerId: { leadId: lead.id, workerId: session.userId } },
       update: {
         amountCents: toMinorUnits(parsed.data.amount),
         message: parsed.data.message,
         estimatedDurationMinutes: parsed.data.estimatedDurationMinutes ?? null,
-        availableFrom: parsed.data.availableFrom ? new Date(parsed.data.availableFrom) : null,
+        availableFrom: parsed.data.availableFrom ?? null,
         status: QuoteStatus.PENDING,
       },
       create: {
@@ -86,7 +98,7 @@ export async function submitQuoteAction(
         amountCents: toMinorUnits(parsed.data.amount),
         message: parsed.data.message,
         estimatedDurationMinutes: parsed.data.estimatedDurationMinutes ?? null,
-        availableFrom: parsed.data.availableFrom ? new Date(parsed.data.availableFrom) : null,
+        availableFrom: parsed.data.availableFrom ?? null,
       },
     })
 
@@ -105,10 +117,14 @@ export async function submitQuoteAction(
         body: `${session.name} quoted ${formatMoney(toMinorUnits(parsed.data.amount))} on "${lead.title ?? lead.reference}".`,
         href: `/my-requests/${lead.id}`,
       })
+    } else if (!revised && emailConfigured()) {
+      // Posted without an account, so there is nobody to notify inside
+      // Doorlink. One email per business, however often it changes its price.
+      after(() => sendEmail(guestQuoteEmail(lead)))
     }
   } catch (error) {
     if (isRecordNotFound(error)) return { error: 'Request not found.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -146,7 +162,7 @@ export async function withdrawQuoteAction(
     })
   } catch (error) {
     if (isRecordNotFound(error)) return { error: 'Quote not found.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 

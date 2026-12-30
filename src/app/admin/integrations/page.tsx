@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { can } from '@/lib/rbac'
 import { Badge } from '@/components/ui/Badge'
 import { missingVariables, PROVIDERS } from '@/lib/provider-checks'
@@ -16,7 +17,7 @@ export const dynamic = 'force-dynamic'
  */
 export default async function IntegrationsPage() {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
   if (!can(session.role, 'admin:settings')) redirect('/admin')
   const site = (process.env.NEXT_PUBLIC_SITE_URL ?? '').replace(/\/$/, '')
   const httpsSite = site.startsWith('https://')

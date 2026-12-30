@@ -3,9 +3,8 @@
 import { revalidatePath } from 'next/cache'
 import { NotificationType } from '@prisma/client'
 import { z } from 'zod'
-import { getSession } from '@/lib/auth'
+import { requireAdminOrRedirect } from '@/lib/admin-access'
 import { prisma } from '@/lib/prisma'
-import { requirePermission } from '@/lib/rbac'
 import { decodeBusinessKey } from '@/lib/pricing/business'
 import { notifyBusiness } from '@/lib/pricing/notify'
 
@@ -21,7 +20,7 @@ const schema = z.object({
  * comparisons and cannot take new bookings; its existing jobs carry on.
  */
 export async function setBusinessStatusAction(formData: FormData): Promise<void> {
-  const session = requirePermission(await getSession(), 'admin:settings')
+  const session = await requireAdminOrRedirect('/admin/businesses')
   const parsed = schema.safeParse({
     businessKey: formData.get('businessKey'),
     status: formData.get('status'),
