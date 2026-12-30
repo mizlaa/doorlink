@@ -30,6 +30,8 @@ Cost: about US$45 a month plus usage, and about US$10 more for a practice databa
 
 **Why these two:** the app runs on them without a rewrite, both have Sydney servers, GitHub previews are built in, and it is two bills to manage.
 
+The live site holds only test data, so the new one starts with a clean database. Brands, models and manuals are loaded from the code.
+
 ## Safety
 
 - Nothing goes live by itself. A person presses Promote.

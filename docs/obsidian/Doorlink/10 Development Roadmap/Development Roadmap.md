@@ -11,13 +11,13 @@ Back to [[Doorlink]].
 ## Needs the owner
 
 - [ ] Approve hosting and connect the accounts in [[GitHub and Deployment]]
-- [ ] Reconnect Replit so its files and data can be compared with GitHub
+- [x] Compare Replit with GitHub: no unsaved changes, and the code checked matches
 - [ ] Give the operator's details and see a solicitor. See [[Legal Documentation]]
 - [ ] Make the GitHub repository private
 
 ## Before launch
 
-- [ ] Practise the move on a staging database, then do it for real
+- [ ] Move with the short way in [docs/MIGRATION.md](https://github.com/mizlaa/doorlink/blob/main/docs/MIGRATION.md): a clean database, no copying
 - [ ] Test real payments, emails and texts
 - [ ] Decide what to do about deposit limits
 - [ ] Approve genuine businesses that are still pending, or they can't quote

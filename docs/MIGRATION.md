@@ -54,6 +54,62 @@ charging as they do now. For a few weeks you will pay for Replit as well.
 Type every key into the service's own settings page. Never send one in a chat
 or email.
 
+## The short way: start clean
+
+**This is the way to use.** On 31 December 2026 the owner confirmed the live
+site holds only test data, so there is nothing to copy. The new site gets a
+new, empty database, and the old site is left exactly as it is.
+
+If a real customer, booking or payment turns up on the old site first, stop
+and use the full way: every step below, including the copy.
+
+1. Do **step 0** (merge the work).
+2. Make a **new** Supabase project in Sydney (`ap-southeast-2`) called
+   `doorlink`, on Pro. In it, make a private bucket called
+   `doorlink-documents` with a 25 MB limit, then do **part B of step 1**
+   straight away. There is no need to wait for switch day or to check the old
+   project's region: the old site keeps using the old project.
+3. Fill the empty database. In the Replit Shell, or a GitHub Codespace, on the
+   latest `main` (`npm install` first). Pulling the code into Replit is fine.
+   Publishing it there is not.
+
+   Run this first line by itself. Then paste the new project's Session pooler
+   address (Supabase → Connect, port 5432) and press Enter. Nothing shows:
+
+   ```bash
+   read -rs NEW_DB
+   ```
+
+   Then:
+
+   ```bash
+   export DATABASE_URL="$NEW_DB" DIRECT_URL="$NEW_DB"
+   npm run db:deploy        # tables, rules, row security, services and plans
+   npm run manuals:import   # brands, models, motors and manuals
+   npm run db:check         # must say "No difference detected." and "All 6 database rules are in place."
+   unset NEW_DB DATABASE_URL DIRECT_URL
+   ```
+
+   Never run `npm run db:seed` here: it adds demo accounts.
+4. Do **step 2** (Vercel), with these changes: use the new project for
+   Production, make new values for `AUTH_SECRET` and `MFA_ENCRYPTION_KEY`
+   instead of copying them, and add the Resend keys now. Skip Preview for now,
+   or make `doorlink-staging` for it later.
+5. **Skip step 3.** There is nothing to copy.
+6. Try the site on its Vercel address. Until your domain points there, set the
+   Production `NEXT_PUBLIC_SITE_URL` and Supabase's Site URL and redirect
+   address to the Vercel address, so emailed links work. Redeploy after any
+   change to the settings.
+7. Register your own account, then make it the admin (**step 4**). Set up your
+   business again.
+8. When you are happy, add your domain in Vercel, change those three addresses
+   to it, add the live Stripe and Twilio keys and the webhooks
+   (`OPERATIONS.md` section 3), redeploy, and promote. Then work through
+   "Check the new site", leaving out the lines about old jobs and invoices.
+
+Going back is simple too: point the domain at Replit again. Replit can be
+turned off once you say so.
+
 ## Step 0. Merge this work
 
 Everything below needs the new code on `main`. The old code there has no

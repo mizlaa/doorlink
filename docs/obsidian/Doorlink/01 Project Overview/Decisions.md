@@ -10,6 +10,7 @@ Back to [[Project Overview]]. Newest first. Add a line when something is decided
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 31 Dec 2026 | Start the new site with a clean database | The live site holds only test data, so there is nothing to copy |
 | 30 Dec 2026 | "GOLING" is Doorlink; name and brand stay | It is the only app that matches the brief |
 | 30 Dec 2026 | Move to Vercel and Supabase in Sydney, but only after sign-off | The code runs there unchanged, customers are here, two bills instead of many |
 | 30 Dec 2026 | Replit stays live until the new site passes and the owner approves | No customer should notice the move |
