@@ -20,6 +20,7 @@ Back to [[Doorlink]].
 
 1. The customer designs a product and picks an area.
 2. Doorlink shows prices from approved businesses that cover the postcode and sell the product.
+   Or they ask for a free measure, and the business sends a price after the visit.
 3. The customer books. The business confirms, or sets the final price for an estimate.
 4. The customer accepts the price and pays online, or pays the business directly.
 5. The business books a visit, does the work and sends updates and an invoice.

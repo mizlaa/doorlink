@@ -28,6 +28,10 @@ Back to [[Doorlink]]. People see this at `/legal`.
 
 Each has a version, a start date, a review date and a history. The words of a published version never change, because people have agreed to them. The server records who agreed to which version, and when.
 
+Provider terms are at version 0.2, which adds that a measure visit is free. Version 0.1 is kept word for word.
+
+Anyone can send a privacy request, complaint or safety report at `/support/contact`, without an account.
+
 ## Before launch
 
 - [ ] Fill in the operator's legal name, ABN, address, email and phone in [src/lib/legal/operator.ts](https://github.com/mizlaa/doorlink/blob/main/src/lib/legal/operator.ts)
@@ -39,7 +43,7 @@ Each has a version, a start date, a review date and a history. The words of a pu
 
 1. **Deposits.** Several states cap them. The app lets a business ask for 10% to 100%.
 2. **Cooling-off.** A sale made after a home measure may carry a 10 business day cooling-off period.
-3. **Fees.** Should customers be told Doorlink takes a fee, and that some businesses may pay none?
+3. **Fees.** Customers are now told that Doorlink may get a fee from the business, without the rate. Is that enough, and should they know some businesses pay none?
 4. **Direct payments.** The fee on them is recorded, but there is no way to collect it.
 5. **Privacy.** There is no set time for keeping records, and people can't delete their own account yet.
 

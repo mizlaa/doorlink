@@ -11,6 +11,8 @@ Back to [[Doorlink]]. People see this at `/rules`. The data is [data/regulations
 > [!warning] A guide, not advice
 > All records were read from search extracts of official pages on 30 December 2026, then checked by a second reviewer. The pages could not be opened from the build environment. Read each source before relying on it.
 
+The page has a home view and a business view. Each rule has a plain summary, with the detail behind "Read more". The register is version 2026.12.2 and holds 176 records.
+
 ## By place
 
 - [[Rules National]]
@@ -39,6 +41,10 @@ The full text of Australian Standards such as AS/NZS 60335.2.95, 60335.2.103 and
 - Shutters in planning rules: only NSW lane doors and Victorian heritage areas.
 - Pool barrier records for SA, TAS, ACT and NT.
 - Councils: only a few examples. Always ask the local council.
+
+## Check first
+
+- [ ] Wind rating for garage doors: open NCC 2022 Housing Provisions clause 2.2.4(q). The register says regions C and D, with region B as WA's own rule
 
 ## Keep it current
 

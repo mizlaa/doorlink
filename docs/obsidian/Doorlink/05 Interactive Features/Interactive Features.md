@@ -36,7 +36,10 @@ How it is built: one drive, [src/lib/motion/drive.ts](https://github.com/mizlaa/
 
 - Quality steps down by itself on slower devices.
 - Without 3D support, people see a drawing moved by the same drive.
-- 2D shows a flat front view with sizes.
+- 2D shows a flat front view. Gates, fences and shutters carry size lines.
+- The picture stops drawing when nothing moves, to save battery.
+- Motors, tracks and arms are generic drawings, not any maker's measurements.
+- On screen, black looks a little lighter than the real paint and white a little darker.
 
 ## Other tools
 

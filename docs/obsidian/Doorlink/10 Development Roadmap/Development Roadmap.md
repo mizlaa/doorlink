@@ -20,6 +20,8 @@ Back to [[Doorlink]].
 - [ ] Practise the move on a staging database, then do it for real
 - [ ] Test real payments, emails and texts
 - [ ] Decide what to do about deposit limits
+- [ ] Approve genuine businesses that are still pending, or they can't quote
+- [ ] Ask businesses to answer the GST question. Until they do, their "plus GST" prices are hidden
 - [ ] Load real garage door openers with their published ratings
 - [ ] Read every rule on its source page. See [[Legislation and Compliance]]
 
@@ -31,6 +33,8 @@ Back to [[Doorlink]].
 - [ ] Error tracking and an uptime check on `/api/health`
 - [ ] Clean up uploads that were started and never finished
 - [ ] Remove Replit's files 14 days after the switch
+- [ ] Pick the number of door sections from the door height for new designs
+- [ ] Update a visit in the calendar when work starts
 - [ ] Remove old 3D code that nothing uses
 
 ## Ideas, not promises

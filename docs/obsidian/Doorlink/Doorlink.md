@@ -18,6 +18,8 @@ Doorlink helps Australians design a garage door, gate, fence or shutter, compare
 | Planned home | Vercel and Supabase, both in Sydney |
 | Working branch | `claude/wizardly-ride-givtrj` |
 
+Links to code open the `main` branch. Some won't work until the working branch is merged.
+
 ## Sections
 
 1. [[Project Overview]]

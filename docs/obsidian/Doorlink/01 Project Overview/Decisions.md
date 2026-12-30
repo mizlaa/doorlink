@@ -15,6 +15,9 @@ Back to [[Project Overview]]. Newest first. Add a line when something is decided
 | 30 Dec 2026 | Replit stays live until the new site passes and the owner approves | No customer should notice the move |
 | 30 Dec 2026 | Rules live in a data file, not in code | A law change should not need a developer |
 | 30 Dec 2026 | Legal documents stay drafts until a solicitor has checked them | They bind real people |
+| 30 Dec 2026 | Only approved businesses can quote, be hired or accept a measure | The provider terms promise that check |
+| 30 Dec 2026 | A business not registered for GST shows one full price | It can't charge GST |
+| 30 Dec 2026 | Sliding gate direction is stated from inside the property | It matches the picture and how installers describe it |
 | 30 Dec 2026 | One simulated drive moves every product | Buttons, picture and status can't disagree |
 | Earlier | The designer uses the official Doorlink logo; invoices and calendars use the business's own logo | The customer is dealing with that business |
 | Earlier | The company logo is a watermark on every invoice page | Asked for by the owner |
