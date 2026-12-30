@@ -107,7 +107,7 @@ export default async function PricingPage({ searchParams }: PageProps) {
                     return (
                       <li
                         key={rule.id}
-                        className={`rounded-lg border border-line bg-paper p-4 ${rule.active ? '' : 'opacity-60'}`}
+                        className={`rounded-lg border border-line bg-rail p-4 ${rule.active ? '' : 'opacity-60'}`}
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="min-w-0">
@@ -187,7 +187,7 @@ export default async function PricingPage({ searchParams }: PageProps) {
 
       <section
         aria-labelledby="add-heading"
-        className="rounded-lg border border-line bg-paper p-5 shadow-panel lg:sticky lg:top-6 lg:self-start"
+        className="rounded-lg border border-line bg-rail p-5 shadow-panel lg:sticky lg:top-6 lg:self-start"
       >
         <h2 id="add-heading" className="mb-4 text-sm font-medium text-graphite">
           Add a price

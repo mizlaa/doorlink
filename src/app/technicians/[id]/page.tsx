@@ -127,7 +127,7 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
                 {profile.services.map((service) => (
                   <li
                     key={service.id}
-                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-paper px-4 py-3"
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-rail px-4 py-3"
                   >
                     <span className="text-sm font-medium text-graphite">{service.category.name}</span>
                     <span className="text-sm text-zinc-deep">
@@ -149,7 +149,7 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
               </h2>
               <ul className="flex flex-col gap-2">
                 {profile.certifications.map((cert) => (
-                  <li key={cert.id} className="rounded-md border border-line bg-paper px-4 py-3">
+                  <li key={cert.id} className="rounded-md border border-line bg-rail px-4 py-3">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                       <span className="text-sm font-medium text-graphite">{cert.name}</span>
                       {/* Two badges that mean genuinely different things:
@@ -192,7 +192,7 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
             ) : (
               <ul className="flex flex-col gap-3">
                 {reviews.map((review) => (
-                  <li key={review.id} className="rounded-md border border-line bg-paper p-4">
+                  <li key={review.id} className="rounded-md border border-line bg-rail p-4">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                       <span className="text-sm font-medium text-graphite">
                         <span aria-hidden="true">{'★'.repeat(review.rating)}</span>
@@ -225,7 +225,7 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
         </div>
 
         <aside className="lg:w-72 lg:shrink-0">
-          <dl className="rounded-md border border-line bg-paper p-4 text-sm">
+          <dl className="rounded-md border border-line bg-rail p-4 text-sm">
             <Row
               label="Rating"
               value={
@@ -251,7 +251,7 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
                 {profile.serviceAreas.map((area) => (
                   <li
                     key={area.id}
-                    className="rounded border border-line bg-paper px-2 py-1 font-code text-micro text-graphite"
+                    className="rounded border border-line bg-rail px-2 py-1 font-code text-micro text-graphite"
                   >
                     {[area.suburb, area.postcode].filter(Boolean).join(' ')}
                   </li>

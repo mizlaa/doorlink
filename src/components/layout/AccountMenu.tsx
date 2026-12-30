@@ -78,7 +78,7 @@ export function AccountMenu({
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.14, ease: 'easeOut' }}
             role="menu"
-            className="absolute right-0 top-full z-30 mt-2 w-56 origin-top-right rounded-lg border border-line bg-paper py-1.5 shadow-lg"
+            className="absolute right-0 top-full z-30 mt-2 w-56 origin-top-right rounded-lg border border-line bg-rail py-1.5 shadow-lg"
           >
             {links.map((link) => (
               <Link

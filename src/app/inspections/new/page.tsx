@@ -68,7 +68,7 @@ function PickList({
         <li key={item.id}>
           <Link
             href={hrefFor(item.id)}
-            className="flex min-h-[44px] items-center justify-between gap-3 rounded border border-line bg-paper px-4 py-3 text-sm hover:border-signal hover:bg-signal-tint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal"
+            className="flex min-h-[44px] items-center justify-between gap-3 rounded border border-line bg-rail px-4 py-3 text-sm hover:border-signal hover:bg-signal-tint focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal"
           >
             <span className="min-w-0">
               <span className="block truncate font-medium text-graphite">{item.primary}</span>

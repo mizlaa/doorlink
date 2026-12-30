@@ -41,7 +41,7 @@ export default async function PaymentsPage({ searchParams }: { searchParams: Pro
   })
 
   const live = profile.stripeChargesEnabled
-  const section = 'rounded-lg border border-line bg-paper p-5 shadow-panel'
+  const section = 'rounded-lg border border-line bg-rail p-5 shadow-panel'
 
   return (
     <div className="flex flex-col gap-6">

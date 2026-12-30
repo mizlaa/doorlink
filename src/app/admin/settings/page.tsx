@@ -86,7 +86,7 @@ export default async function AdminSettingsPage() {
             {businesses.map((business) => (
               <li
                 key={business.key}
-                className="flex items-center justify-between gap-3 rounded-md border border-line bg-paper px-4 py-3 text-sm"
+                className="flex items-center justify-between gap-3 rounded-md border border-line bg-rail px-4 py-3 text-sm"
               >
                 <span className="flex min-w-0 items-center gap-2 font-medium text-graphite">
                   <span className="truncate">{business.name}</span>
@@ -141,7 +141,7 @@ export default async function AdminSettingsPage() {
                 return (
                   <li
                     key={entry.id}
-                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-paper px-4 py-3 text-sm"
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-rail px-4 py-3 text-sm"
                   >
                     <span className="text-graphite">
                       {typeof meta?.fromBps === 'number' && typeof meta?.toBps === 'number' ? (

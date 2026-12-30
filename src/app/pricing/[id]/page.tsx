@@ -24,7 +24,7 @@ export default async function EditPricePage({ params }: { params: Promise<{ id: 
   if (!rule) notFound()
 
   return (
-    <section className="max-w-2xl rounded-lg border border-line bg-paper p-5 shadow-panel">
+    <section className="max-w-2xl rounded-lg border border-line bg-rail p-5 shadow-panel">
       <h2 className="mb-4 text-sm font-medium text-graphite">Edit price</h2>
       <PricingRuleForm
         initial={{

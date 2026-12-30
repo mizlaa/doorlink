@@ -129,7 +129,7 @@ export function BookingForm({
           {APPOINTMENT_KINDS.map((k) => (
             <label
               key={k.id}
-              className="cursor-pointer rounded-full border border-line bg-paper px-3.5 py-2 text-sm text-graphite has-[:checked]:border-signal has-[:checked]:bg-signal has-[:checked]:text-paper has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal"
+              className="cursor-pointer rounded-full border border-line bg-rail px-3.5 py-2 text-sm text-graphite has-[:checked]:border-signal has-[:checked]:bg-signal has-[:checked]:text-paper has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal"
             >
               <input
                 type="radio"

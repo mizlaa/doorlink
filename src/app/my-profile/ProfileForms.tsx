@@ -293,7 +293,7 @@ export function ServiceEditor({
           {services.map((service) => (
             <li
               key={service.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-paper px-4 py-3"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-rail px-4 py-3"
             >
               <div className="min-w-0">
                 <p className="text-sm font-medium text-graphite">{service.category.name}</p>
@@ -452,7 +452,7 @@ export function CertificationEditor({
           {certifications.map((cert) => (
             <li
               key={cert.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-paper px-4 py-3"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-line bg-rail px-4 py-3"
             >
               <div className="min-w-0">
                 <p className="text-sm font-medium text-graphite">{cert.name}</p>
@@ -559,7 +559,7 @@ function RemoveChip({
         <button
           type="submit"
           disabled={isPending}
-          className="inline-flex items-center gap-1.5 rounded border border-line bg-paper px-3 py-1.5 text-sm text-graphite hover:border-signal disabled:opacity-50"
+          className="inline-flex items-center gap-1.5 rounded border border-line bg-rail px-3 py-1.5 text-sm text-graphite hover:border-signal disabled:opacity-50"
         >
           <span className="font-code">{label}</span>
           <span aria-hidden="true" className="text-zinc-deep">

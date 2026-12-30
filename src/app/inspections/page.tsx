@@ -170,7 +170,7 @@ export default async function InspectionsPage({
           name="q"
           defaultValue={query}
           placeholder="Search by reference, customer, site or asset"
-          className="h-11 w-full rounded border border-line bg-paper px-3 text-sm text-graphite placeholder:text-zinc focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal"
+          className="h-11 w-full rounded border border-line bg-rail px-3 text-sm text-graphite placeholder:text-zinc focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal"
         />
       </form>
 
@@ -189,7 +189,7 @@ export default async function InspectionsPage({
               className={
                 active
                   ? 'rounded border border-signal bg-signal-tint px-3 py-1.5 text-sm font-medium text-signal'
-                  : 'rounded border border-line bg-paper px-3 py-1.5 text-sm text-graphite-soft hover:border-zinc'
+                  : 'rounded border border-line bg-rail px-3 py-1.5 text-sm text-graphite-soft hover:border-zinc'
               }
             >
               {option.label}

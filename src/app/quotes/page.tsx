@@ -46,7 +46,7 @@ export default async function MyQuotesPage() {
             <li key={quote.id}>
               <Link
                 href={`/quotes/${quote.reference}`}
-                className="flex items-center justify-between gap-4 rounded-lg border border-line bg-paper p-4 hover:border-signal"
+                className="flex items-center justify-between gap-4 rounded-lg border border-line bg-rail p-4 hover:border-signal"
               >
                 <span className="min-w-0">
                   <span className="flex items-center gap-2 font-medium text-graphite">

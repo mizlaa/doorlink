@@ -70,7 +70,7 @@ export default async function AdminAiPage() {
         </p>
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
           {stats.map((s) => (
-            <div key={s.label} className="rounded-lg border border-line bg-paper p-4">
+            <div key={s.label} className="rounded-lg border border-line bg-rail p-4">
               <p className="text-micro font-semibold uppercase tracking-wide text-zinc-deep">{s.label}</p>
               <p className="mt-1 text-2xl font-semibold text-graphite">
                 {settings.costPerImageCents === null && s.billable > 0 ? '—' : formatMoney(s.spendCents)}
@@ -110,7 +110,7 @@ export default async function AdminAiPage() {
           ) : (
             <ol className="mt-3 flex flex-col gap-1 text-sm">
               {topUsers.map((u) => (
-                <li key={u.userId ?? 'none'} className="flex justify-between rounded-md border border-line bg-paper px-3 py-2">
+                <li key={u.userId ?? 'none'} className="flex justify-between rounded-md border border-line bg-rail px-3 py-2">
                   <span>{nameOf(u.userId)}</span>
                   <span className="font-medium">{u._count._all}</span>
                 </li>
@@ -125,7 +125,7 @@ export default async function AdminAiPage() {
           ) : (
             <ol className="mt-3 flex flex-col gap-1 text-sm">
               {recent.map((g) => (
-                <li key={g.id} className="flex flex-wrap justify-between gap-2 rounded-md border border-line bg-paper px-3 py-2">
+                <li key={g.id} className="flex flex-wrap justify-between gap-2 rounded-md border border-line bg-rail px-3 py-2">
                   <span>
                     {g.user?.name ?? 'Deleted account'} · {g.productType}
                     {g.hasPhoto ? ' · with photo' : ''}

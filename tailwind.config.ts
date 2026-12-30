@@ -22,6 +22,8 @@ const config: Config = {
         paper: '#F3F6F8',
         rail: '#FFFFFF',
         line: '#DCE4EC',
+        // Edges of things you can type in or press: 3:1 against white.
+        edge: '#8595A8',
         zinc: {
           DEFAULT: '#5A6A80',
           deep: '#5A6A80',
@@ -36,14 +38,14 @@ const config: Config = {
           tint: 'rgba(23,105,210,0.10)',
         },
         caution: {
-          DEFAULT: '#B4530A',
+          DEFAULT: '#96430A',
           tint: 'rgba(180,83,10,0.10)',
         },
         // Natural Green (#70B77E) is too light to carry text; this is the
         // same hue deepened to 4.5:1. Use `natural` for decorative marks.
-        good: '#2E7D46',
+        good: '#256A3A',
         natural: '#70B77E',
-        bad: '#C0362C',
+        bad: '#A82C23',
       },
       fontFamily: {
         sans: ['var(--font-plex-sans)', 'system-ui', 'sans-serif'],
@@ -51,14 +53,14 @@ const config: Config = {
         code: ['var(--font-plex-mono)', 'ui-monospace', 'monospace'],
       },
       fontSize: {
-        micro: ['0.6875rem', { lineHeight: '1rem', letterSpacing: '0.01em' }],
+        micro: ['0.75rem', { lineHeight: '1.05rem', letterSpacing: '0.01em' }],
         display: ['2.75rem', { lineHeight: '1.08', letterSpacing: '-0.022em' }],
         'display-lg': ['3.75rem', { lineHeight: '1.04', letterSpacing: '-0.026em' }],
       },
       borderRadius: {
         DEFAULT: '6px',
         md: '6px',
-        lg: '10px',
+        lg: '12px',
       },
       boxShadow: {
         panel: '0 1px 2px rgba(23, 50, 77, 0.05), 0 12px 28px -12px rgba(23, 50, 77, 0.16)',

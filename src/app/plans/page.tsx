@@ -105,7 +105,7 @@ export default async function PlansPage() {
                 : reason
 
             return (
-              <div key={plan.id} className="flex flex-col rounded-md border border-line bg-paper p-6">
+              <div key={plan.id} className="flex flex-col rounded-md border border-line bg-rail p-6">
                 <p className="font-medium text-graphite">{plan.name}</p>
 
                 <p className="mt-4 text-3xl font-semibold tracking-tight text-graphite">

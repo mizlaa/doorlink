@@ -94,7 +94,7 @@ export default async function ManualSubmissionsPage() {
           {queue.map((submission) => {
             const preview = previews.get(submission.id) ?? null
             return (
-              <article key={submission.id} className="rounded border border-line bg-paper p-5">
+              <article key={submission.id} className="rounded border border-line bg-rail p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <h3 className="font-semibold text-graphite">
@@ -219,7 +219,7 @@ export default async function ManualSubmissionsPage() {
             {decided.map((submission) => (
               <li
                 key={submission.id}
-                className="flex flex-wrap items-center justify-between gap-2 rounded border border-line bg-paper px-4 py-3 text-sm"
+                className="flex flex-wrap items-center justify-between gap-2 rounded border border-line bg-rail px-4 py-3 text-sm"
               >
                 <span className="text-graphite">
                   {submission.manufacturerName} {submission.productName}

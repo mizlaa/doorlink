@@ -75,7 +75,7 @@ export default async function SavedPage() {
               const spec = parseSpec(configuration.spec)
               const rows = describeSpec(spec)
               return (
-                <li key={configuration.id} className="rounded-md border border-line bg-paper p-5">
+                <li key={configuration.id} className="rounded-md border border-line bg-rail p-5">
                   <div className="flex flex-wrap items-baseline justify-between gap-3">
                     <p className="font-medium text-graphite">{configuration.name}</p>
                     <span className="text-micro text-zinc-deep">
@@ -132,7 +132,7 @@ export default async function SavedPage() {
               <li key={saved.id}>
                 <Link
                   href={`/manuals/${saved.document.slug}`}
-                  className="block rounded-md border border-line bg-paper p-4 transition-colors hover:border-signal"
+                  className="block rounded-md border border-line bg-rail p-4 transition-colors hover:border-signal"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">

@@ -115,7 +115,7 @@ export function LogoBuilder({ brand, today, start, next }: { brand: SampleBrand;
             <div className="grid grid-cols-2 gap-3">
               {(['primary', 'accent'] as const).map((key) => (
                 <label key={key} className="flex items-center gap-2 text-sm text-graphite">
-                  <input type="color" value={design[key]} onChange={(e) => HEX.test(e.target.value) && update({ [key]: e.target.value.toUpperCase() })} className="h-11 w-14 cursor-pointer rounded border border-line bg-paper" />
+                  <input type="color" value={design[key]} onChange={(e) => HEX.test(e.target.value) && update({ [key]: e.target.value.toUpperCase() })} className="h-11 w-14 cursor-pointer rounded border border-line bg-rail" />
                   {key === 'primary' ? 'Main colour' : 'Accent'}
                 </label>
               ))}

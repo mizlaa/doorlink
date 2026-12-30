@@ -216,13 +216,13 @@ export default async function ComparePage({
                 </Link>
                 <Link
                   href={`/businesses/${businessKey}${from}`}
-                  className="inline-flex h-10 items-center rounded-md border border-line bg-paper px-4 text-sm font-medium text-graphite hover:bg-rail"
+                  className="inline-flex h-10 items-center rounded-md border border-line bg-rail px-4 text-sm font-medium text-graphite hover:bg-paper"
                 >
                   View business
                 </Link>
                 <Link
                   href={`/businesses/${businessKey}${from}#reviews`}
-                  className="inline-flex h-10 items-center rounded-md border border-line bg-paper px-4 text-sm font-medium text-graphite hover:bg-rail"
+                  className="inline-flex h-10 items-center rounded-md border border-line bg-rail px-4 text-sm font-medium text-graphite hover:bg-paper"
                 >
                   View reviews
                 </Link>
@@ -239,7 +239,7 @@ export default async function ComparePage({
           </h2>
           <ul className="flex flex-col gap-3">
             {pending.map(({ quote, card, businessKey }) => (
-              <li key={quote.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-paper p-4">
+              <li key={quote.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-rail p-4">
                 <Link href={`/businesses/${businessKey}${from}`} className="font-medium text-graphite hover:text-signal">
                   {card!.name}
                 </Link>
@@ -247,13 +247,13 @@ export default async function ComparePage({
               </li>
             ))}
             {declined.map(({ quote, card }) => (
-              <li key={quote.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-paper p-4">
+              <li key={quote.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line bg-rail p-4">
                 <span className="font-medium text-graphite">{card!.name}</span>
                 <span className="text-sm text-zinc-deep">Can’t quote this one{quote.declinedReason ? `: ${quote.declinedReason}` : '.'}</span>
               </li>
             ))}
             {unavailable.map((business) => (
-              <li key={business.businessKey} className="flex flex-col gap-3 rounded-lg border border-line bg-paper p-4 sm:flex-row sm:items-center sm:justify-between">
+              <li key={business.businessKey} className="flex flex-col gap-3 rounded-lg border border-line bg-rail p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <Link href={`/businesses/${business.businessKey}${from}`} className="font-medium text-graphite hover:text-signal">
                     {business.name}

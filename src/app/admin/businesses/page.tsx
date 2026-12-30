@@ -78,7 +78,7 @@ export default async function AdminBusinessesPage({
       ) : (
         <ul className="flex flex-col gap-3">
           {rows.map(({ profile, card, subscribed, prices }) => (
-            <li key={profile.id} className="rounded-lg border border-line bg-paper p-4">
+            <li key={profile.id} className="rounded-lg border border-line bg-rail p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="flex flex-wrap items-center gap-2 font-medium text-graphite">
@@ -110,7 +110,7 @@ export default async function AdminBusinessesPage({
                     name="note"
                     placeholder="Note to the business (optional)"
                     maxLength={500}
-                    className="h-9 w-56 rounded-md border border-line bg-paper px-2 text-sm"
+                    className="h-9 w-56 rounded-md border border-line bg-rail px-2 text-sm"
                     aria-label={`Note for ${card?.name ?? 'business'}`}
                   />
                   {profile.status !== 'APPROVED' && (

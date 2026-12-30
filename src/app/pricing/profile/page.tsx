@@ -43,7 +43,7 @@ export default async function BusinessProfilePage() {
   const accessories = Object.fromEntries(
     profile.accessories.map((a) => [a.accessory, { price: centsToDollars(a.priceCents), gst: a.gst }])
   )
-  const section = 'rounded-lg border border-line bg-paper p-5 shadow-panel'
+  const section = 'rounded-lg border border-line bg-rail p-5 shadow-panel'
 
   return (
     <div className="grid gap-6 lg:grid-cols-2">

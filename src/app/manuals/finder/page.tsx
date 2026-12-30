@@ -155,7 +155,7 @@ export default async function ManualFinderPage({
                 <li key={model.id}>
                   <Link
                     href={`/manuals/finder?q=${encodeURIComponent(model.modelCode)}`}
-                    className="flex min-h-[44px] items-center justify-between gap-3 rounded border border-line bg-paper px-4 py-3 text-sm hover:border-signal hover:bg-signal-tint"
+                    className="flex min-h-[44px] items-center justify-between gap-3 rounded border border-line bg-rail px-4 py-3 text-sm hover:border-signal hover:bg-signal-tint"
                   >
                     <span className="min-w-0">
                       <span className="block font-code text-micro text-zinc-deep">
@@ -199,7 +199,7 @@ export default async function ManualFinderPage({
               <li key={m.id}>
                 <Link
                   href={`/manuals/finder?category=${category}&manufacturer=${m.slug}`}
-                  className="flex min-h-[44px] items-center justify-between gap-2 rounded border border-line bg-paper px-4 py-3 text-sm hover:border-signal hover:bg-signal-tint"
+                  className="flex min-h-[44px] items-center justify-between gap-2 rounded border border-line bg-rail px-4 py-3 text-sm hover:border-signal hover:bg-signal-tint"
                 >
                   <span className="font-medium text-graphite">{m.name}</span>
                   <span className="text-micro text-zinc-deep">
@@ -235,7 +235,7 @@ export default async function ManualFinderPage({
               <li key={c.id}>
                 <Link
                   href={`/manuals/finder?category=${c.slug}`}
-                  className="flex min-h-[44px] items-center justify-between gap-2 rounded border border-line bg-paper px-4 py-3 text-sm hover:border-signal hover:bg-signal-tint"
+                  className="flex min-h-[44px] items-center justify-between gap-2 rounded border border-line bg-rail px-4 py-3 text-sm hover:border-signal hover:bg-signal-tint"
                 >
                   <span className="font-medium text-graphite">{c.name}</span>
                   <span className="text-micro text-zinc-deep">{c._count.documents}</span>
@@ -281,7 +281,7 @@ function SearchBox({ defaultValue = '' }: { defaultValue?: string }) {
         name="q"
         defaultValue={defaultValue}
         placeholder="Model number, manufacturer, or “limit setting”"
-        className="h-11 w-full rounded border border-line bg-paper px-3 text-sm text-graphite placeholder:text-zinc focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal"
+        className="h-11 w-full rounded border border-line bg-rail px-3 text-sm text-graphite placeholder:text-zinc focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal"
       />
       <p className="mt-1.5 text-micro text-zinc-deep">
         MT60, MT-60 and mt 60 all find the same opener.

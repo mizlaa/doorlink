@@ -10,7 +10,7 @@ import { Field, Input, Select } from '@/components/ui/Field'
 const initialState: CompareState = {}
 
 const chip =
-  'cursor-pointer rounded-full border border-line bg-paper px-3.5 py-1.5 text-sm text-graphite has-[:checked]:border-signal has-[:checked]:bg-signal has-[:checked]:text-paper has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal'
+  'cursor-pointer rounded-full border border-line bg-rail px-3.5 py-1.5 text-sm text-graphite has-[:checked]:border-signal has-[:checked]:bg-signal has-[:checked]:text-paper has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal'
 
 export function CompareForm({
   spec,
@@ -47,7 +47,7 @@ export function CompareForm({
     <form
       action={formAction}
       onSubmit={keepValuesOnSubmit(formAction)}
-      className="flex flex-col gap-5 rounded-lg border border-line bg-paper p-5 shadow-panel"
+      className="flex flex-col gap-5 rounded-lg border border-line bg-rail p-5 shadow-panel"
     >
       <input type="hidden" name="spec" value={spec} />
       <div className="grid grid-cols-[7rem_1fr] gap-3">

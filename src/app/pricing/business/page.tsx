@@ -15,7 +15,7 @@ export default async function BusinessDetailsPage() {
   if (!details) return null
 
   return (
-    <section className="max-w-xl rounded-lg border border-line bg-paper p-5 shadow-panel">
+    <section className="max-w-xl rounded-lg border border-line bg-rail p-5 shadow-panel">
       <h2 className="mb-4 text-sm font-medium text-graphite">Business details</h2>
       <BusinessDetailsForm initial={details} />
     </section>

@@ -355,7 +355,7 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
               <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-deep">
                 {counterpartyLabel}
               </h2>
-              <div className="rounded-md border border-line bg-paper p-4">
+              <div className="rounded-md border border-line bg-rail p-4">
                 <p className="font-medium text-graphite">{counterparty.name}</p>
                 <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-graphite-soft">
                   {counterparty.email && (
@@ -394,7 +394,7 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
           {actor !== 'customer' && job.workerReview && (
             <section className="mt-8 scroll-mt-24" id="review">
               <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-deep">Customer review</h2>
-              <div className="rounded-md border border-line bg-paper p-4">
+              <div className="rounded-md border border-line bg-rail p-4">
                 <p className="text-caution" aria-label={`${job.workerReview.rating} out of 5`}>
                   {'★'.repeat(job.workerReview.rating)}
                   <span className="text-line">{'★'.repeat(5 - job.workerReview.rating)}</span>
@@ -449,13 +449,13 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
                 Progress
               </h2>
               {canPostUpdates && (
-                <div className="mb-4 rounded-md border border-line bg-paper p-4">
+                <div className="mb-4 rounded-md border border-line bg-rail p-4">
                   <JobUpdateForm jobId={job.id} uploads={mediaUploadsAvailable()} />
                 </div>
               )}
               <ol className="flex flex-col gap-2">
                 {job.updates.map((update) => (
-                  <li key={update.id} className="rounded-md border border-line bg-paper px-4 py-3 text-sm">
+                  <li key={update.id} className="rounded-md border border-line bg-rail px-4 py-3 text-sm">
                     <p className="text-micro text-zinc-deep">
                       {update.author.name} ·{' '}
                       {update.createdAt.toLocaleString('en-AU', { timeZone: tz, dateStyle: 'medium', timeStyle: 'short' })}
@@ -483,7 +483,7 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
             <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-deep">History</h2>
             <ol className="flex flex-col gap-2">
               {job.statusEvents.map((event) => (
-                <li key={event.id} className="rounded-md border border-line bg-paper px-4 py-3 text-sm">
+                <li key={event.id} className="rounded-md border border-line bg-rail px-4 py-3 text-sm">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <span className="font-medium text-graphite">
                       {event.fromStatus
@@ -515,7 +515,7 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
               <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-deep">Payments</h2>
               <ul className="flex flex-col gap-2">
                 {job.transactions.map((payment) => (
-                  <li key={payment.id} className="rounded-md border border-line bg-paper p-3 text-sm">
+                  <li key={payment.id} className="rounded-md border border-line bg-rail p-3 text-sm">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="font-medium text-graphite">
                         {payment.kind === 'DEPOSIT' ? 'Deposit' : payment.kind === 'BALANCE' ? 'Balance' : 'Payment'}

@@ -141,7 +141,7 @@ export default async function RequestDetailPage({ params }: PageProps) {
                   const profile = quote.worker.technicianProfile
                   const displayName = profile?.businessName || quote.worker.name
                   return (
-                    <li key={quote.id} className="rounded-md border border-line bg-paper p-5">
+                    <li key={quote.id} className="rounded-md border border-line bg-rail p-5">
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="font-medium text-graphite">

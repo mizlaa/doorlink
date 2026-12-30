@@ -57,7 +57,7 @@ export default async function AdminSubscriptionsPage() {
           {plans.map((plan) => (
             <li
               key={plan.id}
-              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-paper px-4 py-3 text-sm"
+              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-rail px-4 py-3 text-sm"
             >
               <span className="min-w-0">
                 <span className="font-medium text-graphite">{plan.name}</span>
@@ -108,7 +108,7 @@ export default async function AdminSubscriptionsPage() {
               {subscriptions.map((subscription) => (
                 <li
                   key={subscription.id}
-                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-paper px-4 py-3 text-sm"
+                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-rail px-4 py-3 text-sm"
                 >
                   <span className="min-w-0">
                     <span className="font-medium text-graphite">{subscription.user.name}</span>

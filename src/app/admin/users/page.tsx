@@ -93,7 +93,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
           type="search"
           defaultValue={q}
           placeholder="Name or email"
-          className="h-10 min-w-0 flex-1 rounded border border-line bg-paper px-3 text-sm text-graphite placeholder:text-zinc focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal"
+          className="h-10 min-w-0 flex-1 rounded border border-line bg-rail px-3 text-sm text-graphite placeholder:text-zinc focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal"
         />
         {role && <input type="hidden" name="role" value={role} />}
         <button
@@ -122,7 +122,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
           {users.map((user) => (
             <li
               key={user.id}
-              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-paper px-4 py-3 text-sm"
+              className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-rail px-4 py-3 text-sm"
             >
               <span className="min-w-0">
                 <span className="font-medium text-graphite">

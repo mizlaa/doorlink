@@ -105,7 +105,7 @@ export default async function QuotesIssuedPage() {
                 <li key={quote.id}>
                   <Link
                     href={`/jobs/${quote.job!.id}`}
-                    className="flex items-center justify-between gap-4 rounded-lg border border-line bg-paper p-4 hover:border-signal"
+                    className="flex items-center justify-between gap-4 rounded-lg border border-line bg-rail p-4 hover:border-signal"
                   >
                     <span className="min-w-0">
                       <span className="flex flex-wrap items-center gap-2 font-medium text-graphite">
@@ -139,7 +139,7 @@ export default async function QuotesIssuedPage() {
           </h2>
           <ul className="flex flex-col gap-2">
             {issued.map((quote) => (
-              <li key={quote.id} className="flex items-center justify-between gap-4 rounded-lg border border-line bg-paper p-4">
+              <li key={quote.id} className="flex items-center justify-between gap-4 rounded-lg border border-line bg-rail p-4">
                 <span className="min-w-0">
                   <span className="flex flex-wrap items-center gap-2 font-medium text-graphite">
                     {productLabel(quote.product)} · {quote.widthMm} × {quote.heightMm} mm

@@ -84,7 +84,7 @@ export default async function SubmitManualPage() {
           <h2 className="text-lg font-semibold text-graphite">What you&apos;ve sent</h2>
           <ul className="mt-4 flex flex-col gap-3">
             {mine.map((submission) => (
-              <li key={submission.id} className="rounded border border-line bg-paper p-4">
+              <li key={submission.id} className="rounded border border-line bg-rail p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-sm font-medium text-graphite">
                     {submission.manufacturerName} {submission.productName}

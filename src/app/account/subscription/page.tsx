@@ -90,7 +90,7 @@ export default async function SubscriptionPage({ searchParams }: PageProps) {
 
       <section className="mb-10">
         {current ? (
-          <div className="rounded-md border border-line bg-paper p-5">
+          <div className="rounded-md border border-line bg-rail p-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="font-medium text-graphite">{current.plan.name}</p>
@@ -162,7 +162,7 @@ export default async function SubscriptionPage({ searchParams }: PageProps) {
             {[...entitlements.gated].map((feature) => (
               <li
                 key={feature}
-                className="flex items-center justify-between rounded-md border border-line bg-paper px-4 py-3 text-sm"
+                className="flex items-center justify-between rounded-md border border-line bg-rail px-4 py-3 text-sm"
               >
                 <span className="text-graphite">{FEATURE_LABELS[feature]}</span>
                 <Badge tone={entitlements.has(feature) ? 'good' : 'neutral'}>
@@ -185,7 +185,7 @@ export default async function SubscriptionPage({ searchParams }: PageProps) {
             {history.map((row) => (
               <li
                 key={row.id}
-                className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-paper px-4 py-3 text-sm"
+                className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-rail px-4 py-3 text-sm"
               >
                 <span className="text-graphite">{row.plan.name}</span>
                 <span className="flex items-center gap-3">

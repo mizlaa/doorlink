@@ -29,7 +29,7 @@ function Status({ state, saved = 'Saved.' }: { state: ProfileFormState; saved?: 
 }
 
 const chip =
-  'cursor-pointer rounded-full border border-line bg-paper px-3.5 py-1.5 text-sm text-graphite has-[:checked]:border-signal has-[:checked]:bg-signal has-[:checked]:text-paper has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal'
+  'cursor-pointer rounded-full border border-line bg-rail px-3.5 py-1.5 text-sm text-graphite has-[:checked]:border-signal has-[:checked]:bg-signal has-[:checked]:text-paper has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal'
 
 export function ProfileForm({
   initial,

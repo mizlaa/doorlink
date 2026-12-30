@@ -48,7 +48,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
         {steps.map((step, i) => (
           <li key={step.title}>
             <Link href={step.href} className="flex items-center gap-4 rounded-lg border border-line bg-rail p-4 hover:border-signal">
-              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${step.done ? 'bg-good text-paper' : 'border border-line bg-paper text-graphite'}`} aria-hidden="true">
+              <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-bold ${step.done ? 'bg-good text-paper' : 'border border-line bg-rail text-graphite'}`} aria-hidden="true">
                 {step.done ? '✓' : i + 1}
               </span>
               <span className="min-w-0 flex-1">

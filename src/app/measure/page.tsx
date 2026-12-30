@@ -96,7 +96,7 @@ export default async function MeasurePage({ searchParams }: PageProps) {
             </Link>
             <Link
               href={`/register?next=${encodeURIComponent(here)}`}
-              className="inline-flex h-11 items-center rounded border border-line bg-paper px-5 text-sm font-semibold text-graphite hover:bg-rail"
+              className="inline-flex h-11 items-center rounded border border-line bg-rail px-5 text-sm font-semibold text-graphite hover:bg-paper"
             >
               Create a free account
             </Link>

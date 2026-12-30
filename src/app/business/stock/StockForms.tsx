@@ -60,7 +60,7 @@ export function AdjustForm({ id, unit, reorder }: { id: string; unit: string; re
       </Button>
     )
   return (
-    <div className="flex w-full flex-col gap-3 rounded border border-line bg-paper p-3">
+    <div className="flex w-full flex-col gap-3 rounded border border-line bg-rail p-3">
       <form action={action} className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="id" value={id} />
         <Select name="kind" aria-label="What happened" defaultValue="RECEIVED" className="h-10 w-36">

@@ -3,9 +3,9 @@ import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTML
 import { cn } from '@/lib/utils'
 
 const FIELD_CLASSES = cn(
-  'w-full rounded border border-line bg-paper px-3 py-2 text-sm text-graphite placeholder:text-zinc',
+  'w-full rounded border border-edge/70 bg-rail px-3 py-2 text-base sm:text-sm text-graphite placeholder:text-zinc',
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal',
-  'disabled:bg-rail disabled:text-zinc'
+  'disabled:bg-paper disabled:text-zinc'
 )
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input(

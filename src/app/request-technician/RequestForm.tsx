@@ -38,7 +38,7 @@ export function RequestForm({
 
   return (
     <form action={formAction} className="flex flex-col gap-5">
-      <fieldset className="flex flex-col gap-5 rounded-lg border border-line bg-paper p-5 shadow-sm sm:p-6">
+      <fieldset className="flex flex-col gap-5 rounded-lg border border-line bg-rail p-5 shadow-sm sm:p-6">
         <legend className="text-sm font-semibold uppercase tracking-[0.14em] text-graphite">
           What needs doing
         </legend>
@@ -91,7 +91,7 @@ export function RequestForm({
         </Field>
       </fieldset>
 
-      <fieldset className="flex flex-col gap-5 rounded-lg border border-line bg-paper p-5 shadow-sm sm:p-6">
+      <fieldset className="flex flex-col gap-5 rounded-lg border border-line bg-rail p-5 shadow-sm sm:p-6">
         <legend className="text-sm font-semibold uppercase tracking-[0.14em] text-graphite">
           Where and when
         </legend>
@@ -134,7 +134,7 @@ export function RequestForm({
         </Field>
       </fieldset>
 
-      <fieldset className="flex flex-col gap-5 rounded-lg border border-line bg-paper p-5 shadow-sm sm:p-6">
+      <fieldset className="flex flex-col gap-5 rounded-lg border border-line bg-rail p-5 shadow-sm sm:p-6">
         <legend className="text-sm font-semibold uppercase tracking-[0.14em] text-graphite">
           Budget <span className="font-normal normal-case text-zinc-deep">(optional)</span>
         </legend>
@@ -148,7 +148,7 @@ export function RequestForm({
         </div>
       </fieldset>
 
-      <fieldset className="flex flex-col gap-5 rounded-lg border border-line bg-paper p-5 shadow-sm sm:p-6">
+      <fieldset className="flex flex-col gap-5 rounded-lg border border-line bg-rail p-5 shadow-sm sm:p-6">
         <legend className="text-sm font-semibold uppercase tracking-[0.14em] text-graphite">
           How to reach you
         </legend>

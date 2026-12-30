@@ -162,7 +162,7 @@ export default async function JobBoardPage() {
               const location = [lead.suburb, lead.state, lead.postcode].filter(Boolean).join(' ')
 
               return (
-                <li key={lead.id} className="rounded-md border border-line bg-paper p-5">
+                <li key={lead.id} className="rounded-md border border-line bg-rail p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-medium text-graphite">{lead.title ?? lead.message.slice(0, 80)}</p>
@@ -254,7 +254,7 @@ export default async function JobBoardPage() {
         ) : (
           <ul className="flex flex-col gap-3">
             {myQuotes.map((quote) => (
-              <li key={quote.id} className="rounded-md border border-line bg-paper p-4">
+              <li key={quote.id} className="rounded-md border border-line bg-rail p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-medium text-graphite">

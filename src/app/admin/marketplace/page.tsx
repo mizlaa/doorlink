@@ -198,7 +198,7 @@ export default async function AdminMarketplacePage() {
                 <li key={job.id}>
                   <Link
                     href={`/jobs/${job.id}`}
-                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-paper px-4 py-3 text-sm transition-colors hover:border-signal"
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-rail px-4 py-3 text-sm transition-colors hover:border-signal"
                   >
                     <span className="min-w-0">
                       <span className="font-medium text-graphite">
@@ -236,7 +236,7 @@ export default async function AdminMarketplacePage() {
               {data.recentLeads.map((lead) => (
                 <li
                   key={lead.id}
-                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-paper px-4 py-3 text-sm"
+                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-rail px-4 py-3 text-sm"
                 >
                   <span className="min-w-0">
                     <span className="font-medium text-graphite">{lead.title ?? lead.message.slice(0, 60)}</span>

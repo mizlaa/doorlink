@@ -135,7 +135,7 @@ export function QuestionCard({
                 persist({ status: next })
               }}
               className={cn(
-                'h-11 min-w-[72px] rounded border border-line bg-paper px-4 text-sm font-medium text-graphite-soft',
+                'h-11 min-w-[72px] rounded border border-line bg-rail px-4 text-sm font-medium text-graphite-soft',
                 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal',
                 'disabled:opacity-60',
                 choice.className
@@ -161,7 +161,7 @@ export function QuestionCard({
                 setValueText(next)
                 persist({ valueText: next })
               }}
-              className="h-11 min-w-[72px] rounded border border-line bg-paper px-4 text-sm font-medium text-graphite-soft data-[on=true]:border-signal data-[on=true]:bg-signal-tint data-[on=true]:text-signal focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal disabled:opacity-60"
+              className="h-11 min-w-[72px] rounded border border-line bg-rail px-4 text-sm font-medium text-graphite-soft data-[on=true]:border-signal data-[on=true]:bg-signal-tint data-[on=true]:text-signal focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal disabled:opacity-60"
             >
               {option}
             </button>

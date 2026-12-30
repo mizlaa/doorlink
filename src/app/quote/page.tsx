@@ -74,7 +74,7 @@ export default async function QuotePage({ searchParams }: PageProps) {
       </header>
 
       <div className="grid gap-8 lg:grid-cols-[20rem_minmax(0,1fr)]">
-        <aside className="h-fit rounded-lg border border-line bg-paper p-4 shadow-panel">
+        <aside className="h-fit rounded-lg border border-line bg-rail p-4 shadow-panel">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="text-sm font-medium text-graphite">{productLabel(product)}</h2>
             <Link

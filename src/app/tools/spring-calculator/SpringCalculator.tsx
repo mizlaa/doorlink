@@ -575,7 +575,7 @@ export function SpringCalculator({
 
           <SafetyNotice />
 
-          <div className="flex flex-col gap-3 rounded border border-line bg-paper p-4">
+          <div className="flex flex-col gap-3 rounded border border-line bg-rail p-4">
             <Field label="Door name (optional)" htmlFor="doorLabel" hint="Appears on the shared summary.">
               <Input id="doorLabel" value={doorLabel} onChange={(e) => setDoorLabel(e.target.value)} className="h-12 text-base" placeholder="Residential garage door" />
             </Field>
@@ -768,7 +768,7 @@ function WireDiameterInput({
   error?: string
 }) {
   return (
-    <div className="flex flex-col gap-3 rounded border border-line bg-paper p-4">
+    <div className="flex flex-col gap-3 rounded border border-line bg-rail p-4">
       <p className="text-sm font-medium text-graphite">Wire diameter</p>
       <p className="text-sm text-graphite-soft">
         Measure across 10 or 20 coils and divide by the number of coils. This is more accurate than
@@ -816,7 +816,7 @@ function SafetyNoticeToggle() {
 /** A simple inline diagram. No image assets, no dependency. */
 function SpringDiagram({ kind }: { kind: 'torsion' | 'extension' }) {
   return (
-    <div className="flex-1 rounded border border-line bg-paper p-3">
+    <div className="flex-1 rounded border border-line bg-rail p-3">
       <svg viewBox="0 0 120 80" className="h-24 w-full" role="img" aria-label={`${kind} spring layout`}>
         <rect x="10" y="20" width="100" height="52" fill="none" stroke="#2A2A2E" />
         {kind === 'torsion' ? (

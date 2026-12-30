@@ -90,7 +90,7 @@ export default async function TodayPage() {
                 href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(formatAddress(next.property))}`}
                 target="_blank"
                 rel="noreferrer"
-                className="mt-4 flex items-start gap-3 rounded-lg border border-line bg-paper px-3.5 py-3 text-graphite hover:border-signal"
+                className="mt-4 flex items-start gap-3 rounded-lg border border-line bg-rail px-3.5 py-3 text-graphite hover:border-signal"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" className="mt-0.5 shrink-0 text-signal" aria-hidden="true">
                   <path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Zm0 9.6a2.6 2.6 0 1 1 0-5.2 2.6 2.6 0 0 1 0 5.2Z" />
@@ -104,7 +104,7 @@ export default async function TodayPage() {
               </a>
             )}
             {next.customer && (
-              <div className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-line bg-paper px-3.5 py-3">
+              <div className="mt-2 flex items-center justify-between gap-3 rounded-lg border border-line bg-rail px-3.5 py-3">
                 <span className="min-w-0">
                   <span className="block truncate font-medium text-graphite">{next.customer.name}</span>
                   <span className="block text-sm text-zinc-deep">Customer</span>

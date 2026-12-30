@@ -45,7 +45,7 @@ export default async function MessagesPage() {
             <li key={conversation.id}>
               <Link
                 href={`/messages/${conversation.id}`}
-                className="block rounded-md border border-line bg-paper p-4 transition-colors hover:border-signal"
+                className="block rounded-md border border-line bg-rail p-4 transition-colors hover:border-signal"
               >
                 <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                   <p className="font-medium text-graphite">

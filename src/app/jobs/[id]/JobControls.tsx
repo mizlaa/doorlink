@@ -171,7 +171,7 @@ export function ReviewForm({
   const [rating, setRating] = useState(existing?.rating ?? 0)
 
   return (
-    <form action={formAction} className="flex flex-col gap-4 rounded-md border border-line bg-paper p-4">
+    <form action={formAction} className="flex flex-col gap-4 rounded-md border border-line bg-rail p-4">
       <input type="hidden" name="jobId" value={jobId} />
 
       <StarRating value={rating} onChange={setRating} />
@@ -185,7 +185,7 @@ export function ReviewForm({
               <select
                 name={name}
                 defaultValue={existing?.[name] ? String(existing[name]) : ''}
-                className="h-10 rounded-md border border-line bg-paper px-2 text-graphite"
+                className="h-10 rounded-md border border-line bg-rail px-2 text-graphite"
               >
                 <option value="">–</option>
                 {[5, 4, 3, 2, 1].map((n) => (
@@ -208,7 +208,7 @@ export function ReviewForm({
           ].map(([value, label]) => (
             <label
               key={value}
-              className="cursor-pointer rounded-full border border-line bg-paper px-3.5 py-1.5 text-sm text-graphite has-[:checked]:border-signal has-[:checked]:bg-signal has-[:checked]:text-paper"
+              className="cursor-pointer rounded-full border border-line bg-rail px-3.5 py-1.5 text-sm text-graphite has-[:checked]:border-signal has-[:checked]:bg-signal has-[:checked]:text-paper"
             >
               <input
                 type="radio"

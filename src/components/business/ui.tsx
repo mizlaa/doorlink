@@ -46,7 +46,7 @@ export function SecondaryLink({ href, children, className }: { href: string; chi
     <Link
       href={href}
       className={cn(
-        'inline-flex h-11 items-center justify-center gap-2 rounded border border-line bg-rail px-4 text-sm font-medium text-graphite transition-colors hover:border-zinc',
+        'inline-flex h-11 items-center justify-center gap-2 rounded border border-edge/60 bg-rail px-4 text-sm font-medium text-graphite transition-colors hover:border-zinc',
         className
       )}
     >
@@ -56,13 +56,13 @@ export function SecondaryLink({ href, children, className }: { href: string; chi
 }
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('rounded-lg border border-line bg-rail p-4 sm:p-5', className)}>{children}</div>
+  return <div className={cn('min-w-0 rounded-lg border border-line bg-rail p-4 shadow-panel sm:p-5', className)}>{children}</div>
 }
 
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
     <div className="mb-3 flex items-center justify-between gap-3">
-      <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-deep">{children}</h2>
+      <h2 className="text-base font-semibold text-graphite">{children}</h2>
       {action}
     </div>
   )
@@ -87,7 +87,7 @@ export function StatTile({ href, value, label, tone = 'neutral', hint }: { href:
 
 const PILL_TONES = {
   neutral: 'bg-paper text-graphite-soft border-line',
-  blue: 'bg-signal-tint text-signal border-signal/20',
+  blue: 'bg-signal-tint text-signal-hover border-signal/20',
   amber: 'bg-caution-tint text-caution border-caution/20',
   green: 'bg-good/10 text-good border-good/20',
   red: 'bg-bad/10 text-bad border-bad/20',
@@ -115,7 +115,7 @@ export function Notice({ tone = 'info', children }: { tone?: 'info' | 'warn' | '
 
 export function Empty({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-line px-6 py-10 text-center">
+    <div className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-edge/50 bg-rail px-6 py-10 text-center">
       <p className="font-medium text-graphite">{title}</p>
       {children && <p className="max-w-prose text-sm text-zinc-deep">{children}</p>}
       {action}

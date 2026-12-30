@@ -20,7 +20,7 @@ export function SubmitForm({ categories }: { categories: Array<{ slug: string; n
 
   if (state.ok) {
     return (
-      <div className="rounded border border-line bg-paper p-6">
+      <div className="rounded border border-line bg-rail p-6">
         <h2 className="text-lg font-semibold text-graphite">Thank you — it&apos;s with us</h2>
         <p className="mt-2 max-w-prose text-sm text-graphite-soft">
           Your reference is <strong className="font-mono">{state.reference}</strong>. Quote it if you need

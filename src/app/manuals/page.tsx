@@ -81,7 +81,7 @@ export default async function ManualsPage({ searchParams }: { searchParams: Sear
           </div>
           <Link
             href="/manuals/submit"
-            className="inline-flex h-11 shrink-0 items-center rounded border border-line bg-paper px-4 text-sm font-medium text-graphite transition-colors hover:border-signal hover:text-signal"
+            className="inline-flex h-11 shrink-0 items-center rounded border border-line bg-rail px-4 text-sm font-medium text-graphite transition-colors hover:border-signal hover:text-signal"
           >
             Submit a manual
           </Link>
@@ -95,7 +95,7 @@ export default async function ManualsPage({ searchParams }: { searchParams: Sear
           defaultValue={params.q ?? ''}
            placeholder="Search by model, document code, or a term inside the manual..."
           aria-label="Search manuals"
-          className="h-11 min-w-0 flex-1 rounded border border-line bg-paper px-3 text-sm text-graphite placeholder:text-zinc focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal"
+          className="h-11 min-w-0 flex-1 rounded border border-line bg-rail px-3 text-sm text-graphite placeholder:text-zinc focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal"
         />
         {params.manufacturer && <input type="hidden" name="manufacturer" value={params.manufacturer} />}
         {params.category && <input type="hidden" name="category" value={params.category} />}
@@ -164,7 +164,7 @@ export default async function ManualsPage({ searchParams }: { searchParams: Sear
                   <li key={doc.id}>
                     <Link
                       href={`/manuals/${doc.slug}`}
-                      className="block rounded-md border border-line bg-paper p-5 transition-colors hover:border-signal"
+                      className="block rounded-md border border-line bg-rail p-5 transition-colors hover:border-signal"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="min-w-0">

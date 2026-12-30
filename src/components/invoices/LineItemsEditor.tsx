@@ -104,7 +104,7 @@ export function LineItemsEditor({
         {rows.map((row, index) => {
           const amount = Math.round(((parseQuantity(row.quantity) ?? 0) * (parseDollars(row.price) ?? 0)) / 100)
           return (
-            <li key={row.key} className="rounded-lg border border-line bg-paper p-3">
+            <li key={row.key} className="rounded-lg border border-line bg-rail p-3">
               <input type="hidden" name="line.gst" value={row.gst ? 'gst' : 'free'} />
               <input type="hidden" name="line.stock" value={row.stock} />
               <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2 sm:grid-cols-[8rem_minmax(0,1fr)_5rem_7rem_auto]">
@@ -191,7 +191,7 @@ export function LineItemsEditor({
       <div className="flex flex-wrap gap-2">
         <span className="self-center text-sm text-zinc-deep">Add</span>
         {LINE_KINDS.map((kind) => (
-          <button key={kind.id} type="button" onClick={() => add(kind.id)} className="rounded-full border border-line bg-paper px-3 py-1.5 text-sm font-medium text-graphite hover:border-signal">
+          <button key={kind.id} type="button" onClick={() => add(kind.id)} className="rounded-full border border-line bg-rail px-3 py-1.5 text-sm font-medium text-graphite hover:border-signal">
             + {kind.label}
           </button>
         ))}

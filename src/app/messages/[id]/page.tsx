@@ -115,7 +115,7 @@ export default async function ConversationPage({ params }: PageProps) {
                 className={
                   mine
                     ? 'max-w-[85%] rounded-lg rounded-br-sm bg-signal px-4 py-3 text-paper'
-                    : 'max-w-[85%] rounded-lg rounded-bl-sm border border-line bg-paper px-4 py-3 text-graphite'
+                    : 'max-w-[85%] rounded-lg rounded-bl-sm border border-line bg-rail px-4 py-3 text-graphite'
                 }
               >
                 <p className="whitespace-pre-wrap text-sm">{message.body}</p>

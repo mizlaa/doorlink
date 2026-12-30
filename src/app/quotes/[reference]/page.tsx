@@ -248,7 +248,7 @@ export default async function QuoteViewPage({ params }: { params: Promise<{ refe
         isCustomer &&
         bookable && (
           <section
-            className="mt-8 rounded-lg border border-line bg-paper p-5 shadow-panel"
+            className="mt-8 rounded-lg border border-line bg-rail p-5 shadow-panel"
             aria-labelledby="book-heading"
           >
             <h2 id="book-heading" className="text-lg font-semibold text-graphite">
@@ -314,7 +314,7 @@ export default async function QuoteViewPage({ params }: { params: Promise<{ refe
         <div className="mt-6 flex flex-wrap gap-3">
           <Link
             href={comparison ? `/compare/${comparison.reference}` : `/quote?spec=${encodeURIComponent(JSON.stringify(spec))}`}
-            className="inline-flex h-11 items-center rounded-md border border-line bg-paper px-4 text-sm font-medium text-graphite hover:bg-rail"
+            className="inline-flex h-11 items-center rounded-md border border-line bg-rail px-4 text-sm font-medium text-graphite hover:bg-paper"
           >
             {comparison ? 'Back to all quotes' : 'Compare other companies'}
           </Link>

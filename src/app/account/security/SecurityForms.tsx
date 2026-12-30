@@ -88,7 +88,7 @@ export function SecurityPanel({
               open it in your authenticator app
             </a>
             . On another device, add an account in the app and type this key:
-            <span data-secret className="mt-2 block break-all rounded border border-line bg-paper p-3 font-code text-base tracking-widest">
+            <span data-secret className="mt-2 block break-all rounded border border-line bg-rail p-3 font-code text-base tracking-widest">
               {secretDisplay}
             </span>
           </li>

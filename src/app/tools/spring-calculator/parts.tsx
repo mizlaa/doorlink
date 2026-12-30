@@ -121,7 +121,7 @@ export function MeasurementField({
                 ))}
               </ol>
               {guide.example ? (
-                <p className="mt-2 rounded border border-line bg-paper px-2 py-1 font-code text-micro text-graphite">
+                <p className="mt-2 rounded border border-line bg-rail px-2 py-1 font-code text-micro text-graphite">
                   {guide.example[system]}
                 </p>
               ) : null}
@@ -146,7 +146,7 @@ export function SafetyNotice() {
 /** Hidden by default. The ordinary user never opens it. */
 export function Advanced({ children }: { children: ReactNode }) {
   return (
-    <details className="rounded border border-line bg-paper">
+    <details className="rounded border border-line bg-rail">
       <summary className="min-h-[48px] cursor-pointer list-none px-4 py-3 text-sm font-medium text-graphite marker:hidden">
         Advanced measurements
       </summary>

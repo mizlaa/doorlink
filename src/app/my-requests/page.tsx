@@ -69,7 +69,7 @@ export default async function MyRequestsPage() {
               <li key={lead.id}>
                 <Link
                   href={`/my-requests/${lead.id}`}
-                  className="block rounded-md border border-line bg-paper p-5 transition-colors hover:border-signal"
+                  className="block rounded-md border border-line bg-rail p-5 transition-colors hover:border-signal"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">

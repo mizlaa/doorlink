@@ -45,7 +45,7 @@ export function DocumentCard({
   const official = isConfirmedOfficial(doc)
 
   return (
-    <li className="rounded-md border border-line bg-paper p-4">
+    <li className="rounded-md border border-line bg-rail p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">

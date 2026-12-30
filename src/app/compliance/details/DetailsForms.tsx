@@ -293,7 +293,7 @@ export function LogoForm({ logoDataUri }: { logoDataUri: string | null }) {
         <img
           src={dataUri}
           alt="Your logo as it will appear on each document"
-          className="max-h-24 w-auto max-w-[16rem] rounded border border-line bg-paper object-contain p-2"
+          className="max-h-24 w-auto max-w-[16rem] rounded border border-line bg-rail object-contain p-2"
         />
       )}
 
