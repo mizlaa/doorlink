@@ -1,4 +1,6 @@
 import type { DocumentContent } from './blocks'
+import { applyCorrections } from './corrections'
+import { CURRENT_EDITION } from './editions'
 
 /**
  * The content of each document, transcribed from the source pack.
@@ -14,6 +16,9 @@ import type { DocumentContent } from './blocks'
  * against the manual" panel, a section needing professional review —
  * that flag is carried through rather than tidied away. The caveats are
  * the parts most worth keeping.
+ *
+ * This is edition 1 and stays as it was issued, out-of-date law included.
+ * Corrections go in corrections.ts; read a document with contentFor().
  */
 
 export const DOCUMENT_CONTENT: Record<string, DocumentContent> = {
@@ -2082,8 +2087,9 @@ export const DOCUMENT_CONTENT: Record<string, DocumentContent> = {
   },
 }
 
-export function contentFor(code: string): DocumentContent | null {
-  return DOCUMENT_CONTENT[code] ?? null
+export function contentFor(code: string, edition: string = CURRENT_EDITION.id): DocumentContent | null {
+  const source = DOCUMENT_CONTENT[code]
+  return source ? applyCorrections(source, edition) : null
 }
 
 /** Codes whose content has been transcribed and can be issued. */

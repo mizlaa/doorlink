@@ -1,19 +1,19 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import { redirect } from 'next/navigation'
 import { z } from 'zod'
-import { CompliancePurchaseStatus } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
 import { requireSession, RbacError } from '@/lib/rbac'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { AU_STATES } from '@/lib/australia'
-import { paymentProvider } from '@/lib/payments'
+import { paymentProvider, subscriptionCheckoutAvailable } from '@/lib/payments'
 import { checkLogoDataUri } from '@/lib/compliance/logo'
 import { isValidAbn, isValidAcn, normaliseAbn } from '@/lib/compliance/profile'
 import { currentCompliancePriceCents } from '@/lib/compliance/pricing-settings'
-import { COMPLIANCE_CURRENCY, purchaseReference } from '@/lib/compliance/pricing'
-import { complianceAccess } from '@/lib/compliance/entitlement'
+import { startCompliancePurchase, type StartPurchaseResult } from '@/lib/compliance/purchase'
+import { limitFor, tooManyMessage } from '@/lib/rate-limit'
 
 export type ComplianceActionState = { error?: string; ok?: boolean; notice?: string }
 
@@ -194,77 +194,35 @@ export async function removeComplianceLogoAction(
   return { ok: true, notice: 'Logo removed.' }
 }
 
-/**
- * Buying the pack.
- *
- * This is where the feature meets the fact that no payment provider is
- * connected. It does the real thing as far as it can go — it records a
- * PENDING purchase at the current price, then asks for a provider — and
- * stops honestly when there isn't one.
- *
- * What it must never do is mark the purchase PAID. A row saying someone
- * paid $29.99 when no money moved is a fabricated financial record, and
- * it would unlock the pack for free while looking, to anyone reading the
- * database later, exactly like a real sale.
- */
+/** Buying the pack: sends the buyer to Stripe. lib/compliance/purchase.ts records what happens there. */
 export async function startCompliancePurchaseAction(
   _prevState: ComplianceActionState,
   _formData: FormData
 ): Promise<ComplianceActionState> {
-  let userId: string
+  const session = await getSession()
+  if (!session) return { error: 'Please sign in again.' }
+
+  // Without both Stripe secrets a payment could be taken and never recorded,
+  // so nothing is started at all.
+  const provider = subscriptionCheckoutAvailable() ? paymentProvider() : null
+  if (!provider) return { error: 'The pack can’t be bought online yet. Nothing was charged.' }
+
+  const limited = await limitFor('checkoutStart', session.userId)
+  if (!limited.ok) return { error: tooManyMessage(limited) }
+
+  let result: StartPurchaseResult
   try {
-    userId = await requireUser()
-  } catch (error) {
-    if (error instanceof RbacError) return { error: error.message }
-    throw error
-  }
-
-  try {
-    const existing = await complianceAccess(userId)
-    if (existing.granted) return { ok: true, notice: 'You already have the pack.' }
-
-    const priceCents = await currentCompliancePriceCents()
-
-    const provider = paymentProvider()
-    if (!provider) {
-      // Recorded anyway, so the interest is not lost and the price at the
-      // time is on file. The status says exactly what it is.
-      await prisma.compliancePackPurchase.create({
-        data: {
-          userId,
-          reference: purchaseReference(),
-          priceCents,
-          currency: COMPLIANCE_CURRENCY,
-          status: CompliancePurchaseStatus.PENDING,
-        },
-      })
-
-      revalidatePath('/compliance')
-      return {
-        error:
-          'Doorlink cannot take payments yet. No payment provider is connected. Your interest has been recorded and you will be able to complete this purchase once one is.',
-      }
-    }
-
-    // Reached only once a provider exists. The webhook marks it PAID;
-    // nothing on this path does.
-    const reference = purchaseReference()
-    await prisma.compliancePackPurchase.create({
-      data: {
-        userId,
-        reference,
-        priceCents,
-        currency: COMPLIANCE_CURRENCY,
-        status: CompliancePurchaseStatus.PENDING,
-      },
-    })
-
-    revalidatePath('/compliance')
-    return { ok: true, notice: 'Purchase started.' }
+    const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '')
+    result = await startCompliancePurchase(session, await currentCompliancePriceCents(), provider, siteUrl)
   } catch (error) {
     if (isDatabaseUnreachable(error)) {
       return { error: 'The database is not reachable right now. Nothing was charged.' }
     }
     throw error
   }
+
+  if (result.kind === 'error') return { error: result.message }
+  revalidatePath('/compliance')
+  if (result.kind === 'owned') return { ok: true, notice: 'You already have the pack.' }
+  redirect(result.url)
 }

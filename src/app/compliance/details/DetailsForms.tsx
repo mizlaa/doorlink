@@ -10,8 +10,9 @@ import {
 } from '../actions'
 import { Field, Input, Select } from '@/components/ui/Field'
 import { Button } from '@/components/ui/Button'
+import { PhotoPicker } from '@/components/uploads/PhotoPicker'
 import { AU_STATES } from '@/lib/australia'
-import { ALLOWED_LOGO_TYPES, MAX_LOGO_BYTES, checkLogoDataUri } from '@/lib/compliance/logo'
+import { MAX_LOGO_BYTES, checkLogoDataUri } from '@/lib/compliance/logo'
 
 const initial: ComplianceActionState = {}
 
@@ -264,10 +265,10 @@ export function LogoForm({ logoDataUri }: { logoDataUri: string | null }) {
   const [dataUri, setDataUri] = useState<string | null>(logoDataUri)
   const [localError, setLocalError] = useState<string | null>(null)
 
-  function onPick(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
+  function onPicked([file]: File[]) {
     setLocalError(null)
-    if (!file) return
+    // Taking the new logo back out leaves the saved one showing.
+    if (!file) return setDataUri(logoDataUri)
 
     const reader = new FileReader()
     reader.onload = () => {
@@ -302,15 +303,9 @@ export function LogoForm({ logoDataUri }: { logoDataUri: string | null }) {
         <Field
           label="Logo image"
           htmlFor="logoFile"
-          hint={`PNG, JPEG or WebP, up to ${Math.round(MAX_LOGO_BYTES / 1024)} KB. SVG is not accepted.`}
+          hint="PNG, JPEG or WebP. Big images are made smaller for you."
         >
-          <Input
-            id="logoFile"
-            type="file"
-            accept={ALLOWED_LOGO_TYPES.join(',')}
-            onChange={onPick}
-            className="h-auto py-2"
-          />
+          <PhotoPicker id="logoFile" max={1} logo maxBytes={MAX_LOGO_BYTES} onReady={onPicked} sending={isPending} />
         </Field>
 
         {localError && (

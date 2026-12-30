@@ -4,6 +4,8 @@ import type { DocumentContent } from '@/lib/compliance/blocks'
 import type { ComplianceDocument } from '@/lib/compliance/catalogue'
 import { COMPLIANCE_DISCLAIMER } from '@/lib/compliance/catalogue'
 import { legislationFor } from '@/lib/compliance/jurisdiction'
+import { CURRENT_EDITION, type Edition } from '@/lib/compliance/editions'
+import { legalDate } from '@/lib/legal/date'
 
 type ProfileLike = Partial<Record<ProfileKey, unknown>> & { logoDataUri?: string | null }
 
@@ -25,10 +27,12 @@ export function DocumentView({
   meta,
   content,
   profile,
+  edition = CURRENT_EDITION,
 }: {
   meta: ComplianceDocument
   content: DocumentContent
   profile: ProfileLike
+  edition?: Edition
 }) {
   const business = value(profile, 'businessName') || '[ Business name ]'
   const logo = profile.logoDataUri ?? null
@@ -79,7 +83,7 @@ export function DocumentView({
       <p className="cp-intro">{content.intro}</p>
 
       {content.blocks.map((block, index) => (
-        <BlockView key={index} block={block} profile={profile} code={meta.code} />
+        <BlockView key={index} block={block} profile={profile} code={meta.code} edition={edition.id} />
       ))}
 
       <p className="cp-disclaimer">{COMPLIANCE_DISCLAIMER}</p>
@@ -87,14 +91,15 @@ export function DocumentView({
       <footer className="cp-foot">
         <span>{business} | Compliance &amp; Safety Documentation</span>
         <span>
-          {meta.code} Version: {value(profile, 'packVersion') || '________'}
+          {meta.code} Version: {value(profile, 'packVersion') || '________'} | Template edition {edition.id}
+          {edition.lawCheckedOn && `, law checked ${legalDate(edition.lawCheckedOn)}`}
         </span>
       </footer>
     </article>
   )
 }
 
-function BlockView({ block, profile, code }: { block: Block; profile: ProfileLike; code: string }) {
+function BlockView({ block, profile, code, edition }: { block: Block; profile: ProfileLike; code: string; edition: string }) {
   switch (block.kind) {
     case 'heading':
       return (
@@ -129,8 +134,8 @@ function BlockView({ block, profile, code }: { block: Block; profile: ProfileLik
         <table className="cp-table">
           <thead>
             <tr>
-              {block.head.map((h) => (
-                <th key={h}>{h}</th>
+              {block.head.map((h, i) => (
+                <th key={i}>{h}</th>
               ))}
             </tr>
           </thead>
@@ -153,16 +158,16 @@ function BlockView({ block, profile, code }: { block: Block; profile: ProfileLik
         <table className="cp-table">
           <thead>
             <tr>
-              {block.head.map((h) => (
-                <th key={h}>{h}</th>
+              {block.head.map((h, i) => (
+                <th key={i}>{h}</th>
               ))}
             </tr>
           </thead>
           <tbody>
             {Array.from({ length: block.count }, (_, i) => (
               <tr key={i}>
-                {block.head.map((h) => (
-                  <td key={h} className="cp-blank" />
+                {block.head.map((_, j) => (
+                  <td key={j} className="cp-blank" />
                 ))}
               </tr>
             ))}
@@ -174,10 +179,10 @@ function BlockView({ block, profile, code }: { block: Block; profile: ProfileLik
       return (
         <table className="cp-fields">
           <tbody>
-            {block.rows.map((row) => {
+            {block.rows.map((row, i) => {
               const filled = value(profile, row.value)
               return (
-                <tr key={row.label}>
+                <tr key={i}>
                   <th scope="row">{row.label}</th>
                   <td className={filled ? undefined : 'cp-blank'}>{filled}</td>
                 </tr>
@@ -240,7 +245,7 @@ function BlockView({ block, profile, code }: { block: Block; profile: ProfileLik
       )
 
     case 'legislation': {
-      const list = legislationFor(value(profile, 'state') || null)
+      const list = legislationFor(value(profile, 'state') || null, edition)
       return (
         <>
           <p className="cp-para">
@@ -252,10 +257,12 @@ function BlockView({ block, profile, code }: { block: Block; profile: ProfileLik
             )}
           </p>
           <ul className="cp-bullets">
-            {list.items.map((item) => (
+            {(block.only === 'safety' ? list.safety : list.items).map((item) => (
               <li key={item}>{item}</li>
             ))}
           </ul>
+          {list.regulator && <p className="cp-para">Regulator: {list.regulator}.</p>}
+          {list.note && <p className="cp-para">{list.note}</p>}
           {/* The gap is printed, not hidden. A document that quietly
               dropped the state instruments would read as though the
               Commonwealth list were the whole of the law. */}

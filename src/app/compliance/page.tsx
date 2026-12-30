@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { getSession } from '@/lib/auth'
 import { formatMoney } from '@/lib/money'
-import { paymentsAvailable } from '@/lib/payments'
+import { subscriptionCheckoutAvailable } from '@/lib/payments'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import {
@@ -25,10 +25,11 @@ export const metadata: Metadata = {
     'Fifteen compliance and safety templates for the door, gate and shutter trade, branded with your business details.',
 }
 
-export default async function CompliancePage() {
+export default async function CompliancePage({ searchParams }: { searchParams: Promise<{ checkout?: string }> }) {
+  const { checkout } = await searchParams
   const session = await getSession()
   const priceCents = await currentCompliancePriceCents()
-  const canPay = paymentsAvailable()
+  const canPay = subscriptionCheckoutAvailable()
 
   let access = { granted: false, known: true, purchasedAt: null as Date | null }
   let profileReady = false
@@ -48,7 +49,9 @@ export default async function CompliancePage() {
   return (
     <div className="mx-auto flex max-w-shell flex-col gap-10 px-4 py-10">
       <header className="flex flex-col gap-4">
-        <Badge tone="signal">Add-on</Badge>
+        <Badge tone="signal" className="self-start">
+          Add-on
+        </Badge>
         <h1 className="max-w-3xl text-3xl font-semibold tracking-tight text-graphite sm:text-4xl">
           Compliance &amp; Safety Pack
         </h1>
@@ -62,6 +65,18 @@ export default async function CompliancePage() {
           </span>
           <span className="text-sm text-zinc-deep">One-off payment · {TOTAL_PAGES} pages · A4</span>
         </div>
+
+        {checkout === 'success' && canPay && session && access.known && !access.granted && (
+          <p role="status" className="max-w-prose text-sm text-graphite">
+            Thanks. We&apos;re waiting for your payment to be confirmed, which usually takes under a minute. Refresh this page
+            to open your pack.
+          </p>
+        )}
+        {checkout === 'cancel' && !access.granted && (
+          <p role="status" className="text-sm text-graphite-soft">
+            Nothing was charged. You can buy the pack whenever you&apos;re ready.
+          </p>
+        )}
 
         {access.granted ? (
           <div className="flex flex-wrap items-center gap-3">
@@ -80,7 +95,7 @@ export default async function CompliancePage() {
             statement that you have not bought it. Try again shortly.
           </p>
         ) : (
-          <PurchaseButton signedIn={Boolean(session)} canPay={canPay} />
+          !(checkout === 'success' && canPay && session) && <PurchaseButton signedIn={Boolean(session)} canPay={canPay} />
         )}
 
         {/* Someone deciding whether to spend money on documents should be
@@ -110,8 +125,8 @@ export default async function CompliancePage() {
       <Panel className="border-caution/30 bg-caution-tint">
         <PanelBody>
           <p className="text-sm text-graphite">
-            <span className="font-semibold text-caution">Templates, not legal advice.</span> NSW legislation
-            is included; other states add their own.
+            <span className="font-semibold text-caution">Templates, not legal advice.</span> Work
+            safety laws for every state and territory are named, and you check they suit your work.
           </p>
         </PanelBody>
       </Panel>

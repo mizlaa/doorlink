@@ -10,37 +10,36 @@ const initial: ComplianceActionState = {}
 export function PurchaseButton({ signedIn, canPay }: { signedIn: boolean; canPay: boolean }) {
   const [state, formAction, isPending] = useActionState(startCompliancePurchaseAction, initial)
 
-  if (!signedIn) {
+  // Said first, so nobody signs in to find they can't buy it.
+  if (!canPay) {
     return (
-      <div className="flex flex-col gap-2">
-        <Link href="/sign-in" className="font-medium text-signal hover:text-signal-hover">
-          Sign in to buy the pack<span aria-hidden="true"> →</span>
-        </Link>
-      </div>
+      <p className="max-w-prose text-sm text-graphite-soft">
+        The pack can&apos;t be bought online yet. You can read the documents below in the meantime.
+      </p>
     )
   }
 
-  // The button is not dressed up as functional when it cannot complete.
-  // Pressing it records interest and says plainly why nothing was
-  // charged, which is the honest version of a checkout that has no
-  // provider behind it.
+  if (!signedIn) {
+    return (
+      <Link
+        href="/sign-in?next=/compliance"
+        className="inline-flex min-h-[44px] items-center font-medium text-signal hover:text-signal-hover"
+      >
+        Sign in to buy the pack<span aria-hidden="true">&nbsp;→</span>
+      </Link>
+    )
+  }
+
   return (
     <form action={formAction} className="flex flex-col gap-2">
       <div>
         <Button type="submit" disabled={isPending}>
-          {isPending ? 'Working…' : canPay ? 'Buy the pack' : 'Register interest'}
+          {isPending ? 'Opening payment…' : 'Buy the pack'}
         </Button>
       </div>
 
-      {!canPay && !state.error && (
-        <p className="max-w-prose text-sm text-zinc-deep">
-          No payment provider is connected yet, so nothing can be charged. Pressing this records your interest
-          at today&apos;s price.
-        </p>
-      )}
-
       {state.error && (
-        <p role="alert" className="max-w-prose text-sm text-caution">
+        <p role="alert" className="max-w-prose text-sm text-bad">
           {state.error}
         </p>
       )}
