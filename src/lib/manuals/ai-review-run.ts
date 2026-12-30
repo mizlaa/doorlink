@@ -76,7 +76,7 @@ export async function runAiReview(request: ReviewRequest): Promise<ReviewOutcome
   }
 
   try {
-    const client = new Anthropic({ timeout: TIMEOUT_MS })
+    const client = new Anthropic({ timeout: TIMEOUT_MS, maxRetries: 1 })
     const response = await client.messages.parse({
       model: AI_MODEL,
       max_tokens: 4096,

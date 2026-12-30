@@ -28,7 +28,7 @@ export default async function TeamPage() {
   return (
     <>
       <PageHeader title="Team" subtitle="Who can be booked for visits, and what each person can see." />
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <div className="flex flex-col gap-6">
           <Card>
             <SectionTitle>People</SectionTitle>

@@ -33,6 +33,37 @@ export function canWithdrawVerification(status: VerificationStatus): boolean {
   return status === VerificationStatus.SUBMITTED
 }
 
+/** What an admin checked before giving the badge. */
+const CHECKED_FIELDS = ['businessName', 'abn', 'licenceNumber', 'insurerName', 'insurancePolicyNumber', 'insuranceExpiresAt'] as const
+
+type CheckedDetails = Partial<Record<(typeof CHECKED_FIELDS)[number], string | Date | null>>
+
+/**
+ * The badge means Doorlink looked at these exact details. Changing one of
+ * them takes the badge off and puts the profile back in the queue, so
+ * nobody can be checked under one licence and trade under another. Returns
+ * the extra fields to save with the change, or nothing when the badge
+ * isn't affected.
+ */
+export function recheckAfterChange(
+  profile: Parameters<typeof missingForVerification>[0] & CheckedDetails & { verificationStatus: VerificationStatus },
+  change: CheckedDetails
+): { verificationStatus: VerificationStatus; verified: false; verifiedAt: null } | Record<string, never> {
+  // Being looked at right now counts: the admin must decide on what is there now.
+  const checked = profile.verificationStatus === VerificationStatus.VERIFIED || profile.verificationStatus === VerificationStatus.IN_REVIEW
+  if (!checked) return {}
+  const same = (a: string | Date | null | undefined, b: string | Date | null | undefined) =>
+    (a instanceof Date ? a.toISOString() : (a ?? '')) === (b instanceof Date ? b.toISOString() : (b ?? ''))
+  if (!CHECKED_FIELDS.some((field) => field in change && !same(profile[field], change[field]))) return {}
+
+  const complete = missingForVerification({ ...profile, ...(change as Partial<typeof profile>) }).length === 0
+  return {
+    verificationStatus: complete ? VerificationStatus.SUBMITTED : VerificationStatus.UNVERIFIED,
+    verified: false,
+    verifiedAt: null,
+  }
+}
+
 /**
  * What a verification submission needs before it is worth an admin's
  * time. Returned as a list of what is missing so the form can say so,

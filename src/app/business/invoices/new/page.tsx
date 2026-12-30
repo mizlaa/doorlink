@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { JobStatus } from '@prisma/client'
 import { businessPage } from '@/lib/business/guard'
 import { formatAddress } from '@/lib/business/crm'
+import { jobTitle } from '@/lib/jobs/title'
 import { formatMoney } from '@/lib/money'
 import { prisma } from '@/lib/prisma'
 import { Card, PageHeader } from '@/components/business/ui'
@@ -30,7 +31,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
       },
       orderBy: [{ completedAt: 'desc' }, { updatedAt: 'desc' }],
       take: 30,
-      select: { id: true, reference: true, title: true, agreedPriceCents: true, currency: true, businessCustomer: { select: { name: true } }, property: { select: { addressLine: true, suburb: true, state: true, postcode: true } } },
+      select: { id: true, reference: true, title: true, description: true, lead: { select: { title: true } }, automatedQuote: { select: { product: true, widthMm: true, heightMm: true } }, agreedPriceCents: true, currency: true, businessCustomer: { select: { name: true } }, property: { select: { addressLine: true, suburb: true, state: true, postcode: true } } },
     }),
     prisma.businessCustomer.findMany({
       where: { businessId: business.businessId, archivedAt: null },
@@ -50,8 +51,8 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
           preselected={preselected}
           jobs={jobs.map((j) => ({
             value: `job:${j.id}`,
-            title: `${j.businessCustomer?.name ?? 'Customer'} · ${j.title ?? j.reference}`,
-            detail: [formatAddress(j.property), j.reference].filter(Boolean).join(' · '),
+            title: jobTitle(j),
+            detail: [j.businessCustomer?.name ?? 'Customer', formatAddress(j.property), j.reference].filter(Boolean).join(' · '),
             amount: j.agreedPriceCents !== null ? formatMoney(j.agreedPriceCents, j.currency) : null,
           }))}
           customers={customers.map((c) => ({

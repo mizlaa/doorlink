@@ -66,7 +66,7 @@ export default async function BusinessProfilePage({ params, searchParams }: Prop
   const backTo = from && /^DL-CMP-[0-9A-Z]{6,12}$/.test(from) ? `/compare/${from}` : null
 
   return (
-    <div className="mx-auto w-full max-w-shell px-4 py-10 sm:py-14">
+    <div className="mx-auto w-full max-w-shell px-4 pb-14 pt-6 sm:pt-10">
       {backTo && (
         <Link href={backTo} className="mb-4 inline-block text-sm font-medium text-signal hover:text-signal-hover">
           ← Back to your quotes
@@ -94,7 +94,7 @@ export default async function BusinessProfilePage({ params, searchParams }: Prop
           </h1>
           <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
             <Stars average={card.ratingAvg} count={card.ratingCount} />
-            {card.jobsCompleted > 0 && <span className="text-sm text-zinc-deep">{card.jobsCompleted} jobs completed on Doorlink</span>}
+            {card.jobsCompleted > 0 && <span className="text-sm text-zinc-deep">{card.jobsCompleted} {card.jobsCompleted === 1 ? 'job' : 'jobs'} completed on Doorlink</span>}
           </div>
         </div>
         <Link
@@ -109,14 +109,14 @@ export default async function BusinessProfilePage({ params, searchParams }: Prop
         <div className="min-w-0">
           {profile.description && (
             <section className="mb-8">
-              <h2 className="mb-2 text-sm font-medium text-graphite">About</h2>
+              <h2 className="mb-2 text-base font-semibold text-graphite">About</h2>
               <p className="whitespace-pre-line text-graphite-soft">{profile.description}</p>
             </section>
           )}
 
           {profile.portfolio.length > 0 && (
             <section className="mb-8" aria-labelledby="portfolio-heading">
-              <h2 id="portfolio-heading" className="mb-3 text-sm font-medium text-graphite">
+              <h2 id="portfolio-heading" className="mb-3 text-base font-semibold text-graphite">
                 Recent installations
               </h2>
               <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -132,7 +132,7 @@ export default async function BusinessProfilePage({ params, searchParams }: Prop
           )}
 
           <section id="reviews" aria-labelledby="reviews-heading" className="scroll-mt-24">
-            <h2 id="reviews-heading" className="mb-1 text-sm font-medium text-graphite">
+            <h2 id="reviews-heading" className="mb-1 text-base font-semibold text-graphite">
               Verified reviews
             </h2>
             <p className="mb-4 text-sm text-zinc-deep">

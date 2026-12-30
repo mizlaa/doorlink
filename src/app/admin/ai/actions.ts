@@ -1,9 +1,10 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { getSession } from '@/lib/auth'
+import { requireAdmin } from '@/lib/admin-access'
+import type { Session } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { requirePermission } from '@/lib/rbac'
+import { RbacError } from '@/lib/rbac'
 import { parseMoney } from '@/lib/pricing/validation'
 import { AI_SETTINGS_KEY, aiSettings } from '@/lib/ai/settings'
 
@@ -15,7 +16,13 @@ function whole(value: FormDataEntryValue | null, min: number, max: number): numb
 }
 
 export async function saveAiSettingsAction(_prev: AiSettingsState, formData: FormData): Promise<AiSettingsState> {
-  const session = requirePermission(await getSession(), 'admin:settings')
+  let session: Session
+  try {
+    session = await requireAdmin()
+  } catch (error) {
+    if (error instanceof RbacError) return { error: error.message }
+    throw error
+  }
   const costText = String(formData.get('cost') ?? '').trim()
   const cost = costText === '' ? null : parseMoney(costText)
   if (costText !== '' && (cost === null || cost > 10_000)) return { error: 'Enter the cost per image in dollars, like 0.19.' }

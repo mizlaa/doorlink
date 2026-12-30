@@ -3,6 +3,7 @@
 import { useActionState, useEffect, useState } from 'react'
 import { keepValuesOnSubmit } from '@/lib/keep-form-values'
 import { Button } from '@/components/ui/Button'
+import { ConfirmButton } from '@/components/ui/ConfirmButton'
 import { Field, Input, Select } from '@/components/ui/Field'
 import { issueInvoiceAction, recordPaymentAction, reversePaymentAction, sendInvoiceAction, shareInvoiceAction, voidInvoiceAction, type InvoiceState } from '../actions'
 
@@ -33,30 +34,29 @@ export function IssueButton({ id }: { id: string }) {
       <Button type="submit" size="lg" className="h-12 px-8" disabled={pending}>
         {pending ? 'Issuing…' : 'Issue invoice'}
       </Button>
-      <p className="text-micro text-zinc-deep">Issuing gives it your next invoice number and locks it. After that it can be sent, paid or voided, but not edited.</p>
+      <p className="text-micro text-zinc-deep">This gives it your next invoice number. You can’t edit it after that.</p>
     </form>
   )
 }
 
 export function DiscardDraftButton({ id }: { id: string }) {
-  const [, formAction, pending] = useActionState(voidInvoiceAction, initial)
+  const [, formAction] = useActionState(voidInvoiceAction, initial)
   return (
     <form action={formAction}>
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="draft" value="1" />
-      <Button type="submit" variant="ghost" className="text-bad" disabled={pending}>
-        Discard draft
-      </Button>
+      <ConfirmButton label="Discard draft" question="Discard this draft?" />
     </form>
   )
 }
 
 export function SendForm({ id, defaultTo, deliverable }: { id: string; defaultTo: string; deliverable: boolean }) {
   const [state, formAction, pending] = useActionState(sendInvoiceAction, initial)
+  if (!deliverable) return <p className="text-sm text-graphite-soft">Email isn’t switched on yet. Download the PDF or share a link instead.</p>
   return (
     <form action={formAction} onSubmit={keepValuesOnSubmit(formAction)} className="flex flex-col gap-3">
       <input type="hidden" name="id" value={id} />
-      <Field label="Send to" htmlFor="to" hint={deliverable ? 'The PDF is attached, with a link to view it online.' : 'Email isn’t connected on this site yet, so a send will fail. Download the PDF or copy the link instead.'}>
+      <Field label="Send to" htmlFor="to" hint="The PDF is attached, with a link to view it online.">
         <Input id="to" name="to" type="email" required defaultValue={defaultTo} placeholder="customer@example.com" />
       </Field>
       <Result state={state} />
@@ -108,7 +108,7 @@ export function ShareForm({ id, active }: { id: string; active: boolean }) {
         </div>
       )}
       <Result state={state.link ? {} : state} />
-      <p className="text-micro text-zinc-deep">Anyone with the link can view and download this invoice, without signing in, for 60 days. Replace it to cut off an old link.</p>
+      <p className="text-micro text-zinc-deep">Anyone with the link can open this invoice for 60 days. Replace it to cut off an old link.</p>
     </div>
   )
 }

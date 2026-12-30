@@ -1,6 +1,7 @@
 'use client'
 
 import { useActionState, useState } from 'react'
+import Link from 'next/link'
 import { AU_STATES } from '@/lib/australia'
 import { keepValuesOnSubmit } from '@/lib/keep-form-values'
 import { Button } from '@/components/ui/Button'
@@ -100,7 +101,7 @@ export function MeasureForm({
           {TIMES.map((time) => (
             <label
               key={time.id}
-              className="cursor-pointer rounded-full border border-line bg-rail px-3.5 py-2 text-sm text-graphite has-[:checked]:border-signal has-[:checked]:bg-signal has-[:checked]:text-paper has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal"
+              className="cursor-pointer inline-flex min-h-11 items-center rounded-full border border-edge/60 bg-rail px-4 text-sm text-graphite has-[:checked]:border-signal has-[:checked]:bg-signal has-[:checked]:text-paper has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal"
             >
               <input type="checkbox" name="preferredTimes" value={time.id} defaultChecked={time.id === 'flexible'} className="sr-only" />
               {time.label}
@@ -128,7 +129,7 @@ export function MeasureForm({
                     onClick={() => toggle(company.key)}
                     className={cn(
                       'flex w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-3 text-left text-sm transition-colors',
-                      selected ? 'border-signal bg-signal-tint' : 'border-line bg-paper hover:border-zinc'
+                      selected ? 'border-signal bg-signal-tint' : 'border-edge/50 bg-rail hover:border-zinc'
                     )}
                   >
                     <span className="min-w-0">
@@ -141,7 +142,7 @@ export function MeasureForm({
                       aria-hidden="true"
                       className={cn(
                         'flex h-5 w-5 shrink-0 items-center justify-center rounded border text-micro font-bold',
-                        selected ? 'border-signal bg-signal text-paper' : 'border-line bg-paper text-transparent'
+                        selected ? 'border-signal bg-signal text-paper' : 'border-edge bg-rail text-transparent'
                       )}
                     >
                       ✓
@@ -154,8 +155,11 @@ export function MeasureForm({
         </fieldset>
       ) : (
         <p className="rounded-lg border border-dashed border-line bg-rail px-4 py-3 text-sm text-graphite-soft">
-          <span className="font-medium text-graphite">No local companies available yet.</span> Send your request anyway and we’ll keep it for the
-          first company that registers to cover your area.
+          <span className="font-medium text-graphite">No company on Doorlink covers this area yet.</span> You can save your request here, or{' '}
+          <Link href={`/request-technician?spec=${encodeURIComponent(spec)}`} className="font-medium text-signal hover:text-signal-hover">
+            post it as a job
+          </Link>{' '}
+          so technicians can quote on it.
         </p>
       )}
 
@@ -166,7 +170,7 @@ export function MeasureForm({
       )}
 
       <Button type="submit" size="lg" className="h-12" disabled={pending || (companies.length > 0 && chosen.length === 0)}>
-        {pending ? 'Sending…' : 'Send measure request'}
+        {pending ? 'Sending…' : companies.length > 0 ? 'Send measure request' : 'Save measure request'}
       </Button>
       <p className="-mt-2 text-center text-micro text-zinc-deep">Free. No obligation. Your design goes with it.</p>
     </form>

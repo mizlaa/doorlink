@@ -26,14 +26,14 @@ export function BusinessDetailsForm({ initial }: { initial: BusinessDetails }) {
         <Field label="Business phone" htmlFor="businessPhone" hint="Given to a customer once they book.">
           <Input id="businessPhone" name="businessPhone" type="tel" required defaultValue={initial.phone} />
         </Field>
-        <Field label="ABN (optional)" htmlFor="abn">
+        <Field label="ABN" htmlFor="abn" hint="Needed for tax invoices.">
           <Input id="abn" name="abn" inputMode="numeric" defaultValue={initial.abn} />
         </Field>
       </div>
       <Field label="Email for quote alerts" htmlFor="businessEmail">
         <Input id="businessEmail" name="businessEmail" type="email" required defaultValue={initial.email} />
       </Field>
-      <div className="grid grid-cols-[1fr_6.5rem_5.5rem] gap-2">
+      <div className="grid grid-cols-2 gap-3 [&>:first-child]:col-span-2 sm:grid-cols-[minmax(0,1fr)_6.5rem_5.5rem] sm:[&>:first-child]:col-span-1">
         <Field label="Suburb" htmlFor="suburb">
           <Input id="suburb" name="suburb" defaultValue={initial.suburb} />
         </Field>
@@ -66,7 +66,10 @@ export function BusinessDetailsForm({ initial }: { initial: BusinessDetails }) {
         <Button type="submit" disabled={isPending}>
           {isPending ? 'Saving…' : 'Save details'}
         </Button>
-        <Link href="/pricing" className="text-sm font-medium text-signal hover:text-signal-hover">
+        <Link
+          href="/pricing"
+          className="inline-flex min-h-11 items-center px-2 text-sm font-medium text-signal hover:text-signal-hover"
+        >
           Cancel
         </Link>
       </div>

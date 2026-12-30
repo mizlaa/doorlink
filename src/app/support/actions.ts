@@ -1,5 +1,6 @@
 'use server'
 
+import { ADMIN_TWO_STEP_MESSAGE, adminTwoStepMissing, requireAdmin } from '@/lib/admin-access'
 import { limitFor, tooManyMessage } from '@/lib/rate-limit'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
@@ -7,7 +8,7 @@ import { z } from 'zod'
 import { SupportPriority, SupportStatus } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getSession, type Session } from '@/lib/auth'
-import { requireSession, requirePermission, can, RbacError } from '@/lib/rbac'
+import { requireSession, can, RbacError } from '@/lib/rbac'
 import { isDatabaseUnreachable, isRecordNotFound } from '@/lib/db-errors'
 
 export type SupportFormState = { error?: string }
@@ -17,8 +18,8 @@ async function ownerOrSupportAdmin(session: Session, ticketUserId: string): Prom
 }
 
 const createTicketSchema = z.object({
-  subject: z.string().trim().min(1, 'Enter a subject.'),
-  body: z.string().trim().min(1, 'Describe what you need help with.'),
+  subject: z.string().trim().min(1, 'Enter a subject.').max(160, 'Keep the subject under 160 characters.'),
+  body: z.string().trim().min(1, 'Describe what you need help with.').max(4000, 'Keep it under 4,000 characters. You can add more in a reply.'),
 })
 
 export async function createTicketAction(
@@ -64,7 +65,7 @@ export async function createTicketAction(
 
 const replySchema = z.object({
   ticketId: z.string().trim().min(1),
-  body: z.string().trim().min(1, 'Enter a message.'),
+  body: z.string().trim().min(1, 'Enter a message.').max(4000, 'Keep replies under 4,000 characters.'),
 })
 
 export async function addMessageAction(
@@ -79,6 +80,9 @@ export async function addMessageAction(
     throw error
   }
 
+  const limited = await limitFor('supportMessage', session.userId)
+  if (!limited.ok) return { error: tooManyMessage(limited) }
+
   const parsed = replySchema.safeParse({
     ticketId: formData.get('ticketId'),
     body: formData.get('body'),
@@ -92,6 +96,7 @@ export async function addMessageAction(
     if (!ticket || !(await ownerOrSupportAdmin(session, ticket.userId))) {
       return { error: 'Ticket not found.' }
     }
+    if (ticket.userId !== session.userId && (await adminTwoStepMissing(session))) return { error: ADMIN_TWO_STEP_MESSAGE }
 
     await prisma.supportMessage.create({
       data: { ticketId: ticket.id, senderId: session.userId, body: parsed.data.body },
@@ -125,7 +130,7 @@ export async function updateTicketAction(
   formData: FormData
 ): Promise<SupportFormState> {
   try {
-    requirePermission(await getSession(), 'support:write:any')
+    await requireAdmin('support:write:any')
   } catch (error) {
     if (error instanceof RbacError) return { error: error.message }
     throw error

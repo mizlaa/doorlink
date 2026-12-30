@@ -1,11 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { deliveryChannels } from '@/lib/notifications'
 import { NotConnected } from '@/components/ui/NotConnected'
+import { Notice, PageHeader } from '@/components/business/ui'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { MarkAllRead } from './MarkAllRead'
 
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: 'Notifications' }
 
 export default async function NotificationsPage() {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
 
   let notifications
   try {
@@ -35,32 +36,24 @@ export default async function NotificationsPage() {
   const channels = deliveryChannels()
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10 sm:py-14">
-      <header className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-graphite">Notifications</h1>
-          <p className="mt-1 text-graphite-soft">
-            {unread > 0 ? `${unread} unread.` : 'Everything here has been read.'}
-          </p>
-        </div>
-        {unread > 0 && <MarkAllRead />}
-      </header>
+    <div className="mx-auto max-w-3xl px-4 py-6 sm:py-8">
+      <PageHeader
+        title="Notifications"
+        subtitle={notifications.length === 0 ? undefined : unread > 0 ? `${unread} unread` : 'You’re up to date.'}
+        action={unread > 0 && <MarkAllRead />}
+      />
 
-      {/* Says which channels a notification actually reaches. Two of the
-          three are in the brief and neither is connected, and a settings
-          screen with toggles for them would imply they work. */}
-      {(!channels.email || !channels.push) && (
-        <p className="mb-8 rounded-md border border-caution/30 bg-caution-tint p-4 text-sm text-graphite">
-          Notifications appear here and nowhere else right now.{' '}
-          {!channels.email && 'No email provider is connected, so none of these were emailed to you. '}
-          {!channels.push && 'Push notifications are not set up, so your phone will not buzz.'}
-        </p>
+      {/* Said here because people otherwise wait for an email or a buzz that isn't coming. */}
+      {!channels.email && !channels.push && (
+        <div className="mb-6">
+          <Notice>Alerts only show here for now, so check back.</Notice>
+        </div>
       )}
 
       {notifications.length === 0 ? (
         <EmptyState
           title="Nothing yet"
-          description="Quotes, job updates, messages and reviews all land here."
+          description="Quotes, job updates, messages and reviews show up here."
         />
       ) : (
         <ul className="flex flex-col gap-2">
@@ -96,16 +89,16 @@ export default async function NotificationsPage() {
                 {notification.href ? (
                   <Link
                     href={notification.href}
-                    className={`block rounded-md border p-4 transition-colors hover:border-signal ${
-                      isUnread ? 'border-signal/40 bg-signal-tint' : 'border-line bg-paper'
+                    className={`block rounded-lg border p-4 transition-colors hover:border-signal ${
+                      isUnread ? 'border-signal/40 bg-signal-tint' : 'border-line bg-rail'
                     }`}
                   >
                     {body}
                   </Link>
                 ) : (
                   <div
-                    className={`rounded-md border p-4 ${
-                      isUnread ? 'border-signal/40 bg-signal-tint' : 'border-line bg-paper'
+                    className={`rounded-lg border p-4 ${
+                      isUnread ? 'border-signal/40 bg-signal-tint' : 'border-line bg-rail'
                     }`}
                   >
                     {body}

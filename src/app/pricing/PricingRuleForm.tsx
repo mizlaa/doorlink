@@ -87,10 +87,10 @@ function Segmented<T extends string>({
         <label
           key={option.id}
           className={cn(
-            'cursor-pointer rounded-full border px-3.5 py-1.5 text-sm transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal',
+            'inline-flex min-h-11 cursor-pointer items-center rounded-full border px-4 text-sm transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal',
             value === option.id
               ? 'border-signal bg-signal text-paper'
-              : 'border-line bg-paper text-graphite hover:border-zinc'
+              : 'border-edge/60 bg-rail text-graphite hover:border-edge'
           )}
         >
           <input
@@ -115,7 +115,7 @@ function PricePreview({ values }: { values: RuleFormValues }) {
   if (price === null || install === null) return null
   const breakdown = gstBreakdown(price + install, values.gst)
   return (
-    <p className="rounded-md border border-line bg-rail px-3 py-2 text-sm text-graphite">
+    <p className="rounded border border-line bg-paper px-3 py-2 text-sm text-graphite">
       Customer sees {formatMoney(breakdown.subtotalExGstCents)} + GST {formatMoney(breakdown.gstCents)} ={' '}
       <span className="font-semibold">{formatMoney(breakdown.totalIncGstCents)} inc GST</span>
       {values.installation === 'SEPARATE' && ' (with installation)'}
@@ -132,6 +132,18 @@ export function PricingRuleForm({ initial = EMPTY_RULE }: { initial?: RuleFormVa
   const listedMotors = motorBrandsFor(values.product)
   const hasMotor = productHasMotor(values.product)
   const hasMaterial = ['SLIDING_GATE', 'SWING_GATE', 'PEDESTRIAN_GATE', 'FENCE'].includes(values.product)
+  // Decided once: an edit with details already filled in opens showing them.
+  const [hasExtras] = useState(
+    () =>
+      !!(
+        initial.productBrand ||
+        initial.productModel ||
+        initial.material ||
+        initial.motorAddOn ||
+        initial.motorBrand ||
+        initial.note
+      )
+  )
   const showMotorBrand = values.motorIncluded || values.motorAddOn.trim() !== ''
 
   function changeProduct(product: PricedProductId) {
@@ -139,7 +151,9 @@ export function PricingRuleForm({ initial = EMPTY_RULE }: { initial?: RuleFormVa
       ...current,
       product,
       productStyle: product === 'GARAGE_DOOR' ? current.productStyle : '',
-      material: ['SLIDING_GATE', 'SWING_GATE', 'PEDESTRIAN_GATE', 'FENCE'].includes(product) ? current.material : '',
+      material: ['SLIDING_GATE', 'SWING_GATE', 'PEDESTRIAN_GATE', 'FENCE'].includes(product)
+        ? current.material
+        : '',
       motorIncluded: productHasMotor(product) ? current.motorIncluded : false,
       // A listed brand from another product would not be valid here.
       motorBrand:
@@ -189,46 +203,6 @@ export function PricingRuleForm({ initial = EMPTY_RULE }: { initial?: RuleFormVa
         )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field
-          label="Brand (optional)"
-          htmlFor="productBrand"
-          hint="The brand you supply, e.g. Gliderol. Leave blank if you don’t name one."
-        >
-          <Input
-            id="productBrand"
-            name="productBrand"
-            maxLength={60}
-            value={values.productBrand}
-            onChange={(e) => set('productBrand', e.target.value)}
-          />
-        </Field>
-        <Field label="Model or range (optional)" htmlFor="productModel">
-          <Input
-            id="productModel"
-            name="productModel"
-            maxLength={80}
-            value={values.productModel}
-            onChange={(e) => set('productModel', e.target.value)}
-          />
-        </Field>
-      </div>
-
-      {hasMaterial ? (
-        <Field label="Material" htmlFor="material" hint="Customers who choose another material don’t match this price.">
-          <Select id="material" name="material" value={values.material} onChange={(e) => set('material', e.target.value)}>
-            <option value="">Any material</option>
-            {RULE_MATERIALS.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.label}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      ) : (
-        <input type="hidden" name="material" value="" />
-      )}
-
       <fieldset>
         <legend className="mb-2 text-sm font-medium text-graphite">
           Sizes this price covers (mm, both ends included)
@@ -260,6 +234,33 @@ export function PricingRuleForm({ initial = EMPTY_RULE }: { initial?: RuleFormVa
         </div>
       </fieldset>
 
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Price ($)" htmlFor="price">
+          <Input
+            id="price"
+            name="price"
+            inputMode="decimal"
+            required
+            placeholder="3000"
+            value={values.price}
+            onChange={(e) => set('price', e.target.value)}
+          />
+        </Field>
+        <Field label="GST" htmlFor="gst">
+          <Select
+            id="gst"
+            name="gst"
+            value={values.gst}
+            onChange={(e) => set('gst', e.target.value as GstTreatmentId)}
+          >
+            <option value="EXCLUSIVE">Price plus GST</option>
+            <option value="INCLUSIVE">Price includes GST</option>
+          </Select>
+        </Field>
+      </div>
+
+      <PricePreview values={values} />
+
       {hasMotor ? (
         <fieldset>
           <legend className="mb-2 text-sm font-medium text-graphite">Motor</legend>
@@ -272,62 +273,6 @@ export function PricingRuleForm({ initial = EMPTY_RULE }: { initial?: RuleFormVa
             ]}
             onChange={(v) => set('motorIncluded', v === 'yes')}
           />
-          {!values.motorIncluded && (
-            <div className="mt-3 max-w-xs">
-              <Field
-                label="Motor add-on price ($, optional)"
-                htmlFor="motorAddOn"
-                hint="Lets customers who want a motor get this price plus the motor."
-              >
-                <Input
-                  id="motorAddOn"
-                  name="motorAddOn"
-                  inputMode="decimal"
-                  value={values.motorAddOn}
-                  onChange={(e) => set('motorAddOn', e.target.value)}
-                />
-              </Field>
-            </div>
-          )}
-          {showMotorBrand && (
-            <div className="mt-3 max-w-sm">
-              {listedMotors.length > 0 ? (
-                <Field
-                  label="Motor brand"
-                  htmlFor="motorBrand"
-                  hint="Customers asking for a brand only match prices that name it."
-                >
-                  <Select
-                    id="motorBrand"
-                    name="motorBrand"
-                    value={values.motorBrand}
-                    onChange={(e) => set('motorBrand', e.target.value)}
-                  >
-                    <option value="">Not specified</option>
-                    {listedMotors.map((brand) => (
-                      <option key={brand.id} value={brand.id}>
-                        {brand.label}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-              ) : (
-                <Field
-                  label="Motor (optional)"
-                  htmlFor="motorBrand"
-                  hint="Shown on the quote, e.g. the opener model you fit."
-                >
-                  <Input
-                    id="motorBrand"
-                    name="motorBrand"
-                    maxLength={60}
-                    value={values.motorBrand}
-                    onChange={(e) => set('motorBrand', e.target.value)}
-                  />
-                </Field>
-              )}
-            </div>
-          )}
         </fieldset>
       ) : (
         <input type="hidden" name="motorIncluded" value="no" />
@@ -365,33 +310,6 @@ export function PricingRuleForm({ initial = EMPTY_RULE }: { initial?: RuleFormVa
         )}
       </fieldset>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Price ($)" htmlFor="price">
-          <Input
-            id="price"
-            name="price"
-            inputMode="decimal"
-            required
-            placeholder="3000"
-            value={values.price}
-            onChange={(e) => set('price', e.target.value)}
-          />
-        </Field>
-        <Field label="GST" htmlFor="gst">
-          <Select
-            id="gst"
-            name="gst"
-            value={values.gst}
-            onChange={(e) => set('gst', e.target.value as GstTreatmentId)}
-          >
-            <option value="EXCLUSIVE">Price plus GST</option>
-            <option value="INCLUSIVE">Price includes GST</option>
-          </Select>
-        </Field>
-      </div>
-
-      <PricePreview values={values} />
-
       <fieldset>
         <legend className="mb-2 text-sm font-medium text-graphite">Price type</legend>
         <Segmented
@@ -408,26 +326,160 @@ export function PricingRuleForm({ initial = EMPTY_RULE }: { initial?: RuleFormVa
         </p>
       </fieldset>
 
-      <Field label="Note on the quote (optional)" htmlFor="note" hint="e.g. what’s included, lead time.">
-        <Textarea
-          id="note"
-          name="note"
-          maxLength={300}
-          className="min-h-20"
-          value={values.note}
-          onChange={(e) => set('note', e.target.value)}
-        />
-      </Field>
+      {/* Everything a price can do without. Hidden, not removed, so what was typed is still saved. */}
+      <details className="group rounded-lg border border-line bg-paper" open={hasExtras}>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg px-4 text-sm font-medium text-graphite focus-visible:outline focus-visible:outline-2 focus-visible:outline-signal [&::-webkit-details-marker]:hidden">
+          More options
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 10 10"
+            fill="none"
+            aria-hidden="true"
+            className="group-open:rotate-180"
+          >
+            <path
+              d="M2 3.5 5 6.5 8 3.5"
+              stroke="currentColor"
+              strokeWidth="1.4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </summary>
+        <div className="flex flex-col gap-5 border-t border-line p-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field
+              label="Brand (optional)"
+              htmlFor="productBrand"
+              hint="The brand you supply, e.g. Gliderol. Leave blank if you don’t name one."
+            >
+              <Input
+                id="productBrand"
+                name="productBrand"
+                maxLength={60}
+                value={values.productBrand}
+                onChange={(e) => set('productBrand', e.target.value)}
+              />
+            </Field>
+            <Field label="Model or range (optional)" htmlFor="productModel">
+              <Input
+                id="productModel"
+                name="productModel"
+                maxLength={80}
+                value={values.productModel}
+                onChange={(e) => set('productModel', e.target.value)}
+              />
+            </Field>
+          </div>
 
-      <label className="flex items-center gap-2 text-sm text-graphite">
+          {hasMaterial ? (
+            <Field
+              label="Material"
+              htmlFor="material"
+              hint="Customers who choose another material don’t match this price."
+            >
+              <Select
+                id="material"
+                name="material"
+                value={values.material}
+                onChange={(e) => set('material', e.target.value)}
+              >
+                <option value="">Any material</option>
+                {RULE_MATERIALS.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          ) : (
+            <input type="hidden" name="material" value="" />
+          )}
+
+          {hasMotor && (
+            <div className="flex flex-col gap-1">
+              {!values.motorIncluded && (
+                <div className="max-w-xs">
+                  <Field
+                    label="Motor add-on price ($, optional)"
+                    htmlFor="motorAddOn"
+                    hint="Lets customers who want a motor get this price plus the motor."
+                  >
+                    <Input
+                      id="motorAddOn"
+                      name="motorAddOn"
+                      inputMode="decimal"
+                      value={values.motorAddOn}
+                      onChange={(e) => set('motorAddOn', e.target.value)}
+                    />
+                  </Field>
+                </div>
+              )}
+              {showMotorBrand && (
+                <div className="mt-3 max-w-sm">
+                  {listedMotors.length > 0 ? (
+                    <Field
+                      label="Motor brand"
+                      htmlFor="motorBrand"
+                      hint="Customers asking for a brand only match prices that name it."
+                    >
+                      <Select
+                        id="motorBrand"
+                        name="motorBrand"
+                        value={values.motorBrand}
+                        onChange={(e) => set('motorBrand', e.target.value)}
+                      >
+                        <option value="">Not specified</option>
+                        {listedMotors.map((brand) => (
+                          <option key={brand.id} value={brand.id}>
+                            {brand.label}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  ) : (
+                    <Field
+                      label="Motor (optional)"
+                      htmlFor="motorBrand"
+                      hint="Shown on the quote, e.g. the opener model you fit."
+                    >
+                      <Input
+                        id="motorBrand"
+                        name="motorBrand"
+                        maxLength={60}
+                        value={values.motorBrand}
+                        onChange={(e) => set('motorBrand', e.target.value)}
+                      />
+                    </Field>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          <Field label="Note on the quote (optional)" htmlFor="note" hint="e.g. what’s included, lead time.">
+            <Textarea
+              id="note"
+              name="note"
+              maxLength={300}
+              className="min-h-20"
+              value={values.note}
+              onChange={(e) => set('note', e.target.value)}
+            />
+          </Field>
+        </div>
+      </details>
+
+      <label className="flex min-h-11 items-center gap-3 text-sm text-graphite">
         <input
           type="checkbox"
           name="active"
           checked={values.active}
           onChange={(e) => set('active', e.target.checked)}
-          className="h-4 w-4 accent-signal"
+          className="h-5 w-5 accent-signal"
         />
-        Use this price for automated quotes
+        Quote customers this price
       </label>
 
       {state.error && (

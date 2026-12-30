@@ -1,6 +1,6 @@
 'use client'
 
-import { useActionState, useState } from 'react'
+import { useActionState, useEffect, useRef, useState } from 'react'
 import {
   acceptAndPayAction,
   confirmBookingAction,
@@ -10,7 +10,10 @@ import {
   type FlowState,
 } from './flow-actions'
 import { Button } from '@/components/ui/Button'
+import { AcceptTerms } from '@/components/legal/AcceptTerms'
 import { Field, Input, Textarea } from '@/components/ui/Field'
+import { PhotoPicker } from '@/components/uploads/PhotoPicker'
+import { keepValuesOnSubmit } from '@/lib/keep-form-values'
 
 const initialState: FlowState = {}
 
@@ -101,17 +104,14 @@ export function AcceptAndPayForm({
   return (
     <form action={formAction} className="flex flex-col gap-3">
       <input type="hidden" name="jobId" value={jobId} />
-      <label className="flex items-start gap-2 text-sm text-graphite">
-        <input type="checkbox" name="accept" required className="mt-0.5 h-4 w-4 accent-signal" />
-        <span>
-          I accept the final price and terms above.
-          {online
-            ? dueLater
-              ? ` I pay a ${dueNow} deposit now and the ${dueLater} balance when the work is finished.`
-              : ` I pay ${dueNow} now.`
-            : ' I’ll pay the business directly, as agreed with them.'}
-        </span>
-      </label>
+      <AcceptTerms context="payment">
+        I accept the final price and terms above.
+        {online
+          ? dueLater
+            ? ` I pay a ${dueNow} deposit now and the ${dueLater} balance when the work is finished.`
+            : ` I pay ${dueNow} now.`
+          : ' I’ll pay the business directly, as agreed with them.'}
+      </AcceptTerms>
       <ErrorNote state={state} />
       <Button type="submit" disabled={isPending} className="h-12 text-base">
         {isPending ? 'Working…' : online ? `Pay ${dueNow} securely` : 'Accept price and terms'}
@@ -140,12 +140,17 @@ export function PayBalanceForm({ jobId, amount }: { jobId: string; amount: strin
 
 export function JobUpdateForm({ jobId, uploads }: { jobId: string; uploads: boolean }) {
   const [state, formAction, isPending] = useActionState(postJobUpdateAction, initialState)
+  const formRef = useRef<HTMLFormElement>(null)
+  // Emptied once it is posted, and only then.
+  useEffect(() => {
+    if (state.ok) formRef.current?.reset()
+  }, [state])
   return (
-    <form action={formAction} className="flex flex-col gap-3" key={state.ok ? Date.now() : 'form'}>
+    <form ref={formRef} action={formAction} onSubmit={keepValuesOnSubmit(formAction)} className="flex flex-col gap-3">
       <input type="hidden" name="jobId" value={jobId} />
       <Textarea name="note" maxLength={1000} className="min-h-20" placeholder="What’s happened, what’s next…" aria-label="Update" />
       {uploads && (
-        <Input name="photos" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-label="Photos (up to 4)" />
+        <PhotoPicker id="update-photos" name="photos" max={4} sending={isPending} aria-label="Photos (up to 4)" />
       )}
       <ErrorNote state={state} />
       <div>

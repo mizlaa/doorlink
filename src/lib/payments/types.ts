@@ -107,6 +107,26 @@ export interface CreditPackCheckoutResult {
   providerSessionId: string
 }
 
+export interface CompliancePackCheckoutRequest extends Money {
+  /** The purchase row being paid for, echoed back on the webhook. */
+  purchaseId: string
+  reference: string
+  userId: string
+  customerEmail: string
+  /** Two requests with the same key get the same checkout, so a double click can't open two. */
+  idempotencyKey: string
+  successUrl: string
+  cancelUrl: string
+}
+
+/** A one-off checkout as the provider has it now. */
+export interface CheckoutState {
+  status: 'open' | 'complete' | 'expired'
+  url: string | null
+  /** The provider's own session, for the code that records a payment from it. */
+  payload: unknown
+}
+
 /**
  * A webhook that has already been proved authentic by the provider
  * adapter. Nothing downstream ever sees an unverified payload — the only
@@ -128,6 +148,10 @@ export interface PaymentProvider {
   /** Stripe Customer Portal: cancel, update card, view invoices. */
   createBillingPortalSession(request: BillingPortalRequest): Promise<BillingPortalResult>
   createCreditPackCheckout(request: CreditPackCheckoutRequest): Promise<CreditPackCheckoutResult>
+  createCompliancePackCheckout(request: CompliancePackCheckoutRequest): Promise<{ url: string; providerSessionId: string }>
+  readCheckout(providerSessionId: string): Promise<CheckoutState>
+  /** Closes an unpaid checkout, so an old price can't still be paid. */
+  expireCheckout(providerSessionId: string): Promise<void>
   /**
    * Verifies a raw webhook body against its signature header. Throws if
    * the signature does not check out — a webhook that cannot be proved

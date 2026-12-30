@@ -6,7 +6,7 @@ import { AppointmentStatus } from '@prisma/client'
 import { bookAppointment, cancelAppointment, moveAppointment, rescheduleAppointment } from '@/lib/appointments'
 import { APPOINTMENT_KINDS, type AppointmentKindId } from '@/lib/appointments/rules'
 import { businessAction } from '@/lib/business/guard'
-import { mediaUploadsAvailable, newMediaKey, readImageFile, saveMedia } from '@/lib/media'
+import { mediaUploadsAvailable, readImageFiles, saveImages } from '@/lib/media'
 import { prisma } from '@/lib/prisma'
 
 export type CalendarState = { error?: string; warnings?: string[]; ok?: boolean }
@@ -89,29 +89,31 @@ export async function moveVisitAction(_prev: CalendarState, formData: FormData):
   const to = text(formData, 'to') as AppointmentStatus
   if (!MOVES.includes(to)) return { error: 'That step isn’t available.' }
 
-  const photos = []
-  for (const file of formData.getAll('photos').slice(0, 6)) {
-    const image = await readImageFile(file)
-    if (!image) continue
-    if (!image.ok) return { error: image.error }
-    photos.push(image)
-  }
+  const read = await readImageFiles(formData.getAll('photos'), 6)
+  if (!read.ok) return { error: read.error }
+  const photos = read.images
   if (photos.length > 0 && !mediaUploadsAvailable()) return { error: 'Photo uploads aren’t connected yet. Finish without photos, or try again later.' }
+
+  // Stored before the visit moves on: once it is finished this form is gone,
+  // so a failure after that point would lose the photos for good.
+  let jobId: string | null = null
+  let photoKeys: string[] = []
+  if (photos.length > 0) {
+    const appointment = await prisma.appointment.findFirst({ where: { id, businessId: gate.business.businessId }, select: { jobId: true } })
+    jobId = appointment?.jobId ?? null
+    try {
+      if (jobId) photoKeys = await saveImages('jobs', jobId, photos)
+    } catch (error) {
+      console.error('Visit photos could not be stored', error)
+      return { error: 'The photos couldn’t be saved, so the visit is still open. Try again, or finish without photos.' }
+    }
+  }
 
   const result = await moveAppointment(gate.business, { userId: gate.session.userId }, id, to, orNull(text(formData, 'notes')))
   if (!result.ok) return { error: result.error }
 
-  if (photos.length > 0) {
-    const appointment = await prisma.appointment.findFirst({ where: { id, businessId: gate.business.businessId }, select: { jobId: true } })
-    if (appointment?.jobId) {
-      const keys: string[] = []
-      for (const photo of photos) {
-        const key = newMediaKey('jobs', appointment.jobId, photo.type)
-        await saveMedia(key, photo.bytes, photo.type)
-        keys.push(key)
-      }
-      await prisma.jobUpdate.create({ data: { jobId: appointment.jobId, authorId: gate.session.userId, note: null, photoKeys: keys } })
-    }
+  if (jobId && photoKeys.length > 0) {
+    await prisma.jobUpdate.create({ data: { jobId, authorId: gate.session.userId, note: null, photoKeys } })
   }
   refresh()
   revalidatePath(`/business/calendar/${id}`)

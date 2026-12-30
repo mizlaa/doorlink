@@ -85,33 +85,71 @@ export const LEAD_STATUS_TONE: Record<LeadStatus, Tone> = {
   CANCELLED: 'neutral',
 }
 
-export const JOB_STATUS_LABELS: Record<JobStatus, string> = {
-  REQUESTED: 'Awaiting business confirmation',
-  ACCEPTED: 'Confirmed',
-  AWAITING_PAYMENT: 'Awaiting customer payment',
-  PAYMENT_CONFIRMED: 'Payment confirmed',
-  SCHEDULED: 'Scheduled',
-  IN_PROGRESS: 'Work in progress',
-  BUSINESS_COMPLETED: 'Awaiting customer confirmation',
-  COMPLETED: 'Completed',
-  CANCELLED: 'Cancelled',
-  DISPUTED: 'Disputed',
-  DECLINED: 'Declined',
+/** Who is reading a job's status. The same status is one side's turn and the other side's wait. */
+export type JobStatusViewer = 'business' | 'customer' | 'admin'
+
+/**
+ * A job's status in words and colour for the person reading it.
+ *
+ * One rule everywhere: amber is your turn, blue is under way, green is paid
+ * or done, grey is waiting on someone else or closed, red is a problem.
+ */
+const JOB_STATUS: Record<JobStatusViewer, Record<JobStatus, { label: string; tone: Tone }>> = {
+  business: {
+    REQUESTED: { label: 'To confirm', tone: 'caution' },
+    ACCEPTED: { label: 'Confirmed', tone: 'signal' },
+    AWAITING_PAYMENT: { label: 'Waiting for payment', tone: 'neutral' },
+    PAYMENT_CONFIRMED: { label: 'Paid', tone: 'good' },
+    SCHEDULED: { label: 'Booked', tone: 'signal' },
+    IN_PROGRESS: { label: 'In progress', tone: 'signal' },
+    BUSINESS_COMPLETED: { label: 'Waiting for customer', tone: 'neutral' },
+    COMPLETED: { label: 'Done', tone: 'good' },
+    CANCELLED: { label: 'Cancelled', tone: 'neutral' },
+    DISPUTED: { label: 'Problem raised', tone: 'bad' },
+    DECLINED: { label: 'Declined', tone: 'neutral' },
+  },
+  customer: {
+    REQUESTED: { label: 'Waiting for the business', tone: 'neutral' },
+    ACCEPTED: { label: 'Confirmed', tone: 'signal' },
+    AWAITING_PAYMENT: { label: 'Accept the price', tone: 'caution' },
+    PAYMENT_CONFIRMED: { label: 'Paid', tone: 'good' },
+    SCHEDULED: { label: 'Booked', tone: 'signal' },
+    IN_PROGRESS: { label: 'In progress', tone: 'signal' },
+    BUSINESS_COMPLETED: { label: 'Check the work', tone: 'caution' },
+    COMPLETED: { label: 'Done', tone: 'good' },
+    CANCELLED: { label: 'Cancelled', tone: 'neutral' },
+    DISPUTED: { label: 'Problem raised', tone: 'bad' },
+    DECLINED: { label: 'Declined', tone: 'neutral' },
+  },
+  // Reads the same from either side, so it is also what notifications use.
+  admin: {
+    REQUESTED: { label: 'Waiting for the business', tone: 'neutral' },
+    ACCEPTED: { label: 'Confirmed', tone: 'signal' },
+    AWAITING_PAYMENT: { label: 'Waiting for customer payment', tone: 'neutral' },
+    PAYMENT_CONFIRMED: { label: 'Paid', tone: 'good' },
+    SCHEDULED: { label: 'Booked', tone: 'signal' },
+    IN_PROGRESS: { label: 'In progress', tone: 'signal' },
+    BUSINESS_COMPLETED: { label: 'Waiting for the customer', tone: 'neutral' },
+    COMPLETED: { label: 'Done', tone: 'good' },
+    CANCELLED: { label: 'Cancelled', tone: 'neutral' },
+    DISPUTED: { label: 'Disputed', tone: 'bad' },
+    DECLINED: { label: 'Declined', tone: 'neutral' },
+  },
 }
 
-export const JOB_STATUS_TONE: Record<JobStatus, Tone> = {
-  REQUESTED: 'signal',
-  ACCEPTED: 'signal',
-  AWAITING_PAYMENT: 'caution',
-  PAYMENT_CONFIRMED: 'good',
-  SCHEDULED: 'caution',
-  IN_PROGRESS: 'caution',
-  BUSINESS_COMPLETED: 'caution',
-  COMPLETED: 'good',
-  CANCELLED: 'neutral',
-  DISPUTED: 'bad',
-  DECLINED: 'neutral',
+export function jobStatus(status: JobStatus, viewer: JobStatusViewer): { label: string; tone: Tone } {
+  return JOB_STATUS[viewer][status]
 }
+
+const jobStatusColumn = <K extends 'label' | 'tone'>(key: K) =>
+  Object.fromEntries(Object.entries(JOB_STATUS.admin).map(([status, value]) => [status, value[key]])) as Record<
+    JobStatus,
+    (typeof JOB_STATUS)['admin'][JobStatus][K]
+  >
+
+/** For text no single side owns. A screen that knows who is reading uses jobStatus(). */
+export const JOB_STATUS_LABELS: Record<JobStatus, string> = jobStatusColumn('label')
+export const JOB_STATUS_TONE: Record<JobStatus, Tone> = jobStatusColumn('tone')
 
 export const QUOTE_STATUS_LABELS: Record<QuoteStatus, string> = {
   PENDING: 'Pending',
@@ -327,3 +365,19 @@ export const AI_VERDICT_TONE: Record<AiVerdict, Tone> = {
   POSSIBLE_DUPLICATE: 'caution',
   ERRORED: 'bad',
 }
+
+/** Support requests, in the words the person who asked would use. */
+export const SUPPORT_STATUS_LABELS = {
+  OPEN: 'With us',
+  PENDING: 'Waiting on you',
+  RESOLVED: 'Sorted',
+  CLOSED: 'Closed',
+} as const
+
+/** The same statuses for the staff member answering, who is the other side of them. */
+export const SUPPORT_QUEUE_LABELS = {
+  OPEN: 'Open',
+  PENDING: 'Waiting on customer',
+  RESOLVED: 'Sorted',
+  CLOSED: 'Closed',
+} as const

@@ -169,7 +169,8 @@ export async function roleInBusiness(session: Session, businessId: string): Prom
 /**
  * How someone stands to a job: its customer, the business doing it, or an
  * admin. The business side is the account the job is with, a manager of
- * that business, or a technician booked on one of the job's visits.
+ * that business, or (with fewer powers) a technician booked on one of the
+ * job's visits.
  */
 export async function resolveJobActor(
   job: { id?: string; customerId: string | null; workerId: string | null; businessId?: string | null },
@@ -182,8 +183,26 @@ export async function resolveJobActor(
     if (role && roleAtLeast(role, 'MANAGER')) return 'worker'
     if (role === 'TECHNICIAN' && job.id) {
       const assigned = await prisma.appointment.count({ where: { jobId: job.id, technicianId: session.userId } })
-      if (assigned > 0) return 'worker'
+      if (assigned > 0) return 'technician'
     }
   }
   return can(session.role, 'job:write:any') ? 'admin' : null
+}
+
+/**
+ * Whether this person may do something that refunds the customer. Within a
+ * business that is the owner only, the same as reversing an invoice payment.
+ */
+export async function mayRefundJob(job: { businessId?: string | null }, session: Session, actor: JobActor): Promise<boolean> {
+  if (actor === 'admin') return true
+  if (actor !== 'worker') return false
+  if (!job.businessId) return true
+  const role = await roleInBusiness(session, job.businessId)
+  return role === null || role === 'OWNER'
+}
+
+/** The time zone a job's dates are read and shown in: the business's own. */
+export async function jobTimezone(job: { businessId?: string | null }): Promise<string> {
+  const business = job.businessId ? await prisma.businessProfile.findUnique({ where: { id: job.businessId }, select: { timezone: true } }) : null
+  return business?.timezone || 'Australia/Sydney'
 }

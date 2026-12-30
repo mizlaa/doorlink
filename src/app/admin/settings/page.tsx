@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { can } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
@@ -19,7 +20,7 @@ export const metadata: Metadata = { title: 'Platform settings' }
 
 export default async function AdminSettingsPage() {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
   // The admin section as a whole is open to anyone who can edit the
   // catalogue, which includes manufacturers. This page is not.
   if (!can(session.role, 'admin:settings')) redirect('/admin')
@@ -57,7 +58,7 @@ export default async function AdminSettingsPage() {
   return (
     <div className="flex flex-col gap-10">
       <section>
-        <h2 className="text-lg font-semibold text-graphite">Marketplace commission</h2>
+        <h1 className="text-2xl font-semibold tracking-tight text-graphite">Marketplace commission</h1>
         <p className="mt-1 max-w-prose text-sm text-graphite-soft">
           What Doorlink takes from each job hired from the job board or booked from an automated quote. It comes
           out of the business&apos;s side: the customer pays the quoted price and never sees the fee. Changing

@@ -4,8 +4,8 @@ import { revalidatePath } from 'next/cache'
 import { DisputeStatus, JobStatus, NotificationType } from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { getSession } from '@/lib/auth'
-import { requirePermission, RbacError } from '@/lib/rbac'
+import { requireAdmin } from '@/lib/admin-access'
+import { RbacError } from '@/lib/rbac'
 import { isDatabaseUnreachable, isRecordNotFound } from '@/lib/db-errors'
 import { connectConfigured } from '@/lib/payments/connect'
 import { refundJob } from '@/lib/payments/job-payments'
@@ -29,7 +29,7 @@ export async function decideDisputeAction(
 ): Promise<DisputeActionState> {
   let actorId: string
   try {
-    actorId = requirePermission(await getSession(), 'admin:settings').userId
+    actorId = (await requireAdmin()).userId
   } catch (error) {
     if (error instanceof RbacError) return { error: error.message }
     throw error

@@ -38,7 +38,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   const saved = (await searchParams).logo === 'saved'
   return (
     <div className="mx-auto max-w-xl">
-      <PageHeader title="Set up your business" subtitle="Do this once. Your brand goes on your profile, quotes, invoices and receipts." />
+      <PageHeader title="Set up your business" subtitle="Do this once. It takes a few minutes." />
       {saved && (
         <div className="mb-4">
           <Notice tone="ok">Logo saved.</Notice>

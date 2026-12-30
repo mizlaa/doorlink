@@ -6,10 +6,13 @@ import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { parseSpec, type DoorSpec } from '@/lib/configurator/options'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
-import { LOCATION_COOKIE, parseLocationCookie, readLocation } from '@/lib/location'
+import { LOCATION_COOKIE, parseLocationCookie, startingLocation } from '@/lib/location'
 import { localCompanies } from '@/lib/pricing/local'
 import { prisma } from '@/lib/prisma'
 import { can } from '@/lib/rbac'
+import { PageHeader } from '@/components/business/ui'
+import { Page } from '@/components/customer/Page'
+import { Steps } from '@/components/customer/Steps'
 import { DesignSummary } from '@/components/designer/DesignSummary'
 import { MeasureForm, type MeasureCompany } from './MeasureForm'
 
@@ -35,9 +38,7 @@ export default async function MeasurePage({ searchParams }: PageProps) {
   const encoded = JSON.stringify(spec)
   const session = await getSession()
   const store = await cookies()
-  const location =
-    (params.postcode ? readLocation({ postcode: params.postcode, suburb: params.suburb }) : null) ??
-    parseLocationCookie(store.get(LOCATION_COOKIE)?.value)
+  const location = startingLocation(params, parseLocationCookie(store.get(LOCATION_COOKIE)?.value))
 
   const back = new URLSearchParams({ spec: encoded })
   if (location) {
@@ -67,14 +68,17 @@ export default async function MeasurePage({ searchParams }: PageProps) {
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8 sm:py-12">
-      <Link href={`/configure?${back.toString()}`} className="text-sm font-medium text-signal hover:text-signal-hover">
-        ← Back to your design
-      </Link>
-      <header className="mb-5 mt-3">
-        <h1 className="text-2xl font-semibold tracking-tight text-graphite">Request an on-site measure</h1>
-        <p className="mt-1 text-graphite-soft">A local company visits, measures up and confirms a price. It’s free.</p>
-      </header>
+    <Page width="reading">
+      <PageHeader
+        title="Request an on-site measure"
+        subtitle="A local company visits, measures up and confirms a price. It’s free."
+        back={{ href: `/configure?${back.toString()}`, label: 'Back to your design' }}
+      />
+      <Steps
+        label="Booking a measure"
+        current={1}
+        steps={[{ name: 'Design', href: `/configure?${back.toString()}` }, { name: 'Your details' }, { name: 'Visit booked' }]}
+      />
 
       <div className="mb-6">
         <DesignSummary spec={spec} compact />
@@ -126,6 +130,6 @@ export default async function MeasurePage({ searchParams }: PageProps) {
           }}
         />
       )}
-    </div>
+    </Page>
   )
 }

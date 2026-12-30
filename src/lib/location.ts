@@ -74,3 +74,17 @@ export function locationCookieValue(location: CustomerLocation): string {
 export function locationLabel(location: CustomerLocation): string {
   return `${location.suburb ?? location.postcode}${location.state ? `, ${location.state}` : ''}`
 }
+
+/**
+ * The area to start a form with, from the most to the least current: the
+ * address the customer followed, the area they last chose, then the area on
+ * their last quote. A postcode without a suburb borrows it from the next
+ * source that has the same postcode.
+ */
+export function startingLocation(...sources: Array<{ postcode?: unknown; suburb?: unknown } | null | undefined>): CustomerLocation | null {
+  const found = sources.flatMap((source) => (source ? [readLocation(source)] : [])).filter((l): l is CustomerLocation => l !== null)
+  const first = found[0]
+  if (!first) return null
+  const suburb = first.suburb ?? found.find((l) => l.postcode === first.postcode && l.suburb)?.suburb ?? null
+  return { ...first, suburb }
+}

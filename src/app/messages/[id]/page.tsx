@@ -1,7 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound, redirect } from 'next/navigation'
+import { notFound } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { isThreadOpen, markConversationRead } from '@/lib/messaging'
@@ -17,7 +18,7 @@ type PageProps = { params: Promise<{ id: string }> }
 export default async function ConversationPage({ params }: PageProps) {
   const { id } = await params
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
 
   let conversation
   try {

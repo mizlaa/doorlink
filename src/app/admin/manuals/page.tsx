@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
 import { DocumentOrigin, VerificationState } from '@prisma/client'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { can } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
@@ -37,8 +37,9 @@ function VerificationBadge({ state }: { state: VerificationState }) {
 
 export default async function AdminManualsPage() {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
-  if (!can(session.role, 'catalogue:write')) redirect('/')
+  if (!session) return redirectToSignIn()
+  // The layout has already said this is the wrong account.
+  if (!can(session.role, 'catalogue:write')) return null
 
   try {
     const [flagged, unchecked, emptyModels, totals] = await Promise.all([

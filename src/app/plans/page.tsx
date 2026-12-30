@@ -9,8 +9,9 @@ import { subscriptionCheckoutAvailable } from '@/lib/payments'
 import { entitlementsFor } from '@/lib/entitlements'
 import { roleRequiresTradeSubscription } from '@/lib/trade-subscription'
 import { NotConnected } from '@/components/ui/NotConnected'
-import { EmptyState } from '@/components/ui/EmptyState'
-import { SUBSCRIPTION_STATUS_LABELS } from '@/lib/labels'
+import { Card, Notice, PageHeader, PrimaryLink } from '@/components/business/ui'
+import { PlanIncludes } from '@/components/subscription/PlanIncludes'
+import { tradePlanIncludes } from '@/lib/trade-plan-includes'
 import { PlansSubscribePanel } from './PlansSubscribePanel'
 
 export const metadata: Metadata = {
@@ -19,7 +20,7 @@ export const metadata: Metadata = {
   alternates: { canonical: '/plans' },
 }
 
-const INTERVAL_SUFFIX = { WEEK: 'per week', MONTH: 'per month', YEAR: 'per year' } as const
+const INTERVAL_SUFFIX = { WEEK: 'a week', MONTH: 'a month', YEAR: 'a year' } as const
 
 export default async function PlansPage() {
   const session = await getSession()
@@ -44,127 +45,81 @@ export default async function PlansPage() {
   const checkoutReady = subscriptionCheckoutAvailable()
   const tradeAccount = session ? roleRequiresTradeSubscription(session.role) : false
 
+  const forSale = plans.some((plan) => plan.priceCents !== null && plan.stripePriceId) && checkoutReady
+
   return (
-    <div className="mx-auto max-w-shell px-4 py-10 sm:py-14">
-      <header className="mb-8 max-w-prose">
-        <h1 className="text-2xl font-semibold tracking-tight text-graphite">Doorlink plans</h1>
-        <p className="mt-2 text-graphite-soft">
-          Trade accounts pay monthly. Customers use Doorlink free.
-        </p>
-      </header>
+    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:py-10">
+      <PageHeader
+        title="Trade plan"
+        subtitle="For installers, suppliers and manufacturers. Customers use Doorlink free."
+      />
 
-      {entitlements.subscribed && (
-        <div className="mb-8 rounded-md border border-good/30 bg-good/5 p-4">
-          <p className="text-sm text-graphite">
-            You are on <span className="font-medium">{entitlements.planName}</span>
-            {entitlements.status && ` (${SUBSCRIPTION_STATUS_LABELS[entitlements.status].toLowerCase()})`}.{' '}
+      <div className="flex flex-col gap-5">
+        {entitlements.subscribed && (
+          <Notice tone="ok">
+            You’re on <span className="font-medium">{entitlements.planName}</span>.{' '}
             <Link href="/account/subscription" className="font-medium text-signal hover:text-signal-hover">
-              Manage your subscription
+              Your subscription
             </Link>
-          </p>
-        </div>
-      )}
+          </Notice>
+        )}
 
-      {plans.length === 0 ? (
-        <EmptyState title="No plans yet" />
-      ) : (
-        <div className="grid gap-4 lg:grid-cols-3">
-          {plans.map((plan) => {
-            const priced = plan.priceCents !== null
-            // Two separate reasons a plan cannot be bought, and they are
-            // genuinely different: nobody has decided the price, or the
-            // price exists but there is no way to take the money.
-            const reason = !priced
-              ? 'The price for this plan has not been decided yet.'
-              : !plan.stripePriceId
-                ? 'This plan is not connected to a payment provider yet.'
-                : !checkoutReady
-                  ? 'No payment provider is connected yet.'
-                  : entitlements.subscribed
-                    ? 'You already have an active subscription.'
-                    : null
-
-            const canSubscribe =
-              priced &&
-              plan.stripePriceId &&
-              checkoutReady &&
-              !entitlements.subscribed &&
-              tradeAccount &&
-              Boolean(session)
-
-            const showSignIn =
-              priced &&
-              Boolean(plan.stripePriceId) &&
-              checkoutReady &&
-              !entitlements.subscribed &&
-              !session
-
-            const blockedReason =
-              session && !tradeAccount
-                ? 'Customer accounts do not need a trade subscription.'
-                : reason
-
-            return (
-              <div key={plan.id} className="flex flex-col rounded-md border border-line bg-rail p-6">
-                <p className="font-medium text-graphite">{plan.name}</p>
-
-                <p className="mt-4 text-3xl font-semibold tracking-tight text-graphite">
-                  {priced ? (
-                    <>
-                      {formatMoney(plan.priceCents!, plan.currency)}
-                      <span className="ml-1.5 text-sm font-normal text-zinc-deep">
-                        {INTERVAL_SUFFIX[plan.interval]}
-                      </span>
-                    </>
-                  ) : (
-                    <span className="text-lg font-normal text-zinc-deep">Pricing not set</span>
+        {plans.length > 0 && (
+          <div className={plans.length > 1 ? 'grid grid-cols-1 gap-4 sm:grid-cols-2' : undefined}>
+            {plans.map((plan) => {
+              const buyable =
+                plan.priceCents !== null && !!plan.stripePriceId && checkoutReady && !entitlements.subscribed
+              return (
+                <Card key={plan.id} className="flex flex-col !p-6">
+                  <p className="font-medium text-graphite">{plan.name}</p>
+                  <p className="mt-2 text-3xl font-semibold tracking-tight text-graphite">
+                    {plan.priceCents !== null ? (
+                      <>
+                        {formatMoney(plan.priceCents, plan.currency)}
+                        <span className="ml-1.5 text-sm font-normal text-graphite-soft">
+                          {INTERVAL_SUFFIX[plan.interval]}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-lg font-normal text-graphite-soft">Price to be confirmed</span>
+                    )}
+                  </p>
+                  {plan.description && <p className="mt-3 text-sm text-graphite-soft">{plan.description}</p>}
+                  {plan.trialDays ? (
+                    <p className="mt-2 text-sm text-graphite-soft">First {plan.trialDays} days free.</p>
+                  ) : null}
+                  {buyable && (
+                    <div className="mt-auto pt-5">
+                      <PlansSubscribePanel
+                        planId={plan.id}
+                        canSubscribe={tradeAccount}
+                        reason={null}
+                        showSignIn={!session}
+                      />
+                    </div>
                   )}
-                </p>
+                </Card>
+              )
+            })}
+          </div>
+        )}
 
-                {plan.description && <p className="mt-3 text-sm text-graphite-soft">{plan.description}</p>}
-
-                {plan.trialDays ? (
-                  <p className="mt-2 text-sm text-zinc-deep">{plan.trialDays}-day trial.</p>
-                ) : null}
-
-                <div className="mt-6 flex-1" />
-
-                <PlansSubscribePanel
-                  planId={plan.id}
-                  canSubscribe={Boolean(canSubscribe)}
-                  reason={blockedReason}
-                  showSignIn={Boolean(showSignIn)}
-                />
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      <section className="mt-12 max-w-prose">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-deep">
-          What the trade subscription covers
-        </h2>
-        <ul className="mt-3 grid gap-2 text-graphite-soft sm:grid-cols-2">
-          {['Quote on the job board', 'Trade profile', 'Trade listings', 'Inspections and assets', 'Catalogue editing'].map(
-            (item) => (
-              <li key={item} className="flex items-center gap-2">
-                <span className="h-1.5 w-1.5 flex-none rounded-full bg-natural" aria-hidden="true" />
-                {item}
-              </li>
-            ),
-          )}
-        </ul>
-      </section>
-
-      {!checkoutReady && (
-        <div className="mt-10 max-w-prose">
-          <NotConnected
-            feature="Subscribing"
-              reason="Payments aren't switched on yet, so plans can't be bought."
+        <Card>
+          <h2 className="mb-3 text-base font-semibold text-graphite">What’s included</h2>
+          <PlanIncludes
+            items={tradePlanIncludes(session?.role ?? null, session ? !!session.organizationId : true)}
           />
-        </div>
-      )}
+        </Card>
+
+        {/* One way to start when a plan can't be bought here, rather than a button that goes nowhere. */}
+        {!forSale && !entitlements.subscribed && (
+          <Card>
+            <p className="font-medium text-graphite">Online sign-up isn’t open yet</p>
+            <p className="mb-4 mt-1 text-sm text-graphite-soft">Contact us and we’ll help you get started.</p>
+            <PrimaryLink href="/support/new">{session ? 'Contact us' : 'Sign in to contact us'}</PrimaryLink>
+          </Card>
+        )}
+      </div>
     </div>
   )
 }

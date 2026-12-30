@@ -11,6 +11,8 @@ import { Stars } from '@/components/quotes/Stars'
 import { PrintButton } from '@/components/ui/PrintButton'
 import { prisma } from '@/lib/prisma'
 import { BookingForm } from './BookingForm'
+import { Page } from '@/components/customer/Page'
+import { QUOTE_STEPS, Steps } from '@/components/customer/Steps'
 import { Badge } from '@/components/ui/Badge'
 import { accessoryLabel } from '@/lib/pricing/accessories'
 import type { QuoteLine } from '@/lib/pricing/engine'
@@ -90,7 +92,19 @@ export default async function QuoteViewPage({ params }: { params: Promise<{ refe
   const bookable = quote.status === 'ISSUED' && quote.options.length > 0
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:py-14">
+    <Page width="reading">
+      <div className="print:hidden">
+        <Link href={comparison ? `/compare/${comparison.reference}` : '/quotes'} className="mb-2 inline-block text-sm font-medium text-signal hover:text-signal-hover">
+          ← {comparison ? 'All quotes for this design' : 'My quotes'}
+        </Link>
+        {isCustomer && quote.status !== 'BOOKED' && comparison && (
+          <Steps
+            label="Getting a quote"
+            current={3}
+            steps={QUOTE_STEPS.map((name, i) => ({ name, href: i === 2 ? `/compare/${comparison.reference}` : undefined }))}
+          />
+        )}
+      </div>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="font-code text-sm text-zinc-deep">{quote.reference}</p>
@@ -139,7 +153,7 @@ export default async function QuoteViewPage({ params }: { params: Promise<{ refe
           {quote.options.map((option, index) => (
             <li
               key={option.id}
-              className={`rounded-lg border bg-paper p-5 shadow-panel ${quote.acceptedOptionId === option.id ? 'border-good ring-1 ring-good' : 'border-line'}`}
+              className={`rounded-lg border bg-rail p-5 shadow-panel ${quote.acceptedOptionId === option.id ? 'border-good ring-1 ring-good' : 'border-line'}`}
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <p className="font-semibold text-graphite">
@@ -238,7 +252,7 @@ export default async function QuoteViewPage({ params }: { params: Promise<{ refe
           {quote.jobId && (
             <Link
               href={`/jobs/${quote.jobId}`}
-              className="inline-flex h-10 items-center rounded-md bg-signal px-4 text-sm font-semibold text-paper hover:bg-signal-hover"
+              className="inline-flex h-11 items-center rounded bg-signal px-4 text-sm font-semibold text-paper hover:bg-signal-hover"
             >
               View job
             </Link>
@@ -326,6 +340,6 @@ export default async function QuoteViewPage({ params }: { params: Promise<{ refe
           </Link>
         </div>
       )}
-    </div>
+    </Page>
   )
 }

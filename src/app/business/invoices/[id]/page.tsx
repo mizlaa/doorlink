@@ -100,7 +100,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       )}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] print:block">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] print:block">
         <div className="min-w-0">
           <InvoiceDocument
             snapshot={snapshot}
@@ -120,7 +120,7 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
             </a>
             <PrintLink />
             {invoice.job && (
-              <Link href={`/jobs/${invoice.job.id}`} className="mt-3 block text-center text-sm font-medium text-signal hover:text-signal-hover">
+              <Link href={`/jobs/${invoice.job.id}`} className="mt-1 flex min-h-11 items-center justify-center text-sm font-medium text-signal hover:text-signal-hover">
                 Job {invoice.job.reference}
               </Link>
             )}

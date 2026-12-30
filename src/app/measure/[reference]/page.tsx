@@ -7,6 +7,8 @@ import { JOB_STATUS_LABELS } from '@/lib/labels'
 import { prisma } from '@/lib/prisma'
 import { preferredTimesLabel } from '@/lib/requests/measure'
 import { formatInZone, formatTimeRange } from '@/lib/timezone'
+import { PageHeader } from '@/components/business/ui'
+import { Page } from '@/components/customer/Page'
 import { DesignSummary } from '@/components/designer/DesignSummary'
 import { Button } from '@/components/ui/Button'
 import { cancelMeasureAction } from '../actions'
@@ -58,12 +60,17 @@ export default async function MeasureRequestPage({ params, searchParams }: { par
           : { title: 'Sent', body: `Sent to ${request.recipients.length} local compan${request.recipients.length === 1 ? 'y' : 'ies'}. The first to accept will contact you to book a time.${declined ? ` ${declined} couldn’t take it.` : ''}` }
 
   return (
-    <div className="mx-auto max-w-xl px-4 pb-16 pt-6">
-      <p className="text-micro font-semibold uppercase tracking-wide text-zinc-deep">Measure request {request.reference}</p>
-      <h1 className="mt-1 text-2xl font-semibold text-graphite">{sent ? 'Request sent' : status.title}</h1>
-      <p className="mt-2 text-sm text-graphite-soft">{sent ? `${status.body} It’s free, and you don’t have to go ahead.` : status.body}</p>
+    <Page width="reading">
+      <PageHeader
+        title={sent ? 'Request sent' : status.title}
+        subtitle={sent ? `${status.body} It’s free, and you don’t have to go ahead.` : status.body}
+        back={{ href: '/portal', label: 'My home' }}
+      />
+      <p className="-mt-3 mb-5 text-micro text-zinc-deep">
+        Reference <span className="font-code">{request.reference}</span>
+      </p>
 
-      <div className="mt-6 flex flex-col gap-4">
+      <div className="flex flex-col gap-4">
         <DesignSummary spec={parseSpec(request.spec)} />
         <dl className="grid grid-cols-[7rem_1fr] gap-y-1.5 rounded-lg border border-line bg-rail p-4 text-sm">
           <dt className="text-zinc-deep">Address</dt>
@@ -104,7 +111,7 @@ export default async function MeasureRequestPage({ params, searchParams }: { par
           </form>
         )}
       </div>
-    </div>
+    </Page>
   )
 }
 

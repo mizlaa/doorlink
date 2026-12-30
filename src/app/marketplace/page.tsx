@@ -5,12 +5,14 @@ import { prisma } from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { formatMoney } from '@/lib/money'
-import { Panel, PanelBody } from '@/components/ui/Panel'
+import { PageHeader, PrimaryLink } from '@/components/business/ui'
+import { Page } from '@/components/customer/Page'
+import { CategoryIcon } from '@/components/customer/CategoryIcon'
 import { SourceBadge } from '@/components/ui/SourceBadge'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { Input, Select } from '@/components/ui/Field'
-import { Button } from '@/components/ui/Button'
+import { Filters } from './Filters'
 import { AddToCartButton } from '@/app/cart/AddToCartButton'
 import { InterestedButton } from '@/components/marketplace/InterestedButton'
 
@@ -67,7 +69,7 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
         where: { AND: filterConditions },
         orderBy: { createdAt: 'desc' },
         include: {
-          model: { select: { id: true, name: true, modelCode: true } },
+          model: { select: { id: true, name: true, modelCode: true, category: { select: { slug: true, name: true } } } },
           organization: { select: { name: true } },
           seller: { select: { name: true } },
         },
@@ -78,29 +80,22 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
     return (
-      <div className="mx-auto max-w-shell px-4 py-12">
-        <NotConnected feature="The marketplace" reason="Can't load listings right now." />
-      </div>
+      <Page>
+        <NotConnected feature="The marketplace" />
+      </Page>
     )
   }
 
   const noListingsAtAll = listings.length === 0 && !hasActiveFilters
 
   return (
-    <div className="mx-auto max-w-shell px-4 py-10">
-      <h1 className="text-2xl font-semibold text-graphite">Marketplace</h1>
-      <p className="mt-2 max-w-prose text-graphite-soft">
-        Parts from other members. Buy direct from the seller.
-      </p>
+    <Page>
+      <PageHeader title="Marketplace" subtitle="Parts from other members. Buy direct from the seller." />
 
-      <form method="GET" className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <Input
-          name="q"
-          defaultValue={q}
-          placeholder="Search title or model…"
-          aria-label="Search listings"
-          className="lg:col-span-2"
-        />
+      <Filters
+        active={[categoryId, manufacturerId, condition].filter(Boolean).length}
+        search={<Input name="q" type="search" defaultValue={q} placeholder="Search parts or models" aria-label="Search listings" />}
+      >
         <Select name="categoryId" defaultValue={categoryId} aria-label="Category">
           <option value="">All categories</option>
           {categories.map((category) => (
@@ -125,26 +120,16 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
             </option>
           ))}
         </Select>
-        <div className="flex items-center gap-3 lg:col-span-5">
-          <Button type="submit" size="sm">
-            Filter
-          </Button>
-          {hasActiveFilters && (
-            <Link href="/marketplace" className="text-sm font-medium text-signal hover:text-signal-hover">
-              Clear filters
-            </Link>
-          )}
-        </div>
-      </form>
+      </Filters>
 
       {listings.length === 0 ? (
         <div className="mt-8">
           <EmptyState
-            title={noListingsAtAll ? 'No active listings yet' : 'No listings match your filters'}
+            title={noListingsAtAll ? 'Nothing for sale yet' : 'Nothing matches those filters'}
             description={
               noListingsAtAll
-                ? 'Check back once suppliers have listed products for sale.'
-                : 'Try a broader search or clear some filters.'
+                ? 'New parts show up here as members list them.'
+                : 'Try fewer words or clear a filter.'
             }
             action={
               hasActiveFilters ? (
@@ -157,50 +142,56 @@ export default async function MarketplacePage({ searchParams }: { searchParams: 
         </div>
       ) : (
         <>
-          <p className="mt-6 text-sm text-zinc-deep">
-            {listings.length} listing{listings.length === 1 ? '' : 's'}
-          </p>
-          <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-6 flex min-h-11 items-center justify-between gap-3">
+            <p className="text-sm text-zinc-deep">
+              {listings.length} {listings.length === 1 ? 'item' : 'items'}
+            </p>
+            {hasActiveFilters && (
+              <Link href="/marketplace" className="inline-flex min-h-11 items-center text-sm font-medium text-signal hover:text-signal-hover">
+                Clear filters
+              </Link>
+            )}
+          </div>
+          <ul className="mt-1 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {listings.map((listing) => (
-              <Panel key={listing.id}>
-                <PanelBody>
-                  <p className="font-code text-sm text-zinc-deep">{listing.model.modelCode}</p>
-                  <Link
-                    href={`/model/${listing.model.id}`}
-                    className="mt-1 block font-medium text-graphite hover:text-signal"
-                  >
+              <li key={listing.id} className="flex flex-col overflow-hidden rounded-lg border border-line bg-rail shadow-panel">
+                {/* Listings carry no photos, so this says what kind of part it is and nothing more. */}
+                <div className="flex h-28 items-center justify-center border-b border-line bg-paper text-edge">
+                  <CategoryIcon slug={listing.model.category.slug} />
+                </div>
+                <div className="flex flex-1 flex-col p-5">
+                  <Link href={`/model/${listing.model.id}`} className="font-semibold text-graphite hover:text-signal">
                     {listing.title}
                   </Link>
                   <p className="mt-1 text-sm text-zinc-deep">
+                    {listing.model.category.name} · <span className="font-code">{listing.model.modelCode}</span>
+                  </p>
+                  <p className="mt-3 text-2xl font-semibold tabular-nums text-graphite">{formatMoney(listing.priceCents, listing.currency)}</p>
+                  <p className="mt-1 text-sm text-graphite-soft">
+                    {CONDITIONS.find((option) => option.value === listing.condition)?.label} · {listing.stockQty > 0 ? `${listing.stockQty} in stock` : 'Out of stock'}
+                  </p>
+                  <p className="text-sm text-graphite-soft">
                     Sold by {listing.organization?.name ?? listing.seller?.name ?? 'a Doorlink member'}
                   </p>
-                  <p className="mt-2 text-lg font-semibold text-graphite">
-                    {formatMoney(listing.priceCents, listing.currency)}
-                  </p>
-                  <p className="mt-1 text-micro uppercase tracking-wide text-zinc-deep">
-                    {listing.condition.toLowerCase()} · {listing.stockQty} in stock
-                  </p>
-                  <div className="mt-2">
+                  <div className="mt-3">
                     <SourceBadge source={listing.dataSource} />
                   </div>
-                  <div className="mt-3 flex flex-col items-start gap-2">
+                  <div className="mt-auto flex flex-col gap-2 pt-4">
                     {session ? (
                       <>
                         <AddToCartButton listingId={listing.id} />
                         <InterestedButton listingId={listing.id} />
                       </>
                     ) : (
-                      <Link href="/sign-in" className="text-sm font-medium text-signal hover:text-signal-hover">
-                        Sign in to buy
-                      </Link>
+                      <PrimaryLink href="/sign-in?next=/marketplace">Sign in to buy</PrimaryLink>
                     )}
                   </div>
-                </PanelBody>
-              </Panel>
+                </div>
+              </li>
             ))}
-          </div>
+          </ul>
         </>
       )}
-    </div>
+    </Page>
   )
 }

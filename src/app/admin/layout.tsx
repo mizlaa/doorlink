@@ -1,12 +1,13 @@
 import type { ReactNode } from 'react'
-import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { Role } from '@prisma/client'
+import { adminTwoStepMissing } from '@/lib/admin-access'
 import { getSession } from '@/lib/auth'
-import { adminMfaRequired } from '@/lib/mfa/policy'
-import { prisma } from '@/lib/prisma'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { can, type Permission } from '@/lib/rbac'
 import { tradeSubscriptionAccess } from '@/lib/trade-subscription'
+import { AdminNav } from '@/components/admin/AdminNav'
+import { NotForYou } from '@/components/business/NotForYou'
 import { TradeSubscriptionPaywall } from '@/components/subscription/TradeSubscriptionPaywall'
 
 // `permission` is the gate for the link, not just for the page behind
@@ -14,43 +15,62 @@ import { TradeSubscriptionPaywall } from '@/components/subscription/TradeSubscri
 // includes manufacturers, and they have no business being shown a link
 // to Doorlink's commission rate.
 const ADMIN_NAV: Array<{
-  href: string
-  label: string
-  permission?: Permission
+  label: string | null
+  items: Array<{ href: string; label: string; permission?: Permission }>
 }> = [
-  { href: '/admin', label: 'Overview' },
-  { href: '/admin/manufacturers', label: 'Manufacturers' },
-  { href: '/admin/categories', label: 'Categories' },
-  { href: '/admin/models', label: 'Models' },
-  { href: '/admin/compatibility', label: 'Compatibility' },
-  { href: '/admin/manuals', label: 'Manual library' },
-  { href: '/admin/manual-submissions', label: 'Manual submissions' },
+  { label: null, items: [{ href: '/admin', label: 'Overview' }] },
   {
-    href: '/admin/marketplace',
-    label: 'Marketplace',
-    permission: 'lead:write:any',
+    label: 'Catalogue',
+    items: [
+      { href: '/admin/manufacturers', label: 'Manufacturers' },
+      { href: '/admin/models', label: 'Models' },
+      { href: '/admin/categories', label: 'Categories', permission: 'admin:settings' },
+      { href: '/admin/compatibility', label: 'Compatibility', permission: 'admin:settings' },
+      { href: '/admin/manuals', label: 'Manual library' },
+      { href: '/admin/manual-submissions', label: 'Manual submissions', permission: 'manual:review' },
+    ],
   },
-  { href: '/admin/businesses', label: 'Businesses', permission: 'admin:settings' },
-  { href: '/admin/verification', label: 'Verification', permission: 'admin:settings' },
-  { href: '/admin/ai', label: 'AI usage', permission: 'admin:settings' },
-  { href: '/admin/users', label: 'Users', permission: 'admin:settings' },
-  { href: '/admin/disputes', label: 'Disputes', permission: 'admin:settings' },
-  { href: '/admin/reports', label: 'Reports', permission: 'admin:settings' },
-  { href: '/admin/subscriptions', label: 'Subscriptions', permission: 'admin:settings' },
-  { href: '/admin/metrics', label: 'Metrics', permission: 'admin:settings' },
-  { href: '/admin/integrations', label: 'Integrations', permission: 'admin:settings' },
-  { href: '/admin/settings', label: 'Settings', permission: 'admin:settings' },
+  {
+    label: 'Marketplace',
+    items: [
+      { href: '/admin/marketplace', label: 'Requests and jobs', permission: 'lead:write:any' },
+      { href: '/admin/disputes', label: 'Disputes', permission: 'admin:settings' },
+      { href: '/admin/reports', label: 'Reports', permission: 'admin:settings' },
+    ],
+  },
+  {
+    label: 'People',
+    items: [
+      { href: '/admin/businesses', label: 'Businesses', permission: 'admin:settings' },
+      { href: '/admin/verification', label: 'Verification', permission: 'admin:settings' },
+      { href: '/admin/users', label: 'Users', permission: 'admin:settings' },
+    ],
+  },
+  {
+    label: 'Money',
+    items: [
+      { href: '/admin/subscriptions', label: 'Subscriptions', permission: 'admin:settings' },
+      { href: '/admin/metrics', label: 'Metrics', permission: 'admin:settings' },
+    ],
+  },
+  {
+    label: 'System',
+    items: [
+      { href: '/admin/ai', label: 'AI usage', permission: 'admin:settings' },
+      { href: '/admin/integrations', label: 'Integrations', permission: 'admin:settings' },
+      { href: '/admin/settings', label: 'Settings', permission: 'admin:settings' },
+    ],
+  },
 ]
 
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
-  if (!can(session.role, 'catalogue:write')) redirect('/')
-  // Admin accounts can change anyone's access, so they must use two-step sign-in.
-  if (session.role === Role.ADMIN && adminMfaRequired()) {
-    const credential = await prisma.mfaCredential.findUnique({ where: { userId: session.userId }, select: { confirmedAt: true } })
-    if (!credential?.confirmedAt) redirect('/account/security?required=1')
+  if (!session) return redirectToSignIn()
+  if (!can(session.role, 'catalogue:write')) {
+    return <NotForYou session={session} title="This area is for Doorlink admins and manufacturers" />
   }
+  // Admin accounts can change anyone's access, so they must use two-step sign-in.
+  if (await adminTwoStepMissing(session)) redirect('/account/security?required=1')
 
   if (session.role === Role.MANUFACTURER) {
     const access = await tradeSubscriptionAccess(session)
@@ -63,29 +83,17 @@ export default async function AdminLayout({ children }: { children: ReactNode })
     }
   }
 
+  const groups = ADMIN_NAV.map((group) => ({
+    label: group.label,
+    items: group.items
+      .filter((item) => !item.permission || can(session.role, item.permission))
+      .map(({ href, label }) => ({ href, label })),
+  })).filter((group) => group.items.length > 0)
+
   return (
-    <div className="mx-auto max-w-shell px-4 py-10">
-      <div className="mb-8 flex flex-col gap-1 border-b border-line pb-6">
-        <p className="text-micro font-medium uppercase tracking-wide text-zinc-deep">Admin</p>
-        <h1 className="text-2xl font-semibold text-graphite">Administration</h1>
-      </div>
-      <div className="flex flex-col gap-8 lg:flex-row">
-        {/* Wraps on a phone rather than pushing the page sideways: there
-            are seven destinations now, and in one row they are nearly twice
-            the width of a 390px screen. */}
-        <nav className="flex shrink-0 flex-row flex-wrap gap-2 lg:w-48 lg:flex-col lg:flex-nowrap">
-          {ADMIN_NAV.filter((item) => !item.permission || can(session.role, item.permission)).map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="rounded px-3 py-2 text-sm font-medium text-graphite hover:bg-rail"
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="min-w-0 flex-1">{children}</div>
-      </div>
+    <div className="mx-auto flex max-w-shell flex-col gap-6 px-4 py-6 lg:flex-row lg:gap-10 lg:py-10">
+      <AdminNav groups={groups} />
+      <div className="min-w-0 flex-1">{children}</div>
     </div>
   )
 }

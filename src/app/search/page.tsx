@@ -1,6 +1,10 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { MIN_QUERY_LENGTH, search, SEARCH_KIND_LABELS, SEARCH_KINDS, type SearchKind } from '@/lib/search'
+import { PageHeader, SecondaryLink } from '@/components/business/ui'
+import { Page } from '@/components/customer/Page'
+import { Button } from '@/components/ui/Button'
+import { Input } from '@/components/ui/Field'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Badge } from '@/components/ui/Badge'
@@ -26,36 +30,18 @@ export default async function SearchPage({ searchParams }: PageProps) {
   const results = await search(query, kind ? [kind] : SEARCH_KINDS)
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-10 sm:py-14">
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight text-graphite">Search</h1>
-        <p className="mt-1 text-graphite-soft">
-          Manuals, products, technicians, services and parts, all at once.
-        </p>
-      </header>
+    <Page width="reading">
+      <PageHeader title="Search" subtitle="Manuals, products, technicians, services and parts." />
 
       {/* A plain GET form, so a search is a URL you can share, bookmark
           and go back to, and so it works before JavaScript loads. */}
-      <form action="/search" className="flex flex-wrap gap-2">
+      <form action="/search" className="flex gap-2">
         <label htmlFor="q" className="sr-only">
           Search Doorlink
         </label>
-        <input
-          id="q"
-          name="q"
-          type="search"
-          defaultValue={query}
-          autoFocus
-          placeholder="Model code, manufacturer, a phrase from a manual, a suburb…"
-          className="h-11 min-w-0 flex-1 rounded border border-line bg-rail px-3 text-sm text-graphite placeholder:text-zinc focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-signal"
-        />
+        <Input id="q" name="q" type="search" defaultValue={query} autoFocus placeholder="Model, brand or suburb" className="min-w-0 flex-1" />
         {kind && <input type="hidden" name="kind" value={kind} />}
-        <button
-          type="submit"
-          className="inline-flex h-11 items-center rounded bg-signal px-5 text-sm font-medium text-paper transition-colors hover:bg-signal-hover"
-        >
-          Search
-        </button>
+        <Button type="submit">Search</Button>
       </form>
 
       {query.length >= MIN_QUERY_LENGTH && (
@@ -77,28 +63,33 @@ export default async function SearchPage({ searchParams }: PageProps) {
 
       <div className="mt-8">
         {!results.available ? (
-          <NotConnected feature="Search" reason="Can't reach the database right now." />
+          <NotConnected feature="Search" />
         ) : query.length === 0 ? (
           <EmptyState
             title="What are you looking for?"
-            description="Try a model code, a manufacturer, a phrase you remember from a manual, or the suburb you need someone in."
+            description="Try a model code, a brand, words from a manual, or the suburb you need someone in."
           />
         ) : query.length < MIN_QUERY_LENGTH ? (
           <EmptyState
             title="Keep typing"
-            description={`Searches need at least ${MIN_QUERY_LENGTH} characters. One letter matches most of the catalogue, which isn't a result, it's a list.`}
+            description={`Type at least ${MIN_QUERY_LENGTH} characters.`}
           />
         ) : results.groups.length === 0 ? (
           <EmptyState
             title={`Nothing matches “${query}”`}
-            description="Doorlink searches the text inside manuals as well as their titles, so if this is a term from a document we don't have it yet."
+            description="Check the spelling, try fewer words, or let us help you work it out."
+            action={
+              <SecondaryLink href="/find/unknown" className="mt-2">
+                Not sure what you need?
+              </SecondaryLink>
+            }
           />
         ) : (
           <div className="flex flex-col gap-10">
             {results.groups.map((group) => (
               <section key={group.kind}>
                 <div className="mb-3 flex flex-wrap items-baseline justify-between gap-3">
-                  <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-deep">
+                  <h2 className="text-base font-semibold text-graphite">
                     {SEARCH_KIND_LABELS[group.kind]}
                   </h2>
                   {/* Says when there is more than is shown, rather than
@@ -118,7 +109,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
                     <li key={`${hit.kind}-${hit.id}`}>
                       <Link
                         href={hit.href}
-                        className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-rail px-4 py-3 transition-colors hover:border-signal"
+                        className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-lg border border-line bg-rail px-4 py-3 shadow-panel transition-colors hover:border-signal"
                       >
                         <span className="min-w-0">
                           <span className="block font-medium text-graphite">{hit.title}</span>
@@ -140,7 +131,7 @@ export default async function SearchPage({ searchParams }: PageProps) {
           </div>
         )}
       </div>
-    </div>
+    </Page>
   )
 }
 
@@ -150,10 +141,10 @@ function FilterChip({ href, active, children }: { href: string; active: boolean;
       href={href}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'rounded border px-3 py-1.5 text-sm transition-colors',
+        'inline-flex min-h-11 items-center rounded-full border px-4 text-sm transition-colors',
         active
           ? 'border-signal bg-signal-tint font-medium text-signal'
-          : 'border-line bg-paper text-graphite hover:border-zinc'
+          : 'border-edge/60 bg-rail text-graphite hover:border-zinc'
       )}
     >
       {children}

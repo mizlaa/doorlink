@@ -1,7 +1,7 @@
 'use client'
 
 import { useActionState } from 'react'
-import { Button } from '@/components/ui/Button'
+import { ConfirmButton } from '@/components/ui/ConfirmButton'
 
 interface DeleteState {
   error?: string
@@ -9,20 +9,32 @@ interface DeleteState {
 
 export function AdminDeleteButton({
   id,
+  name,
+  alsoRemoves,
   action,
 }: {
   id: string
+  /** What is being deleted, so the question names it. */
+  name: string
+  /** Anything that goes with it, said before they decide. */
+  alsoRemoves?: string
   action: (prevState: DeleteState, formData: FormData) => Promise<DeleteState>
 }) {
-  const [state, formAction, isPending] = useActionState(action, {})
+  const [state, formAction] = useActionState(action, {})
 
   return (
-    <form action={formAction} className="flex flex-col items-end gap-1">
+    <form action={formAction} className="flex flex-col gap-1 md:items-end">
       <input type="hidden" name="id" value={id} />
-      <Button type="submit" variant="secondary" size="sm" disabled={isPending}>
-        {isPending ? 'Deleting…' : 'Delete'}
-      </Button>
-      {state.error && <p className="text-micro text-bad">{state.error}</p>}
+      <ConfirmButton
+        question={alsoRemoves ? `Delete ${name}? ${alsoRemoves}` : `Delete ${name}?`}
+        pendingLabel="Deleting…"
+        questionClassName="pl-3 md:justify-end md:py-1 md:pl-0"
+      />
+      {state.error && (
+        <p role="alert" className="max-w-xs text-sm text-bad md:text-right">
+          {state.error}
+        </p>
+      )}
     </form>
   )
 }

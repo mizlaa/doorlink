@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { PageHeader } from '@/components/business/ui'
+import { Page } from '@/components/customer/Page'
 import { ExternalLink } from './ExternalLink'
 import { Badge } from '@/components/ui/Badge'
 import { AU_STATES, isAuState } from '@/lib/australia'
@@ -44,15 +46,13 @@ export default async function RulesPage({ searchParams }: { searchParams: Search
     .filter((group) => group.rules.length)
 
   return (
-    <div className="mx-auto max-w-shell px-4 py-10 sm:py-14">
-      <header className="max-w-prose">
-        <h1 className="text-2xl font-semibold tracking-tight text-graphite sm:text-3xl">Rules and approvals</h1>
-        <p className="mt-2 text-graphite-soft">
-          What to check before you order or fit a door, gate, fence or shutter. Pick your state and product.
-        </p>
-      </header>
+    <Page>
+      <PageHeader
+        title="Rules and approvals"
+        subtitle="What to check before you order or fit a door, gate, fence or shutter. Pick your state and product."
+      />
 
-      <form className="mt-6 grid gap-4 rounded-md border border-line bg-rail p-4 shadow-panel sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+      <form className="grid gap-4 rounded-lg border border-line bg-rail p-4 shadow-panel sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
         <label className="text-sm font-medium text-graphite">
           State or territory
           <select name="state" defaultValue={state ?? ''} className={SELECT}>
@@ -164,7 +164,7 @@ export default async function RulesPage({ searchParams }: { searchParams: Search
           ))}
         </>
       )}
-    </div>
+    </Page>
   )
 }
 

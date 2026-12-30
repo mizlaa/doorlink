@@ -29,6 +29,8 @@ export interface SpecListItem {
   label: string
   value: string
   unit?: string
+  /** A model or document code, set in the code face. Ordinary words are not. */
+  code?: boolean
 }
 
 /**
@@ -42,8 +44,8 @@ export function SpecList({ items, columns = 2 }: { items: SpecListItem[]; column
     <dl className={cn('grid grid-cols-1 gap-x-6 gap-y-3', columns === 2 && 'sm:grid-cols-2')}>
       {items.map((item) => (
         <div key={item.label} className="flex items-baseline justify-between gap-4 border-b border-line pb-2">
-          <dt className="text-sm text-zinc-deep">{item.label}</dt>
-          <dd className="font-code text-sm text-graphite">
+          <dt className="max-w-[55%] shrink-0 text-sm text-zinc-deep">{item.label}</dt>
+          <dd className={cn('min-w-0 break-words text-right text-sm text-graphite', item.code && 'font-code')}>
             {item.value}
             {item.unit ? ` ${item.unit}` : ''}
           </dd>

@@ -74,8 +74,8 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
     return (
-      <div className="mx-auto max-w-shell px-4 py-10">
-        <NotConnected feature="This profile" reason="Can't reach the database right now." />
+      <div className="mx-auto w-full max-w-shell px-4 pb-14 pt-6 sm:pt-10">
+        <NotConnected feature="This profile" />
       </div>
     )
   }
@@ -87,7 +87,7 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
   const isVerified = profile.verificationStatus === VerificationStatus.VERIFIED
 
   return (
-    <div className="mx-auto max-w-shell px-4 py-10 sm:py-14">
+    <div className="mx-auto w-full max-w-shell px-4 pb-14 pt-6 sm:pt-10">
       <div className="flex flex-col gap-10 lg:flex-row">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -115,14 +115,14 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
 
           {profile.bio && (
             <section className="mt-8">
-              <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-deep">About</h2>
+              <h2 className="mb-2 text-base font-semibold text-graphite">About</h2>
               <p className="max-w-prose whitespace-pre-wrap text-graphite-soft">{profile.bio}</p>
             </section>
           )}
 
           {profile.services.length > 0 && (
             <section className="mt-8">
-              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-deep">Services</h2>
+              <h2 className="mb-3 text-base font-semibold text-graphite">Services</h2>
               <ul className="flex flex-col gap-2">
                 {profile.services.map((service) => (
                   <li
@@ -144,7 +144,7 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
 
           {profile.certifications.length > 0 && (
             <section className="mt-8">
-              <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-deep">
+              <h2 className="mb-3 text-base font-semibold text-graphite">
                 Certifications
               </h2>
               <ul className="flex flex-col gap-2">
@@ -181,7 +181,7 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
           )}
 
           <section className="mt-8">
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-deep">
+            <h2 className="mb-3 text-base font-semibold text-graphite">
               Reviews ({profile.ratingCount})
             </h2>
             {reviews.length === 0 ? (
@@ -244,7 +244,7 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
 
           {profile.serviceAreas.length > 0 && (
             <div className="mt-6">
-              <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-deep">
+              <h2 className="mb-2 text-base font-semibold text-graphite">
                 Areas covered
               </h2>
               <ul className="flex flex-wrap gap-1.5">
@@ -262,7 +262,7 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
 
           {profile.availability.length > 0 && (
             <div className="mt-6">
-              <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-deep">Usual hours</h2>
+              <h2 className="mb-2 text-base font-semibold text-graphite">Usual hours</h2>
               <dl className="flex flex-col gap-1 text-sm">
                 {availabilityDays
                   .filter((day) => day.windows.length > 0)

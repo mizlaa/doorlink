@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useRef } from 'react'
 import { sendMessageAction, type MessageActionState } from '../actions'
+import { keepValuesOnSubmit } from '@/lib/keep-form-values'
 import { Button } from '@/components/ui/Button'
 import { Textarea } from '@/components/ui/Field'
 
@@ -15,10 +16,12 @@ export function MessageForm({ conversationId }: { conversationId: string }) {
   // if the send failed, the text a person typed is still there to retry.
   useEffect(() => {
     if (state.ok) formRef.current?.reset()
-  }, [state.ok])
+    // `state` itself, not `state.ok`: two messages in a row are both ok, and
+    // the second must clear the box too.
+  }, [state])
 
   return (
-    <form ref={formRef} action={formAction} className="flex flex-col gap-3">
+    <form ref={formRef} action={formAction} onSubmit={keepValuesOnSubmit(formAction)} className="flex flex-col gap-3">
       <input type="hidden" name="conversationId" value={conversationId} />
       <label htmlFor="body" className="sr-only">
         Your message

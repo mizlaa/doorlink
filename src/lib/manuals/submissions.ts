@@ -37,6 +37,8 @@ export interface SubmissionInput {
   description?: string | null
   filename: string
   bytes: Uint8Array
+  /** Set when the browser already put these bytes in storage itself. */
+  storedKey?: string
 }
 
 export type SubmissionResult =
@@ -120,7 +122,7 @@ export async function createSubmission(input: SubmissionInput): Promise<Submissi
     return {
       ok: false,
       message:
-        'Manual uploads need file storage, which is not configured on this deployment. Nothing was saved.',
+        'Manuals can’t be uploaded right now. Nothing was saved.',
     }
   }
 
@@ -150,10 +152,10 @@ export async function createSubmission(input: SubmissionInput): Promise<Submissi
     },
   })
 
-  const fileKey = submissionFileKey(submission.id, mime)
+  const fileKey = input.storedKey ?? submissionFileKey(submission.id, mime)
 
   try {
-    await uploadFile({ key: fileKey, body: input.bytes, contentType: mime })
+    if (!input.storedKey) await uploadFile({ key: fileKey, body: input.bytes, contentType: mime })
     await prisma.manualSubmission.update({ where: { id: submission.id }, data: { fileKey } })
   } catch {
     // Storage said no after the row existed. The row is kept: a record

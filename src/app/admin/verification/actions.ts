@@ -4,8 +4,8 @@ import { revalidatePath } from 'next/cache'
 import { VerificationStatus } from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { getSession } from '@/lib/auth'
-import { requirePermission, RbacError } from '@/lib/rbac'
+import { requireAdmin } from '@/lib/admin-access'
+import { RbacError } from '@/lib/rbac'
 import { isDatabaseUnreachable, isRecordNotFound } from '@/lib/db-errors'
 
 export type VerificationActionState = { error?: string; ok?: boolean }
@@ -31,7 +31,7 @@ export async function decideVerificationAction(
 ): Promise<VerificationActionState> {
   let actorId: string
   try {
-    const session = requirePermission(await getSession(), 'admin:settings')
+    const session = await requireAdmin()
     actorId = session.userId
   } catch (error) {
     if (error instanceof RbacError) return { error: error.message }

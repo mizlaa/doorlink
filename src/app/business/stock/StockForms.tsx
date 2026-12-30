@@ -24,7 +24,7 @@ export function AddItemForm() {
       <Field label="Item" htmlFor="name">
         <Input id="name" name="name" required maxLength={120} placeholder="Torsion spring 225 mm" />
       </Field>
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3">
         <Field label="Code (optional)" htmlFor="sku">
           <Input id="sku" name="sku" maxLength={40} />
         </Field>
@@ -55,22 +55,22 @@ export function AdjustForm({ id, unit, reorder }: { id: string; unit: string; re
   const [levelState, levelAction, levelPending] = useActionState(updateStockItemAction, {})
   if (!open)
     return (
-      <Button type="button" size="sm" variant="secondary" onClick={() => setOpen(true)}>
+      <Button type="button" variant="secondary" className="self-end" onClick={() => setOpen(true)}>
         Update
       </Button>
     )
   return (
-    <div className="flex w-full flex-col gap-3 rounded border border-line bg-rail p-3">
+    <div className="flex w-full flex-col gap-3 rounded border border-line bg-paper p-3">
       <form action={action} className="flex flex-wrap items-end gap-2">
         <input type="hidden" name="id" value={id} />
-        <Select name="kind" aria-label="What happened" defaultValue="RECEIVED" className="h-10 w-36">
+        <Select name="kind" aria-label="What happened" defaultValue="RECEIVED" className="h-11 w-36">
           <option value="RECEIVED">Received</option>
           <option value="USED">Used</option>
           <option value="COUNT">Counted</option>
         </Select>
-        <Input name="quantity" inputMode="decimal" required aria-label={`Quantity (${unit})`} placeholder={unit} className="h-10 w-24" />
-        <Input name="note" aria-label="Note" placeholder="Note (optional)" maxLength={200} className="h-10 min-w-0 flex-1" />
-        <Button type="submit" size="sm" disabled={pending}>
+        <Input name="quantity" inputMode="decimal" required aria-label={`Quantity (${unit})`} placeholder={unit} className="h-11 w-24" />
+        <Input name="note" aria-label="Note" placeholder="Note (optional)" maxLength={200} className="h-11 min-w-0 flex-1" />
+        <Button type="submit" disabled={pending}>
           Save
         </Button>
       </form>
@@ -78,15 +78,15 @@ export function AdjustForm({ id, unit, reorder }: { id: string; unit: string; re
         <input type="hidden" name="id" value={id} />
         <label className="flex items-center gap-2 text-sm text-graphite-soft">
           Reorder at
-          <Input name="reorder" inputMode="decimal" defaultValue={reorder} className="h-10 w-20" />
+          <Input name="reorder" inputMode="decimal" defaultValue={reorder} className="h-11 w-20" />
         </label>
-        <Button type="submit" size="sm" variant="secondary" disabled={levelPending}>
+        <Button type="submit" variant="secondary" disabled={levelPending}>
           Set
         </Button>
-        <Button type="submit" name="archive" value="1" size="sm" variant="ghost" className="text-bad" disabled={levelPending}>
+        <Button type="submit" name="archive" value="1" variant="ghost" className="text-bad" disabled={levelPending}>
           Stop tracking
         </Button>
-        <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>
+        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
           Close
         </Button>
       </form>

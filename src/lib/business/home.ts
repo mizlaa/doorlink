@@ -7,7 +7,7 @@ import { businessContexts, roleAtLeast } from './access'
 
 /**
  * Each person's main place to work, for the navigation: an owner or office
- * manager's business, a technician's Today, a customer's own records.
+ * manager's business, a technician's Today, a customer's own records, or the admin area.
  */
 export const workHomeFor = cache(async (session: Session): Promise<{ href: string; label: string } | null> => {
   if (session.role === 'CUSTOMER') {
@@ -28,5 +28,8 @@ export const workHomeFor = cache(async (session: Session): Promise<{ href: strin
     }
     return { href: '/business', label: 'Business' }
   }
+  // Manufacturers and admins share the admin area; a manufacturer only sees the catalogue part of it.
+  if (session.role === 'MANUFACTURER') return { href: '/admin', label: 'Catalogue' }
+  if (session.role === 'ADMIN') return { href: '/admin', label: 'Admin' }
   return null
 })

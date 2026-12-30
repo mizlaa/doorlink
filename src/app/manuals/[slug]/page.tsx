@@ -6,10 +6,12 @@ import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { manualAccess } from '@/lib/manual-access'
 import { formatFileSize } from '@/lib/manuals'
 import { toJsonLd } from '@/lib/json-ld'
+import { PrimaryLink, SecondaryLink } from '@/components/business/ui'
+import { Page } from '@/components/customer/Page'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { Badge } from '@/components/ui/Badge'
 import { SourceBadge } from '@/components/ui/SourceBadge'
-import { SpecList } from '@/components/ui/Table'
+import { SpecList, type SpecListItem } from '@/components/ui/Table'
 import {
   DOCUMENT_KIND_LABELS,
   DOCUMENT_ORIGIN_LABELS,
@@ -55,9 +57,9 @@ export default async function ManualDetailPage({ params }: PageProps) {
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
     return (
-      <div className="mx-auto max-w-shell px-4 py-10">
-        <NotConnected feature="The manuals library" reason="Can't reach the document database right now." />
-      </div>
+      <Page>
+        <NotConnected feature="The manuals library" />
+      </Page>
     )
   }
 
@@ -71,12 +73,12 @@ export default async function ManualDetailPage({ params }: PageProps) {
 
   // Only the facts the document itself carries. Anything absent is left
   // out rather than filled with a plausible-looking default.
-  const specs: Array<{ label: string; value: string }> = []
+  const specs: SpecListItem[] = []
   if (doc.manufacturer) specs.push({ label: 'Manufacturer', value: doc.manufacturer.name })
-  if (doc.model) specs.push({ label: 'Model', value: `${doc.model.modelCode} | ${doc.model.name}` })
+  if (doc.model) specs.push({ label: 'Model', value: doc.model.modelCode, code: true })
   if (doc.category) specs.push({ label: 'Category', value: doc.category.name })
   specs.push({ label: 'Document type', value: DOCUMENT_KIND_LABELS[doc.kind] })
-  if (doc.documentCode) specs.push({ label: 'Document code', value: doc.documentCode })
+  if (doc.documentCode) specs.push({ label: 'Document code', value: doc.documentCode, code: true })
   if (doc.revision) specs.push({ label: 'Revision', value: doc.revision })
   if (doc.version && doc.version !== '1') specs.push({ label: 'Version', value: doc.version })
   if (doc.publisher) specs.push({ label: 'Published by', value: doc.publisher })
@@ -96,10 +98,10 @@ export default async function ManualDetailPage({ params }: PageProps) {
   }
 
   return (
-    <div className="mx-auto max-w-shell px-4 py-10 sm:py-14">
+    <Page>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: toJsonLd(jsonLd) }} />
 
-      <nav className="mb-6 text-sm text-zinc-deep">
+      <nav aria-label="Breadcrumb" className="mb-4 text-sm text-zinc-deep">
         <Link href="/manuals" className="font-medium text-signal hover:text-signal-hover">
           User manuals
         </Link>
@@ -120,7 +122,7 @@ export default async function ManualDetailPage({ params }: PageProps) {
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap gap-2">
             <Badge tone="neutral">{DOCUMENT_KIND_LABELS[doc.kind]}</Badge>
-            <Badge tone={DOCUMENT_ORIGIN_TONE[doc.origin]}>{DOCUMENT_ORIGIN_LABELS[doc.origin]}</Badge>
+            {doc.origin !== 'UNKNOWN' && <Badge tone={DOCUMENT_ORIGIN_TONE[doc.origin]}>{DOCUMENT_ORIGIN_LABELS[doc.origin]}</Badge>}
             <SourceBadge source={doc.dataSource} />
           </div>
 
@@ -133,7 +135,7 @@ export default async function ManualDetailPage({ params }: PageProps) {
               technician relying on it should see. */}
           {doc.provenanceNote && (
             <div className="mt-4 rounded-md border border-caution/30 bg-caution-tint p-4">
-              <p className="text-micro font-semibold uppercase tracking-wide text-caution">
+              <p className="text-sm font-semibold text-caution">
                 Where this document came from
               </p>
               <p className="mt-1 text-sm text-graphite">{doc.provenanceNote}</p>
@@ -142,7 +144,7 @@ export default async function ManualDetailPage({ params }: PageProps) {
 
           {doc.supersededBy && (
             <div className="mt-4 rounded-md border border-caution/30 bg-caution-tint p-4">
-              <p className="text-micro font-semibold uppercase tracking-wide text-caution">
+              <p className="text-sm font-semibold text-caution">
                 A newer revision exists
               </p>
               <p className="mt-1 text-sm text-graphite">
@@ -194,34 +196,30 @@ export default async function ManualDetailPage({ params }: PageProps) {
                   <span aria-hidden="true"> &#8599;</span>
                 </a>
                 <p className="text-micro text-zinc-deep">
-                  Opens {new URL(access.url).hostname}. Doorlink links to this document rather than
-                  hosting a copy of it.
+                  Opens {new URL(access.url).hostname}, where the publisher keeps it.
                 </p>
               </div>
             )}
 
             {access.mode === 'restricted' && (
               <div className="rounded border border-caution/30 bg-caution-tint px-4 py-3 text-sm">
-                <p className="font-medium text-caution">Behind a login or installer portal.</p>
+                <p className="font-medium text-caution">You need the publisher’s login to open this one.</p>
                 <p className="mt-1 text-graphite-soft">
-                  This document exists but is not publicly reachable. Doorlink records where it lives
-                  and does not attempt to get around the restriction.
+                  Installers can usually get in with their trade account. Otherwise, ask the publisher for a copy.
                 </p>
               </div>
             )}
 
             {access.mode === 'unavailable' && (
-              <div className="rounded border border-line bg-rail px-4 py-3 text-sm">
-                <p className="font-medium text-graphite">
-                  {access.reason === 'link-broken'
-                    ? 'The published link no longer resolves.'
-                    : 'No source is recorded for this document yet.'}
+              <div className="w-full rounded-lg border border-line bg-rail p-4">
+                <p className="font-medium text-graphite">This manual isn’t ready to open yet</p>
+                <p className="mt-1 text-sm text-graphite-soft">
+                  {access.reason === 'link-broken' ? 'The publisher has moved it. We’re checking for the new link.' : 'We don’t have a copy or a link for it yet.'}
                 </p>
-                <p className="mt-1 text-graphite-soft">
-                  {access.reason === 'link-broken'
-                    ? 'It is flagged for review rather than deleted \u2014 the document may have simply moved.'
-                    : 'The record exists so the model is searchable; the document itself has not been located.'}
-                </p>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <PrimaryLink href="/manuals">Search other manuals</PrimaryLink>
+                  <SecondaryLink href="/support">Ask support</SecondaryLink>
+                </div>
               </div>
             )}
           </div>
@@ -241,16 +239,18 @@ export default async function ManualDetailPage({ params }: PageProps) {
           )}
         </div>
 
-        <aside className="lg:w-72 lg:shrink-0">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-deep">Details</h2>
-          <SpecList items={specs} />
+        <aside className="lg:w-80 lg:shrink-0">
+          <h2 className="mb-3 text-base font-semibold text-graphite">Details</h2>
+          <div className="rounded-lg border border-line bg-rail p-4 shadow-panel">
+            <SpecList items={specs} columns={1} />
+          </div>
 
           {doc.model && (
             <div className="mt-6">
-              <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-deep">Product</h2>
+              <h2 className="mb-2 text-base font-semibold text-graphite">Product</h2>
               <Link
                 href={`/model/${doc.model.id}`}
-                className="block rounded-md border border-line p-4 transition-colors hover:border-signal"
+                className="block rounded-lg border border-line bg-rail p-4 transition-colors hover:border-signal"
               >
                 <p className="font-medium text-graphite">{doc.model.name}</p>
                 <p className="mt-1 font-code text-sm text-zinc-deep">{doc.model.modelCode}</p>
@@ -263,7 +263,7 @@ export default async function ManualDetailPage({ params }: PageProps) {
 
           {doc.supersedes && (
             <div className="mt-6">
-              <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-zinc-deep">
+              <h2 className="mb-2 text-base font-semibold text-graphite">
                 Revision history
               </h2>
               <p className="text-sm text-graphite-soft">
@@ -280,6 +280,6 @@ export default async function ManualDetailPage({ params }: PageProps) {
           )}
         </aside>
       </div>
-    </div>
+    </Page>
   )
 }

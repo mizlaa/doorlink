@@ -11,17 +11,19 @@ import {
   familyOf,
   groupsFor,
   isHexColour,
+  isMotorised,
   parseSpec,
   PRODUCT_FAMILIES,
   PRODUCT_TYPES,
-  sizeLimitsFor,
   specColourHex,
   specColourLabel,
-  specForType,
   type DoorSpec,
   type ProductFamily,
   type ProductType,
 } from '@/lib/configurator/options'
+import { checkDesign, whyNot, type Check, type SiteRoom } from '@/lib/configurator/checks'
+import type { OpenerCandidate } from '@/lib/configurator/openers'
+import { isStepId, metres, STEP_GROUPS, STEP_LABELS, stepsFor, switchProduct, type StepId } from '@/lib/configurator/steps'
 import { previewFromSpec } from '@/lib/configurator/look-v2'
 import { locationLabel, type CustomerLocation } from '@/lib/location'
 import type { LocalCompany } from '@/lib/pricing/local'
@@ -36,8 +38,12 @@ import { RemoteControl } from '@/components/remote/RemoteControl'
 import { useDrive } from '@/components/remote/useDrive'
 import { motionProfile } from '@/lib/motion/profile'
 import { Button } from '@/components/ui/Button'
-import { Field, Input, Textarea } from '@/components/ui/Field'
+import { Field, Textarea } from '@/components/ui/Field'
+import { PhotoPicker } from '@/components/uploads/PhotoPicker'
+import { keepValuesOnSubmit } from '@/lib/keep-form-values'
 import { MotorShortlist } from './MotorShortlist'
+import { PrintSheet, ReviewStep, STYLE_NOTE } from './ReviewStep'
+import { SizeStep } from './SizeStep'
 import {
   generateDesignImageAction,
   saveConfigurationAction,
@@ -59,50 +65,34 @@ const DesignerScene = dynamic(() => import('@/components/designer/scene/Designer
 })
 
 const STORAGE_KEY = 'doorlink:design'
+/** Each product as it was last left, and the clear space they measured. */
+const EXTRAS_KEY = 'doorlink:design-extras'
 
-type TabId = 'type' | 'colour' | 'windows' | 'hardware' | 'build'
-
-const TABS: Record<ProductFamily, Array<{ id: TabId; label: string; icon: ReactNode }>> = {
-  garage: [
-    { id: 'type', label: 'Door Type', icon: icons.doorType },
-    { id: 'colour', label: 'Colour', icon: icons.colour },
-    { id: 'windows', label: 'Windows', icon: icons.windows },
-    { id: 'hardware', label: 'Hardware', icon: icons.hardware },
-  ],
-  gate: [
-    { id: 'type', label: 'Gate Type', icon: icons.doorType },
-    { id: 'colour', label: 'Colour', icon: icons.colour },
-    { id: 'build', label: 'Infill', icon: icons.build },
-    { id: 'hardware', label: 'Hardware', icon: icons.hardware },
-  ],
-  fence: [
-    { id: 'type', label: 'Fence', icon: icons.build },
-    { id: 'colour', label: 'Colour', icon: icons.colour },
-    { id: 'build', label: 'Material', icon: icons.doorType },
-  ],
-  shutter: [
-    { id: 'type', label: 'Shutter', icon: icons.doorType },
-    { id: 'colour', label: 'Colour', icon: icons.colour },
-    { id: 'hardware', label: 'Control', icon: icons.hardware },
-  ],
+const STEP_ICONS: Record<StepId, ReactNode> = {
+  product: icons.home,
+  size: icons.ruler,
+  style: icons.doorType,
+  colour: icons.colour,
+  motor: icons.hardware,
+  review: icons.quotes,
 }
 
-/** Which option groups each tab shows, per family. Groups that don't apply to the product are skipped. */
-const TAB_GROUPS: Record<ProductFamily, Partial<Record<TabId, string[]>>> = {
-  garage: { windows: ['panelCount'], hardware: ['hardware', 'handles', 'opener', 'insulation'] },
-  gate: { type: ['leaves', 'swingDirection', 'slideDirection'], build: ['infill', 'material'], hardware: ['hardware', 'operation', 'swingMotor', 'motorBrand'] },
-  fence: { type: ['infill'], build: ['material'] },
-  shutter: { type: ['slat'], hardware: ['control', 'operation', 'motorBrand'] },
+const FAMILY_WORDS: Record<ProductFamily, { noun: string; saveAs: string; start: ProductType }> = {
+  garage: { noun: 'door', saveAs: 'My garage door', start: 'sectional' },
+  gate: { noun: 'gate', saveAs: 'My gate', start: 'sliding-gate' },
+  fence: { noun: 'fence', saveAs: 'My fence', start: 'fence' },
+  shutter: { noun: 'shutter', saveAs: 'My shutter', start: 'window-shutter' },
 }
 
-const FAMILY_WORDS: Record<ProductFamily, { noun: string; saveAs: string; width: string }> = {
-  garage: { noun: 'door', saveAs: 'My garage door', width: 'Width' },
-  gate: { noun: 'gate', saveAs: 'My gate', width: 'Width' },
-  fence: { noun: 'fence', saveAs: 'My fence', width: 'Run length' },
-  shutter: { noun: 'shutter', saveAs: 'My shutter', width: 'Width' },
-}
-
-const QUICK_COLOURS = ['charcoal', 'black', 'chalk', 'sand', 'walnut']
+const stepTitle = (step: StepId, family: ProductFamily): string =>
+  ({
+    product: 'What are you designing?',
+    size: family === 'fence' ? 'How long and high is it?' : 'How big is the opening?',
+    style: 'Choose a style',
+    colour: 'Choose a colour',
+    motor: family === 'garage' ? 'Choose an opener' : 'How will it open?',
+    review: 'Check your design',
+  })[step]
 
 /** Names that fit under a swatch. */
 const SHORT_LABELS: Record<string, string> = {
@@ -112,14 +102,6 @@ const SHORT_LABELS: Record<string, string> = {
   'Brushed steel': 'Brushed',
   'Matte black': 'Black',
 }
-
-const SIZE_PRESETS: Array<{ label: string; widthMm: number; heightMm: number }> = [
-  { label: 'Single · 2.4 m', widthMm: 2400, heightMm: 2100 },
-  { label: 'Double · 4.8 m', widthMm: 4800, heightMm: 2100 },
-  { label: 'Wide · 5.4 m', widthMm: 5400, heightMm: 2100 },
-]
-
-const metres = (mm: number) => (mm / 1000).toFixed(mm % 100 === 0 ? 1 : 2)
 
 type QuotesState =
   | { status: 'idle' }
@@ -134,6 +116,7 @@ export function Designer({
   signedIn,
   role,
   motors = [],
+  openers = [],
   initialSpec,
   initialLocation,
   previewAvailable,
@@ -141,6 +124,7 @@ export function Designer({
   signedIn: boolean
   role: string | null
   motors?: MotorCandidate[]
+  openers?: OpenerCandidate[]
   initialSpec?: DoorSpec
   initialLocation: CustomerLocation | null
   previewAvailable: boolean
@@ -148,12 +132,17 @@ export function Designer({
   const [spec, setSpec] = useState<DoorSpec>(initialSpec ?? DESIGNER_START_SPEC)
   const [mode, setMode] = useState<ViewMode>('3d')
   const [expanded, setExpanded] = useState(false)
-  const [tab, setTab] = useState<TabId>('type')
-  const [sheet, setSheet] = useState<null | 'menu' | 'size' | 'location' | 'save'>(null)
+  const [stepChoice, setStep] = useState<StepId>('product')
+  const [room, setRoom] = useState<SiteRoom>({})
+  const [sheet, setSheet] = useState<null | 'menu' | 'location' | 'save'>(null)
   const [location, setLocation] = useState<CustomerLocation | null>(initialLocation)
   const [quotes, setQuotes] = useState<QuotesState>({ status: initialLocation ? 'loading' : 'idle' })
   const rigBus = useMemo(() => new RigBus(), [])
   const restored = useRef(false)
+  const seen = useRef<Partial<Record<ProductType, DoorSpec>>>({})
+  const controls = useRef<HTMLDivElement>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const viewer = useRef<HTMLDivElement>(null)
 
   // The form holds whatever is typed; everything drawn, priced or sent uses
   // the same clamped spec the server would store.
@@ -163,8 +152,12 @@ export function Designer({
   const scenePreview = useDeferredValue(preview)
   const family = familyOf(effective.productType)
   const words = FAMILY_WORDS[family]
-  const tabs = TABS[family]
-  const activeTab = tabs.some((t) => t.id === tab) ? tab : 'type'
+  const steps = useMemo(() => stepsFor(effective.productType), [effective.productType])
+  // A product without the current step (a fence has no motor) goes to the review.
+  const step = steps.includes(stepChoice) ? stepChoice : 'review'
+  const stepAt = steps.indexOf(step)
+  const checks = useMemo(() => checkDesign(effective, room, motors), [effective, room, motors])
+  const stop = checks.find((check) => check.level === 'stop')
   const groups = useMemo(() => groupsFor(effective.productType), [effective.productType])
   const motion = useMemo(() => motionProfile(effective), [effective])
   const drive = useDrive(motion)
@@ -172,41 +165,93 @@ export function Designer({
   const specJson = useMemo(() => JSON.stringify(effective), [effective])
 
   // A design in progress survives a refresh, a sign-in round trip and the
-  // back button. A design that arrived in the URL wins over a remembered one.
+  // back button. The address bar holds the latest edit (see below), so it
+  // wins over both the design the page was first given and a remembered one.
   useEffect(() => {
     if (restored.current) return
     restored.current = true
-    if (initialSpec) return
+    const params = new URLSearchParams(window.location.search)
+    const wanted = params.get('step')
+    if (isStepId(wanted)) setStep(wanted)
     try {
-      const stored = window.sessionStorage.getItem(STORAGE_KEY)
+      const extras = JSON.parse(window.sessionStorage.getItem(EXTRAS_KEY) ?? '{}')
+      seen.current = Object.fromEntries(Object.entries(extras.seen ?? {}).map(([type, value]) => [type, parseSpec(value)]))
+      setRoom(Object.fromEntries(Object.entries(extras.room ?? {}).filter((entry): entry is [string, number] => typeof entry[1] === 'number')))
+    } catch {
+      // Private mode, or old values that no longer parse: start fresh.
+    }
+    try {
+      const url = params.get('spec')
+      const stored = url ?? (initialSpec ? null : window.sessionStorage.getItem(STORAGE_KEY))
       if (stored) setSpec(parseSpec(JSON.parse(stored)))
     } catch {
-      // Private mode, or an old value that no longer parses: start fresh.
+      // As above.
     }
   }, [initialSpec])
+  const first = useRef(specJson)
   useEffect(() => {
     if (!restored.current) return
     try {
       window.sessionStorage.setItem(STORAGE_KEY, specJson)
+      window.sessionStorage.setItem(EXTRAS_KEY, JSON.stringify({ seen: seen.current, room }))
     } catch {
       // Nothing to do: the design still lives in memory.
     }
-  }, [specJson])
+    // Keep the address in step, so leaving for a quote and coming back lands
+    // on this design and step. Waits a moment: browsers limit how often.
+    if (specJson === first.current && step === 'product' && !window.location.search) return
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams(window.location.search)
+      params.delete('product')
+      params.set('spec', specJson)
+      params.set('step', step)
+      window.history.replaceState(null, '', `${window.location.pathname}?${params}`)
+    }, 350)
+    return () => window.clearTimeout(timer)
+  }, [specJson, step, room])
 
   const set = useCallback(<K extends keyof DoorSpec>(key: K, value: DoorSpec[K]) => {
     setSpec((current) => ({ ...current, [key]: value }))
   }, [])
   const setType = useCallback((productType: ProductType) => {
-    setSpec((current) => {
-      const next = specForType(current, productType)
-      // Coming back to garage doors from a gate or shutter starts at the
-      // designer's double door again, not a single.
-      return familyOf(productType) === 'garage' && familyOf(current.productType) !== 'garage'
-        ? { ...next, widthMm: DESIGNER_START_SPEC.widthMm, heightMm: DESIGNER_START_SPEC.heightMm }
-        : next
-    })
+    // Re-adding puts it last, so the most recent of a family is the one they come back to.
+    const { [effective.productType]: _old, ...others } = seen.current
+    seen.current = { ...others, [effective.productType]: effective }
+    setSpec(switchProduct(effective, productType, seen.current))
     drive.jumpTo(0)
-  }, [drive])
+  }, [drive, effective])
+
+  const goTo = (next: StepId) => {
+    // A size that doesn't fit has to be sorted out first; leaving the field shows why.
+    const bad = controls.current?.querySelector<HTMLInputElement>('[data-bad]')
+    if (bad) {
+      bad.blur()
+      return
+    }
+    setStep(next)
+    requestAnimationFrame(() => {
+      heading.current?.focus({ preventScroll: true })
+      const top = controls.current?.getBoundingClientRect().top ?? 0
+      // Only when the new step starts off screen: the picture stays in view otherwise.
+      if (top < 0 || top > window.innerHeight * 0.75) controls.current?.scrollIntoView({ block: 'start' })
+    })
+  }
+
+  // A still of the closed design for the printed sheet. The canvas can only
+  // be read in the frame it was drawn, and not while it is off screen.
+  const [picture, setPicture] = useState<string | null>(null)
+  const pictured = useRef('')
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      requestAnimationFrame(() => {
+        const still = drive.getSnapshot().percent === 0 ? stillOf(viewer.current?.querySelector('canvas')) : null
+        // An old picture of a different design is worse than none.
+        setPicture((current) => still ?? (pictured.current === specJson ? current : null))
+        if (still) pictured.current = specJson
+      })
+    }, 1500)
+    return () => window.clearTimeout(timer)
+  }, [specJson, step, drive])
 
   // The expanded viewer is the same canvas laid over the screen, so the
   // design and the camera carry straight across. The page behind is locked.
@@ -225,6 +270,17 @@ export function Designer({
       window.removeEventListener('keydown', onKey)
     }
   }, [expanded, sheet])
+
+  // A sheet takes the keyboard while it is open and gives it back when it closes.
+  const sheetBox = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!sheet) return
+    const from = document.activeElement
+    sheetBox.current?.focus()
+    return () => {
+      if (from instanceof HTMLElement) from.focus({ preventScroll: true })
+    }
+  }, [sheet])
 
   // ---- Local quotes: only what a price depends on triggers a new lookup.
   const pricingKey = useMemo(
@@ -267,8 +323,7 @@ export function Designer({
   }, [specJson, location])
 
   const style = doorStyleOf(effective)
-  const typeLabel = PRODUCT_TYPES.find((t) => t.id === effective.productType)?.label ?? ''
-  const colourGroup = groups.find((g) => g.id === 'colour')
+    const colourGroup = groups.find((g) => g.id === 'colour')
   const customPicker = useRef<HTMLInputElement>(null)
 
   const pickCustom = (hex: string) => {
@@ -311,71 +366,66 @@ export function Designer({
     </button>
   )
 
-  const optionRows = (ids: string[] | undefined) =>
-    (ids ?? []).map((id) => {
+  /** The line under a group: why something is ruled out, or what the current choice means. */
+  const optionNote = (id: string, value: string) => {
+    const group = groups.find((g) => g.id === id)
+    const reason = group?.values.map((v) => whyNot(effective, id as keyof DoorSpec, v.id, room)).find(Boolean)
+    const text = reason ?? group?.values.find((v) => v.id === value)?.description ?? group?.help
+    return text ? <p className="dz-note dz-option-note">{text}</p> : null
+  }
+
+  const optionRows = (ids: string[]) =>
+    ids.map((id) => {
       const group = groups.find((g) => g.id === id)
       if (!group) return null
-      const value = String(effective[id as keyof DoorSpec])
-      // Choices that change what the product looks like get picture cards, like the garage door styles.
-      if (CARD_GROUPS.has(id)) {
-        return (
-          <section key={id} className="dz-panel-section">
-            <div className="dz-row-head">
-              <h2 className="dz-row-title">
-                {group.label}
-                <strong>{group.values.find((v) => v.id === value)?.label}</strong>
-              </h2>
-            </div>
-            <div className="dz-cards" data-count={Math.min(4, group.values.length)} role="group" aria-label={group.label}>
+      const key = id as keyof DoorSpec
+      const value = String(effective[key])
+      const choose = (option: string) => (whyNot(effective, key, option, room) ? undefined : () => set(key, option as never))
+      const pictures = CARD_GROUPS.has(id) || id === 'windows'
+      return (
+        <section key={id} className="dz-panel-section">
+          <div className="dz-row-head">
+            <h3 className="dz-row-title">
+              {group.label}
+              {(pictures || id === 'hardware') && <strong>{group.values.find((v) => v.id === value)?.label}</strong>}
+            </h3>
+          </div>
+          {/* Choices that change what the product looks like get picture cards, like the garage door styles. */}
+          {pictures ? (
+            <div className="dz-cards" data-count={id === 'windows' ? group.values.length : Math.min(4, group.values.length)} role="group" aria-label={group.label}>
               {group.values.map((option) => (
-                <button key={option.id} type="button" className="dz-card" title={option.description} aria-pressed={value === option.id} onClick={() => set(id as keyof DoorSpec, option.id as never)}>
-                  {OptionGlyph({ group: id, value: option.id, type: effective.productType })}
-                  {option.label.replace(/^Opens to the (.)/, (_m, first: string) => first.toUpperCase())}
+                <button key={option.id} type="button" className="dz-card" aria-pressed={value === option.id} disabled={!choose(option.id)} onClick={choose(option.id)}>
+                  {id === 'windows' ? (
+                    <DoorGlyph profile={effective.panelProfile === 'carriage' ? 'carriage' : 'flush'} windows={option.id} />
+                  ) : (
+                    OptionGlyph({ group: id, value: option.id, type: effective.productType })
+                  )}
+                  {option.label
+                    .replace(/^Opens to the (.)/, (_m, first: string) => first.toUpperCase())
+                    .replace('Side stack, ', 'Stack ')
+                    .replace('Wide top row', 'Wide row')}
                 </button>
               ))}
             </div>
-          </section>
-        )
-      }
-      if (id === 'hardware') {
-        return (
-          <section key={id} className="dz-panel-section">
-            <div className="dz-row-head">
-              <h2 className="dz-row-title">
-                {group.label}
-                <strong>{group.values.find((v) => v.id === value)?.label}</strong>
-              </h2>
-            </div>
+          ) : id === 'hardware' ? (
             <div className="dz-swatches">
               {group.values.map((option) => (
-                <button key={option.id} type="button" className="dz-swatch" aria-pressed={value === option.id} onClick={() => set('hardware', option.id)}>
+                <button key={option.id} type="button" className="dz-swatch" aria-pressed={value === option.id} onClick={choose(option.id)}>
                   <span className="dz-swatch-dot" style={{ backgroundColor: option.hex }} />
                   {SHORT_LABELS[option.label] ?? option.label}
                 </button>
               ))}
             </div>
-          </section>
-        )
-      }
-      return (
-        <section key={id} className="dz-panel-section">
-          <div className="dz-row-head">
-            <h2 className="dz-row-title">{group.label}</h2>
-          </div>
-          <div className="dz-chips">
-            {group.values.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                className="dz-chip"
-                title={option.description}
-                aria-pressed={value === option.id}
-                onClick={() => set(id as keyof DoorSpec, option.id as never)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
+          ) : (
+            <div className="dz-chips" role="group" aria-label={group.label}>
+              {group.values.map((option) => (
+                <button key={option.id} type="button" className="dz-chip" aria-pressed={value === option.id} disabled={!choose(option.id)} onClick={choose(option.id)}>
+                  {option.label}
+                </button>
+              ))}
+            </div>
+          )}
+          {optionNote(id, value)}
         </section>
       )
     })
@@ -384,116 +434,157 @@ export function Designer({
     PRODUCT_FAMILIES.find((candidate) => candidate.id === family)?.types.includes(type.id as ProductType)
   )
 
+  const checkCard = (check: Check) => (
+    <div key={check.id} className="dz-check" data-level={check.level} role={check.level === 'stop' ? 'alert' : 'status'}>
+      <p>{check.text}</p>
+      {check.fix ? (
+        <button type="button" className="dz-link" onClick={() => setSpec((current) => ({ ...current, ...check.fix?.set }))}>
+          {check.fix.label}
+        </button>
+      ) : (
+        check.step !== step && (
+          <button type="button" className="dz-link" onClick={() => goTo(check.step)}>
+            Change {STEP_LABELS[check.step].toLowerCase()}
+          </button>
+        )
+      )}
+    </div>
+  )
+
+  /** Back to the gate or door they had, or the usual one to start with. */
+  const lastTypeIn = (id: ProductFamily): ProductType => {
+    const types = PRODUCT_FAMILIES.find((candidate) => candidate.id === id)!.types
+    return (Object.keys(seen.current) as ProductType[]).reverse().find((type) => types.includes(type)) ?? FAMILY_WORDS[id].start
+  }
+
   let panel: ReactNode
-  if (activeTab === 'type') {
+  if (step === 'product') {
     panel = (
       <>
-        {family === 'garage' ? (
-          <>
-            {effective.productType !== 'sectional' && (
-              <p className="dz-note" style={{ marginBottom: 10 }}>
-                {typeLabel} door selected. Choose a style below to go back to a panel door.
-              </p>
-            )}
-            <div className="dz-cards" role="group" aria-label="Door type">
-              {DOOR_STYLES.map((candidate) => (
-                <button
-                  key={candidate.id}
-                  type="button"
-                  className="dz-card"
-                  title={candidate.description}
-                  aria-pressed={style === candidate.id}
-                  onClick={() => setSpec((current) => applyDoorStyle(current, candidate.id))}
-                >
-                  <DoorGlyph
-                    profile={candidate.set.panelProfile}
-                    windows={candidate.set.windows}
-                    tone={candidate.id === 'traditional' || candidate.id === 'carriage' ? 'light' : 'dark'}
-                  />
-                  {candidate.label}
-                </button>
-              ))}
+        <div className="dz-cards" role="group" aria-label="Product">
+          {PRODUCT_FAMILIES.map((candidate) => (
+            <button
+              key={candidate.id}
+              type="button"
+              className="dz-card"
+              aria-pressed={family === candidate.id}
+              onClick={() => {
+                if (family !== candidate.id) setType(lastTypeIn(candidate.id))
+              }}
+            >
+              {candidate.id === 'garage' ? <DoorGlyph profile="raised" windows="none" /> : <ProductGlyph type={FAMILY_WORDS[candidate.id].start} />}
+              {candidate.label}
+            </button>
+          ))}
+        </div>
+        {familyTypes.length > 1 && (
+          <section className="dz-panel-section">
+            <div className="dz-row-head">
+              <h3 className="dz-row-title">Type of {words.noun}</h3>
             </div>
-          </>
-        ) : (
-          familyTypes.length > 1 && (
-            <div className="dz-cards" data-count={Math.min(4, familyTypes.length)} role="group" aria-label={`${words.noun} type`}>
+            <div className="dz-cards" data-count={Math.min(4, familyTypes.length)} role="group" aria-label={`Type of ${words.noun}`}>
               {familyTypes.map((type) => (
-                <button
-                  key={type.id}
-                  type="button"
-                  className="dz-card"
-                  title={type.description}
-                  aria-pressed={effective.productType === type.id}
-                  onClick={() => setType(type.id as ProductType)}
-                >
-                  <ProductGlyph type={type.id} infill={effective.infill} />
+                <button key={type.id} type="button" className="dz-card" aria-pressed={effective.productType === type.id} onClick={() => setType(type.id as ProductType)}>
+                  {family === 'garage' ? (
+                    <DoorGlyph profile={type.id === 'roller' ? 'ribbed' : type.id === 'tilt' ? 'flush' : 'raised'} windows="none" tone="light" />
+                  ) : (
+                    <ProductGlyph type={type.id} infill={effective.infill} />
+                  )}
                   {type.label.replace(' gate', '').replace(' shutter', '')}
                 </button>
               ))}
             </div>
-          )
+          </section>
         )}
-        {optionRows(TAB_GROUPS[family].type)}
-        <section className="dz-panel-section">
-          <div className="dz-row-head">
-            <h2 className="dz-row-title">Choose a Colour</h2>
-            <button type="button" className="dz-row-more" aria-label="More colours and finishes" onClick={() => setTab('colour')}>
-              {icons.arrow}
-            </button>
-          </div>
-          <div className="dz-swatches">
-            {QUICK_COLOURS.map((id) => {
-              const option = colourGroup?.values.find((v) => v.id === id)
-              return option ? swatch(option.id, option.label, option.hex) : null
-            })}
-            {customSwatch}
-          </div>
-        </section>
+        <p className="dz-note dz-option-note">{familyTypes.find((type) => type.id === effective.productType)?.description}</p>
       </>
     )
-  } else if (activeTab === 'colour') {
-    const finish = groups.find((g) => g.id === 'finish')
+  } else if (step === 'size') {
+    panel = (
+      <SizeStep
+        key={effective.productType}
+        spec={effective}
+        room={room}
+        notice={checks.filter((check) => check.id === 'room').map(checkCard)}
+        onSize={(size) => setSpec((current) => ({ ...current, ...size }))}
+        onRoom={(key, mm) =>
+          setRoom(({ [key]: _old, ...rest }) => (mm === null ? rest : { ...rest, [key]: mm }))
+        }
+      />
+    )
+  } else if (step === 'style') {
+    const ids = STEP_GROUPS[family].style
+    const glass = effective.productType === 'sectional' && effective.panelProfile === 'full-view'
+    panel =
+      effective.productType === 'sectional' ? (
+        <>
+          <div className="dz-cards" role="group" aria-label="Door style">
+            {DOOR_STYLES.map((candidate) => (
+              <button
+                key={candidate.id}
+                type="button"
+                className="dz-card"
+                aria-pressed={style === candidate.id}
+                onClick={() => setSpec((current) => applyDoorStyle(current, candidate.id))}
+              >
+                <DoorGlyph
+                  profile={candidate.set.panelProfile}
+                  windows={candidate.set.windows}
+                  tone={candidate.id === 'traditional' || candidate.id === 'carriage' ? 'light' : 'dark'}
+                />
+                {candidate.label}
+              </button>
+            ))}
+          </div>
+          <p className="dz-note dz-option-note">{DOOR_STYLES.find((candidate) => candidate.id === style)?.description}</p>
+          {/* A glass door has no separate windows to choose. */}
+          {optionRows(glass ? ['panelCount'] : ['windows', 'panelCount'])}
+          <details className="dz-more">
+            <summary>Handles, hardware and insulation</summary>
+            {optionRows(['handles', 'hardware', 'insulation'])}
+          </details>
+        </>
+      ) : (
+        optionRows(ids)
+      )
+  } else if (step === 'colour') {
     panel = (
       <>
         <section className="dz-panel-section">
           <div className="dz-row-head">
-            <h2 className="dz-row-title">
+            <h3 className="dz-row-title">
               Colour<strong>{specColourLabel(effective)}</strong>
-            </h2>
+            </h3>
           </div>
           <div className="dz-swatches">
             {colourGroup?.values.filter((v) => v.id !== 'custom').map((option) => swatch(option.id, SHORT_LABELS[option.label] ?? option.label, option.hex))}
             {customSwatch}
           </div>
+          <p className="dz-note dz-option-note">Colours on screen are a guide. Ask to see a sample.</p>
         </section>
-        {finish && effective.colour !== 'walnut' && optionRows(['finish'])}
-        {effective.colour === 'walnut' && <p className="dz-note" style={{ marginTop: 14 }}>Walnut is a timber-look finish.</p>}
+        {effective.colour === 'walnut' ? <p className="dz-note">Walnut is a timber-look finish.</p> : optionRows(['finish'])}
       </>
     )
-  } else if (activeTab === 'windows') {
-    const windowGroup = groups.find((g) => g.id === 'windows')
-    panel = windowGroup && effective.panelProfile !== 'full-view' ? (
+  } else if (step === 'motor') {
+    // Motor style and brand only mean something once there is a motor.
+    const ids = STEP_GROUPS[family].motor.filter((id) => family === 'garage' || isMotorised(effective) || (id !== 'swingMotor' && id !== 'motorBrand'))
+    panel = (
       <>
-        <div className="dz-cards" data-count={windowGroup.values.length} role="group" aria-label="Windows">
-          {windowGroup.values.map((option) => (
-            <button key={option.id} type="button" className="dz-card" title={option.description} aria-pressed={effective.windows === option.id} onClick={() => set('windows', option.id)}>
-              <DoorGlyph profile={effective.panelProfile === 'carriage' ? 'carriage' : 'flush'} windows={option.id} />
-              {option.label.replace('Side stack, ', 'Stack ').replace('Wide top row', 'Wide row')}
-            </button>
-          ))}
-        </div>
-        {optionRows(TAB_GROUPS[family].windows)}
+        {optionRows(ids)}
+        {(family === 'garage' || isMotorised(effective)) && <MotorShortlist spec={effective} motors={motors} openers={openers} />}
       </>
-    ) : (
-      <p className="dz-note">
-        {effective.panelProfile === 'full-view' && effective.productType === 'sectional'
-          ? 'A Full View door is glass in every panel, so there are no separate windows to choose.'
-          : `A ${typeLabel.toLowerCase()} door has no windows. Choose a panel door style to add them.`}
-      </p>
     )
   } else {
-    panel = <>{optionRows(TAB_GROUPS[family][activeTab])}</>
+    panel = (
+      <ReviewStep
+        spec={effective}
+        room={room}
+        location={location}
+        shareUrl={() => `${window.location.origin}/configure?spec=${encodeURIComponent(specJson)}`}
+        onStep={goTo}
+        onSave={() => setSheet('save')}
+      />
+    )
   }
 
   const sizeLabel = `${metres(effective.widthMm)} × ${metres(effective.heightMm)} m`
@@ -509,7 +600,7 @@ export function Designer({
             <Link href="/configure" aria-current="page">
               Design
             </Link>
-            <Link href="/saved">My Designs</Link>
+            <Link href="/saved">My designs</Link>
             <Link href="/quotes">Quotes</Link>
             <Link href={signedIn ? '/portal' : '/sign-in?next=/portal'}>{signedIn ? 'My bookings' : 'Sign in'}</Link>
           </nav>
@@ -519,9 +610,11 @@ export function Designer({
         </div>
       </header>
 
+      <h1 className="sr-only">Design your {PRODUCT_FAMILIES.find((candidate) => candidate.id === family)?.label.toLowerCase()}</h1>
+
       <div className="dz-main">
         <div className={`dz-stage${expanded ? ' is-expanded' : ''}`}>
-          <div className="dz-viewer" role={expanded ? 'dialog' : undefined} aria-label={expanded ? 'Your design, full screen' : undefined}>
+          <div ref={viewer} className="dz-viewer" role={expanded ? 'dialog' : undefined} aria-label={expanded ? 'Your design, full screen' : undefined}>
             <DesignerScene preview={scenePreview} drive={drive} mode={mode} rigBus={rigBus} />
 
             <div className="dz-mode" role="group" aria-label="View">
@@ -550,7 +643,7 @@ export function Designer({
                 )}
               </>
             ) : (
-              <button type="button" className="dz-viewer-chip" onClick={() => setSheet('size')} aria-label={`Size ${sizeLabel}. Change size`}>
+              <button type="button" className="dz-viewer-chip" onClick={() => goTo('size')} aria-label={`Size ${sizeLabel}. Change size`}>
                 {icons.ruler}
                 {sizeLabel}
               </button>
@@ -575,36 +668,53 @@ export function Designer({
           )}
         </div>
 
-        <div className="dz-controls">
-          <div className="dz-tabs" role="tablist" aria-label="Design options">
-            {tabs.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                id={`dz-tab-${t.id}`}
-                aria-selected={activeTab === t.id}
-                aria-controls="dz-panel"
-                className="dz-tab"
-                onClick={() => setTab(t.id)}
-              >
-                {t.icon}
-                {t.label}
-              </button>
-            ))}
-          </div>
+        <div className="dz-controls" ref={controls}>
+          <nav aria-label="Design steps">
+            <ol className="dz-tabs">
+              {steps.map((id, index) => (
+                <li key={id}>
+                  <button type="button" aria-current={id === step ? 'step' : undefined} className="dz-tab" data-done={index < stepAt ? '' : undefined} onClick={() => goTo(id)}>
+                    {STEP_ICONS[id]}
+                    {STEP_LABELS[id]}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </nav>
 
-          <div className="dz-panel" id="dz-panel" role="tabpanel" aria-labelledby={`dz-tab-${activeTab}`}>
+          <div className="dz-panel">
+            <div className="dz-step-head">
+              <h2 ref={heading} tabIndex={-1}>
+                {stepTitle(step, family)}
+              </h2>
+              <span>
+                {stepAt + 1} of {steps.length}
+              </span>
+            </div>
+            {/* The size step shows a lack of room beside the field that caused it. */}
+            {checks.filter((check) => step === 'review' || (check.step === step && check.id !== 'room')).map(checkCard)}
             {panel}
+            <div className="dz-step-nav">
+              {stepAt > 0 && (
+                <button type="button" className="dz-secondary" onClick={() => goTo(steps[stepAt - 1])}>
+                  Back
+                </button>
+              )}
+              {stepAt < steps.length - 1 && (
+                <button type="button" className="dz-secondary is-next" onClick={() => goTo(steps[stepAt + 1])}>
+                  Next: {STEP_LABELS[steps[stepAt + 1]].toLowerCase()}
+                </button>
+              )}
+            </div>
           </div>
 
           <section className="dz-quotes" aria-labelledby="dz-quotes-title">
             <div className="dz-quotes-head">
               <div>
                 <h2 className="dz-quotes-title" id="dz-quotes-title">
-                  Compare Local Quotes
+                  Prices near you
                 </h2>
-                <p className="dz-quotes-sub">Real prices. No obligation.</p>
+                <p className="dz-quotes-sub">From local companies. No obligation.</p>
               </div>
               <div className="dz-place">
                 {location && (
@@ -706,10 +816,7 @@ export function Designer({
                 </ul>
                 {quotes.pricesShown && quotes.companies.some((c) => c.price) && (
                   <p className="dz-note" style={{ marginTop: 10 }}>
-                    Prices are each company’s own for this design, in AUD.{' '}
-                    <Link className="dz-link" href={`/quote?${query}`}>
-                      Get itemised quotes
-                    </Link>
+                    Prices are each company’s own for this design, in AUD.
                   </p>
                 )}
               </>
@@ -717,10 +824,19 @@ export function Designer({
           </section>
 
           <div className="dz-action">
-            <Link href={`/measure?${query}`} className="dz-measure">
+            {stop ? (
+              <button type="button" className="dz-measure" onClick={() => goTo(stop.step)}>
+                Fix the {STEP_LABELS[stop.step].toLowerCase()} to get prices
+              </button>
+            ) : (
+              <Link href={`/quote?${query}`} className="dz-measure">
+                Get prices
+                <span className="dz-measure-arrow">{icons.arrow}</span>
+              </Link>
+            )}
+            <Link href={`/measure?${query}`} className="dz-secondary">
               {icons.calendar}
-              Request On-Site Measure
-              <span className="dz-measure-arrow">{icons.arrow}</span>
+              Book a free measure
             </Link>
             <ul className="dz-trust">
               <li>{icons.check} Free</li>
@@ -732,26 +848,17 @@ export function Designer({
           <div className="dz-extras">
             <div className="dz-extras-links">
               <button type="button" className="dz-link" onClick={() => setSheet('save')}>
-                Save this design
+                Save design
               </button>
-              <Link className="dz-link" href={`/quote?${query}`}>
-                Itemised quotes
-              </Link>
               <Link className="dz-link" href={`/request-technician?spec=${encodeURIComponent(specJson)}`}>
                 Post as a job
               </Link>
             </div>
 
-            {family !== 'garage' && (
-              <div className="dz-light">
-                <MotorShortlist spec={effective} motors={motors} />
-              </div>
-            )}
-
             {previewAvailable && <AiPhoto signedIn={signedIn} specJson={specJson} />}
 
             <p className="dz-fine">
-              Generic Doorlink styles, not a specific manufacturer’s product. Your installer confirms the nearest match at the measure.
+              {STYLE_NOTE}
             </p>
           </div>
         </div>
@@ -761,14 +868,14 @@ export function Designer({
         <ul>
           <li>
             <Link href="/configure" aria-current="page" onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}>
-              {icons.home}
-              Home
+              {icons.doorType}
+              Design
             </Link>
           </li>
           <li>
             <Link href={signedIn ? '/saved#designs' : '/sign-in?next=/saved'}>
               {icons.designs}
-              My Designs
+              My designs
             </Link>
           </li>
           <li>
@@ -795,25 +902,13 @@ export function Designer({
       {sheet && (
         <>
           <div className="dz-sheet-backdrop" onClick={() => setSheet(null)} />
-          <div className="dz-sheet" role="dialog" aria-modal="true" aria-label={SHEET_TITLES[sheet]}>
+          <div className="dz-sheet" ref={sheetBox} role="dialog" aria-modal="true" aria-label={SHEET_TITLES[sheet]} tabIndex={-1}>
             <div className="dz-sheet-head">
               <h2 className="dz-sheet-title">{SHEET_TITLES[sheet]}</h2>
               <button type="button" className="dz-icon-button" aria-label="Close" onClick={() => setSheet(null)}>
                 {icons.close}
               </button>
             </div>
-
-            {sheet === 'size' && (
-              <SizeSheet
-                spec={effective}
-                widthLabel={words.width}
-                family={family}
-                onApply={(widthMm, heightMm) => {
-                  setSpec((current) => ({ ...current, widthMm, heightMm }))
-                  setSheet(null)
-                }}
-              />
-            )}
 
             {sheet === 'location' && (
               <LocationSheet
@@ -848,7 +943,7 @@ export function Designer({
                           aria-pressed={current}
                           onClick={() => {
                             if (!current) setType(item.type)
-                            setTab('type')
+                            setStep('product')
                             setSheet(null)
                           }}
                         >
@@ -897,97 +992,35 @@ export function Designer({
           </div>
         </>
       )}
+
+      <PrintSheet spec={effective} room={room} location={location} picture={picture} />
     </div>
   )
 }
 
-const SHEET_TITLES = { menu: 'Menu', size: 'Opening size', location: 'Your location', save: 'Save this design' } as const
+const SHEET_TITLES = { menu: 'Menu', location: 'Your location', save: 'Save this design' } as const
 
 function initials(name: string): string {
   const words = name.replace(/[^A-Za-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean)
   return (words.length > 1 ? words[0][0] + words[1][0] : (words[0] ?? 'D').slice(0, 2)).toUpperCase()
 }
 
-function SizeSheet({
-  spec,
-  widthLabel,
-  family,
-  onApply,
-}: {
-  spec: DoorSpec
-  widthLabel: string
-  family: ProductFamily
-  onApply: (widthMm: number, heightMm: number) => void
-}) {
-  const limits = sizeLimitsFor(spec.productType)
-  const [width, setWidth] = useState(String(spec.widthMm))
-  const [height, setHeight] = useState(String(spec.heightMm))
-  const clamp = (value: string, range: { min: number; max: number }, fallback: number) => {
-    const numeric = Number(value)
-    return Number.isFinite(numeric) && numeric > 0 ? Math.min(range.max, Math.max(range.min, Math.round(numeric))) : fallback
+/** The viewer as a small picture, or null when there is nothing on it to read. */
+function stillOf(canvas: HTMLCanvasElement | null | undefined): string | null {
+  if (!canvas?.width) return null
+  try {
+    const small = document.createElement('canvas')
+    small.width = 900
+    small.height = Math.round((900 * canvas.height) / canvas.width)
+    const context = small.getContext('2d')
+    if (!context) return null
+    context.drawImage(canvas, 0, 0, small.width, small.height)
+    // A cleared WebGL buffer reads back as transparent.
+    if (context.getImageData(small.width / 2, small.height / 2, 1, 1).data[3] === 0) return null
+    return small.toDataURL('image/jpeg', 0.85)
+  } catch {
+    return null
   }
-  return (
-    <form
-      onSubmit={(event) => {
-        event.preventDefault()
-        onApply(clamp(width, limits.widthMm, spec.widthMm), clamp(height, limits.heightMm, spec.heightMm))
-      }}
-    >
-      {family === 'garage' && (
-        <div className="dz-chips" style={{ marginBottom: 14 }}>
-          {SIZE_PRESETS.map((preset) => (
-            <button
-              key={preset.label}
-              type="button"
-              className="dz-chip"
-              aria-pressed={Number(width) === preset.widthMm && Number(height) === preset.heightMm}
-              onClick={() => {
-                setWidth(String(preset.widthMm))
-                setHeight(String(preset.heightMm))
-              }}
-            >
-              {preset.label}
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="dz-field-row">
-        <label className="dz-field">
-          <span>{widthLabel} (mm)</span>
-          <input
-            className="dz-input"
-            type="number"
-            inputMode="numeric"
-            min={limits.widthMm.min}
-            max={limits.widthMm.max}
-            step={limits.widthMm.step}
-            value={width}
-            onChange={(event) => setWidth(event.target.value)}
-          />
-        </label>
-        <label className="dz-field">
-          <span>Height (mm)</span>
-          <input
-            className="dz-input"
-            type="number"
-            inputMode="numeric"
-            min={limits.heightMm.min}
-            max={limits.heightMm.max}
-            step={limits.heightMm.step}
-            value={height}
-            onChange={(event) => setHeight(event.target.value)}
-          />
-        </label>
-      </div>
-      <p className="dz-note" style={{ marginTop: 10 }}>
-        {limits.widthMm.min}–{limits.widthMm.max} mm wide, {limits.heightMm.min}–{limits.heightMm.max} mm high. A rough size is fine: the
-        installer measures before anything is made.
-      </p>
-      <button type="submit" className="dz-primary">
-        Use this size
-      </button>
-    </form>
-  )
 }
 
 function LocationSheet({ location, onApply }: { location: CustomerLocation | null; onApply: (location: CustomerLocation) => void }) {
@@ -1115,10 +1148,10 @@ function AiPhoto({ signedIn, specJson }: { signedIn: boolean; specJson: string }
           to generate a free, realistic image of your design, on a photo of your home if you like.
         </p>
       ) : (
-        <form action={action} className="mt-3 flex flex-col gap-3">
+        <form action={action} onSubmit={keepValuesOnSubmit(action)} className="mt-3 flex flex-col gap-3">
           <input type="hidden" name="spec" value={specJson} />
           <Field label="Photo of your home (optional)" htmlFor="preview-photo" hint="Add one to see the design in place.">
-            <Input id="preview-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp" />
+            <PhotoPicker id="preview-photo" name="photo" max={1} sending={pending} />
           </Field>
           <Field label="Notes (optional)" htmlFor="preview-note" hint={`${noteWords} / ${PREVIEW_NOTE_MAX_WORDS} words.`}>
             <Textarea id="preview-note" name="note" value={note} maxLength={2000} onChange={(event) => setNote(event.target.value)} placeholder="For example: keep the brick piers." />

@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { Region } from '@prisma/client'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
+import { PageHeader } from '@/components/business/ui'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Panel, PanelBody } from '@/components/ui/Panel'
@@ -63,7 +64,7 @@ export default async function ManualFinderPage({
       const possible = results.filter((r) => !isConfidentMatch(r.modelMatch))
 
       return (
-        <div className="mx-auto max-w-3xl px-4 py-10">
+        <div className="mx-auto w-full max-w-3xl px-4 pb-14 pt-6 sm:pt-10">
           <Header />
           <SearchBox defaultValue={q} />
 
@@ -137,7 +138,7 @@ export default async function ManualFinderPage({
     if (manufacturer) {
       const models = await modelsForManufacturer(manufacturer)
       return (
-        <div className="mx-auto max-w-3xl px-4 py-10">
+        <div className="mx-auto w-full max-w-3xl px-4 pb-14 pt-6 sm:pt-10">
           <Header />
           <SearchBox />
           <ol className="mb-5 flex flex-wrap gap-x-3 text-micro">
@@ -184,7 +185,7 @@ export default async function ManualFinderPage({
     if (category) {
       const manufacturers = await manufacturersWithManuals(category)
       return (
-        <div className="mx-auto max-w-3xl px-4 py-10">
+        <div className="mx-auto w-full max-w-3xl px-4 pb-14 pt-6 sm:pt-10">
           <Header />
           <SearchBox />
           <ol className="mb-5 flex flex-wrap gap-x-3 text-micro">
@@ -219,15 +220,15 @@ export default async function ManualFinderPage({
     // Step 1 — equipment type.
     const categories = await manualCategories()
     return (
-      <div className="mx-auto max-w-3xl px-4 py-10">
+      <div className="mx-auto w-full max-w-3xl px-4 pb-14 pt-6 sm:pt-10">
         <Header />
         <SearchBox />
 
         <h2 className="mb-3 text-lg font-semibold text-graphite">What are you looking for?</h2>
         {categories.length === 0 ? (
           <EmptyState
-            title="The manual library is empty"
-            description="Import the seed data with npm run manuals:import to populate it."
+            title="No manuals here yet"
+            description="New manuals show up here once we’ve checked them."
           />
         ) : (
           <ul className="grid gap-2 sm:grid-cols-2">
@@ -252,8 +253,8 @@ export default async function ManualFinderPage({
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
     return (
-      <div className="mx-auto max-w-3xl px-4 py-10">
-        <NotConnected feature="The manual finder" reason="Can't reach the document database right now." />
+      <div className="mx-auto w-full max-w-3xl px-4 pb-14 pt-6 sm:pt-10">
+        <NotConnected feature="The manual finder" />
       </div>
     )
   }
@@ -261,12 +262,7 @@ export default async function ManualFinderPage({
 
 function Header() {
   return (
-    <header className="mb-5">
-      <h1 className="text-2xl font-semibold tracking-tight text-graphite">Find your manual</h1>
-      <p className="mt-1 text-graphite-soft">
-        Search by model or manufacturer.
-      </p>
-    </header>
+    <PageHeader title="Find your manual" subtitle="Search by model or manufacturer." back={{ href: '/manuals', label: 'User manuals' }} />
   )
 }
 

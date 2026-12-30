@@ -1,7 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { VerificationStatus } from '@prisma/client'
+import { VerificationStatus, type Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
 import { getSession, type Session } from '@/lib/auth'
@@ -9,16 +9,18 @@ import { can, requireSession, RbacError } from '@/lib/rbac'
 import { isDatabaseUnreachable, isRecordNotFound } from '@/lib/db-errors'
 import { toMinorUnits } from '@/lib/money'
 import { AU_POSTCODE_PATTERN, AU_STATES } from '@/lib/australia'
+import { parseCalendarDate } from '@/lib/timezone'
 import { parseTime, windowProblem } from '@/lib/availability'
 import {
   canSubmitForVerification,
   canWithdrawVerification,
   ensureTechnicianProfile,
   missingForVerification,
+  recheckAfterChange,
 } from '@/lib/technician'
 import { requireTradeSubscription, isTradeSubscriptionRequiredError } from '@/lib/trade-subscription'
 
-export type ProfileActionState = { error?: string; ok?: boolean }
+export type ProfileActionState = { error?: string; ok?: boolean; notice?: string }
 
 async function requireTechnician(): Promise<Session> {
   const session = requireSession(await getSession())
@@ -67,6 +69,29 @@ function refresh(userId: string) {
   revalidatePath(`/technicians/${userId}`)
 }
 
+/** Saves details that Doorlink checks, taking the badge off when one of them changed. */
+async function saveChecked(
+  profileId: string,
+  session: Session,
+  data: Parameters<typeof recheckAfterChange>[1] & Prisma.TechnicianProfileUpdateInput
+): Promise<ProfileActionState> {
+  const recheck = await prisma.$transaction(async (tx) => {
+    const profile = await tx.technicianProfile.findUniqueOrThrow({ where: { id: profileId } })
+    const recheck = recheckAfterChange(profile, data)
+    await tx.technicianProfile.update({ where: { id: profileId }, data: { ...data, ...recheck } })
+    return recheck
+  })
+  refresh(session.userId)
+  if (!recheck.verificationStatus) return { ok: true }
+  return {
+    ok: true,
+    notice:
+      recheck.verificationStatus === VerificationStatus.SUBMITTED
+        ? 'Saved. Doorlink will check your new details, and your verified badge is off until then.'
+        : 'Saved. Your verified badge is off. Fill in the missing details, then submit them for checking.',
+  }
+}
+
 // ---------------------------------------------------------------------
 // About you
 // ---------------------------------------------------------------------
@@ -78,6 +103,9 @@ const optionalText = (max: number) =>
     .max(max)
     .optional()
     .transform((value) => (value && value.length > 0 ? value : null))
+
+/** Empty is null; a date that doesn't exist is undefined, for the schema to refuse. */
+const optionalDate = (value: string | undefined) => (value ? (parseCalendarDate(value) ?? undefined) : null)
 
 const detailsSchema = z.object({
   businessName: optionalText(120),
@@ -110,9 +138,7 @@ export async function updateDetailsAction(
       return { error: parsed.error.issues[0]?.message ?? 'Check the form and try again.' }
     }
 
-    await prisma.technicianProfile.update({ where: { id: profileId }, data: parsed.data })
-    refresh(session.userId)
-    return { ok: true }
+    return saveChecked(profileId, session, parsed.data)
   })
 }
 
@@ -293,10 +319,8 @@ const credentialsSchema = z.object({
     .string()
     .trim()
     .optional()
-    .transform((value) => (value && value.length > 0 ? new Date(value) : null))
-    .refine((value) => value === null || !Number.isNaN(value.getTime()), {
-      message: 'That expiry date could not be read.',
-    }),
+    .transform(optionalDate)
+    .refine((value) => value !== undefined, 'Pick a valid expiry date.'),
 })
 
 export async function updateCredentialsAction(
@@ -314,9 +338,7 @@ export async function updateCredentialsAction(
       return { error: parsed.error.issues[0]?.message ?? 'Check the form and try again.' }
     }
 
-    await prisma.technicianProfile.update({ where: { id: profileId }, data: parsed.data })
-    refresh(session.userId)
-    return { ok: true }
+    return saveChecked(profileId, session, parsed.data)
   })
 }
 
@@ -381,12 +403,14 @@ const certificationSchema = z.object({
     .string()
     .trim()
     .optional()
-    .transform((value) => (value && value.length > 0 ? new Date(value) : null)),
+    .transform(optionalDate)
+    .refine((value) => value !== undefined, 'Pick a valid date.'),
   expiresAt: z
     .string()
     .trim()
     .optional()
-    .transform((value) => (value && value.length > 0 ? new Date(value) : null)),
+    .transform(optionalDate)
+    .refine((value) => value !== undefined, 'Pick a valid date.'),
 })
 
 export async function addCertificationAction(

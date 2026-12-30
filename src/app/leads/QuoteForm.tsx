@@ -70,6 +70,7 @@ export function QuoteForm({
           rows={4}
           required
           minLength={10}
+          maxLength={4000}
           defaultValue={existing?.message ?? ''}
         />
       </Field>
@@ -110,8 +111,8 @@ function CommissionPreview({
   if (!amountCents || amountCents <= 0) {
     return (
       <p className="rounded-md border border-line bg-rail p-3 text-sm text-graphite-soft">
-        Doorlink&apos;s commission is {formatCommissionRate(commissionRateBps)} of the job value, taken
-        from the amount you quote.
+        Doorlink&apos;s commission is {formatCommissionRate(commissionRateBps)} of the job value, taken from the
+        amount you quote.
       </p>
     )
   }

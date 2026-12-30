@@ -5,16 +5,15 @@ import { getSession } from '@/lib/auth'
 import { poweredByName } from '@/lib/powered-by'
 import { findWorkHref } from '@/lib/find-work'
 import { GarageDoorHero } from '@/components/garage-door/GarageDoorHero'
+import { DEFAULT_SPEC } from '@/lib/configurator/options'
+import { motionProfile } from '@/lib/motion/profile'
 import { FEATURE_3D_V2 } from '@/lib/feature-flags'
 import { introBusinesses } from '@/lib/pricing/intro-businesses'
 import { TaskTile } from '@/components/ui/TaskTile'
 import {
   CalculatorIcon,
   ComplianceIcon,
-  DoorIcon,
   HelpIcon,
-  HireIcon,
-  IdentifyIcon,
   ManualIcon,
   MarketIcon,
   WorkIcon,
@@ -43,6 +42,9 @@ async function manualCount(): Promise<number | null> {
   }
 }
 
+/** The hero is a sectional garage door; every garage door has a drive, so this is never null. */
+const HERO_MOTION = motionProfile(DEFAULT_SPEC)!
+
 /** The four promises that used to take six paragraphs. */
 const PROMISES = [
   'Free to post a job',
@@ -60,25 +62,22 @@ export default async function HomePage() {
 
   return (
     <div>
-      <GarageDoorHero poweredBy={poweredBy} businesses={businesses} />
+      <GarageDoorHero poweredBy={poweredBy} profile={HERO_MOTION} businesses={businesses} />
 
-      <section className="mx-auto max-w-shell px-4 pb-16 pt-4 sm:pb-20">
-        <h2 className="text-2xl font-semibold tracking-tight text-graphite">What do you need?</h2>
-        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <TaskTile href="/request-technician" icon={<HireIcon />} title="Hire a pro" hint="Post a job, get quotes" />
+      <section className="mx-auto max-w-shell px-4 pb-16 pt-2 sm:pb-20">
+        <h2 className="text-xl font-semibold tracking-tight text-graphite">More on Doorlink</h2>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {workHref && <TaskTile href={workHref} icon={<WorkIcon />} title="Find work" hint="Quote on local jobs" />}
-          <TaskTile href="/marketplace" icon={<MarketIcon />} title="Marketplace" hint="Buy and sell parts" />
           <TaskTile
             href="/manuals"
             icon={<ManualIcon />}
             title="Manuals"
-            hint={manuals ? `${manuals.toLocaleString('en-AU')} manuals` : 'Search the library'}
+            hint={manuals ? `${manuals.toLocaleString('en-AU')} to search` : 'Search the library'}
           />
+          <TaskTile href="/marketplace" icon={<MarketIcon />} title="Marketplace" hint="Buy and sell parts" />
           <TaskTile href="/tools/spring-calculator" icon={<CalculatorIcon />} title="Spring calculator" hint="Size a spring" />
-          <TaskTile href="/configure" icon={<DoorIcon />} title="Design" hint="Doors, gates, fences, shutters" />
-          <TaskTile href="/find" icon={<IdentifyIcon />} title="Identify my door" hint="Find the model" />
           <TaskTile href="/compliance" icon={<ComplianceIcon />} title="Compliance pack" hint="Safety documents" />
-          <TaskTile href="/find/unknown" icon={<HelpIcon />} title="Not sure?" hint="Answer a few questions" />
+          <TaskTile href="/find/unknown" icon={<HelpIcon />} title="Not sure?" hint="Two quick questions" />
         </div>
 
         <ul className="mt-10 flex flex-wrap gap-x-8 gap-y-3 border-t border-line pt-6 text-sm text-graphite-soft">

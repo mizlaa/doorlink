@@ -1,5 +1,7 @@
 import type { Metadata } from 'next'
 import type { DataSource } from '@prisma/client'
+import { PageHeader } from '@/components/business/ui'
+import { Page } from '@/components/customer/Page'
 import { SourceBadge } from '@/components/ui/SourceBadge'
 
 export const metadata: Metadata = {
@@ -11,43 +13,40 @@ export const metadata: Metadata = {
 const SOURCES: { source: DataSource; description: string }[] = [
   {
     source: 'MANUFACTURER_VERIFIED',
-    description: 'Supplied directly by the manufacturer and confirmed against their own documentation.',
+    description: 'From the manufacturer, and checked against their own documents.',
   },
   {
     source: 'ADMIN_VERIFIED',
-    description: 'Checked and confirmed by Doorlink staff against a primary source.',
+    description: 'Checked by Doorlink against the original source.',
   },
   {
     source: 'COMMUNITY_SUBMITTED',
-    description: 'Submitted by a technician or supplier and not yet independently confirmed.',
+    description: 'Sent in by a technician or supplier. Not checked yet.',
   },
   {
     source: 'IMPORTED',
-    description: 'Loaded from a bulk import and not yet reviewed.',
+    description: 'Added in bulk. Not checked yet.',
   },
   {
     source: 'DEMO',
-    description: 'Invented sample data used to demonstrate the platform. No real brand, model or manual appears here.',
+    description: 'A made-up example. Not a real brand, model or manual.',
   },
 ]
 
 export default function DataSourcesPage() {
   return (
-    <div className="mx-auto max-w-prose px-4 py-12">
-      <h1 className="text-2xl font-semibold text-graphite">Where this data comes from</h1>
-      <p className="mt-3 text-graphite-soft">
-        Every catalogue record on Doorlink carries a label saying where it came from. Nothing is
-        presented as verified unless it actually is.
-      </p>
-
-      <ul className="mt-8 flex flex-col gap-6">
+    <Page width="reading">
+      <PageHeader title="Where our information comes from" subtitle="Every product and manual carries one of these labels, so you know how far to trust it." />
+      <ul className="divide-y divide-line rounded-lg border border-line bg-rail px-5 shadow-panel">
         {SOURCES.map((item) => (
-          <li key={item.source} className="flex flex-col gap-2 border-b border-line pb-6">
-            <SourceBadge source={item.source} />
+          <li key={item.source} className="grid gap-2 py-4 sm:grid-cols-[13rem_1fr] sm:items-baseline">
+            <div>
+              <SourceBadge source={item.source} />
+            </div>
             <p className="text-sm text-graphite-soft">{item.description}</p>
           </li>
         ))}
       </ul>
-    </div>
+    </Page>
   )
 }

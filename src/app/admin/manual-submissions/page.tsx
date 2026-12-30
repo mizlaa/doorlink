@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { AiVerdict, ScanState } from '@prisma/client'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { can } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
@@ -29,7 +30,7 @@ function bytes(size: number): string {
 
 export default async function ManualSubmissionsPage() {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
   if (!can(session.role, 'manual:review')) redirect('/admin')
 
   let queue
@@ -78,7 +79,7 @@ export default async function ManualSubmissionsPage() {
   return (
     <div className="flex flex-col gap-10">
       <section>
-        <h2 className="text-lg font-semibold text-graphite">Waiting for review ({queue.length})</h2>
+        <h1 className="text-2xl font-semibold tracking-tight text-graphite">Waiting for review ({queue.length})</h1>
         <p className="mt-1 max-w-prose text-sm text-graphite-soft">
           Approving puts a manual in front of technicians working on live equipment. The automated check
           below is a first pass at spotting the obviously wrong — it has not decided anything, and a

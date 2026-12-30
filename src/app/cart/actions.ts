@@ -6,7 +6,7 @@ import { prisma } from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 
-export type CartActionState = { error?: string }
+export type CartActionState = { error?: string; added?: boolean }
 
 async function requireSignedIn() {
   const session = await getSession()
@@ -61,7 +61,7 @@ export async function addToCartAction(
 
   revalidatePath('/cart')
   revalidatePath('/marketplace')
-  return {}
+  return { added: true }
 }
 
 const quantitySchema = z.object({

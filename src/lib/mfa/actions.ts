@@ -3,23 +3,20 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { NotificationType, Role } from '@prisma/client'
+import { requireAdmin } from '@/lib/admin-access'
 import { audit } from '@/lib/audit'
 import { getPendingMfaSession, getSession, type Session } from '@/lib/auth'
 import { notify } from '@/lib/notifications'
 import { prisma } from '@/lib/prisma'
 import { limitFor, tooManyMessage } from '@/lib/rate-limit'
-import { can } from '@/lib/rbac'
+import { RbacError } from '@/lib/rbac'
+import { safeNextPath } from '@/lib/safe-next'
 import { MFA_COOKIE } from '@/lib/session-cookie'
 import { MFA_TTL_MS, mfaCookieValue } from './cookie'
 import { adminMfaRequired } from './policy'
 import { decryptSecret, encryptSecret, hashRecoveryCode, newRecoveryCodes, newSecret, verifyCode } from './totp'
 
 export type MfaState = { error?: string; codes?: string[]; ok?: boolean; message?: string }
-
-const safeNext = (value: FormDataEntryValue | null) => {
-  const next = String(value ?? '')
-  return next.startsWith('/') && !next.startsWith('//') ? next : '/'
-}
 
 async function rememberSecondStep(userId: string) {
   ;(await cookies()).set(MFA_COOKIE, mfaCookieValue(userId), {
@@ -74,12 +71,12 @@ export async function confirmMfaSetupAction(_prev: MfaState, form: FormData): Pr
  */
 export async function verifyMfaAction(_prev: MfaState, form: FormData): Promise<MfaState> {
   const session = await getPendingMfaSession()
-  if (!session) redirect(safeNext(form.get('next')))
+  if (!session) redirect(safeNextPath(form.get('next')))
   const limited = await limitFor('mfaVerify', session.userId)
   if (!limited.ok) return { error: tooManyMessage(limited) }
   const input = String(form.get('code') ?? '').trim()
   const credential = await prisma.mfaCredential.findUnique({ where: { userId: session.userId } })
-  if (!credential?.confirmedAt) redirect(safeNext(form.get('next')))
+  if (!credential?.confirmedAt) redirect(safeNextPath(form.get('next')))
 
   if (/^\d{6}$/.test(input.replace(/\s/g, ''))) {
     const step = verifyCode(decryptSecret(credential.secretEnc), input, credential.lastUsedStep)
@@ -89,7 +86,7 @@ export async function verifyMfaAction(_prev: MfaState, form: FormData): Promise<
     if (claimed.count === 0) return { error: 'That code was just used. Wait for the next one.' }
     await rememberSecondStep(session.userId)
     await audit({ actorId: session.userId, action: 'auth.mfa.verified', entityType: 'User', entityId: session.userId })
-    redirect(safeNext(form.get('next')))
+    redirect(safeNextPath(form.get('next')))
   }
 
   const used = await prisma.mfaRecoveryCode.updateMany({ where: { userId: session.userId, codeHash: hashRecoveryCode(input), usedAt: null }, data: { usedAt: new Date() } })
@@ -98,7 +95,7 @@ export async function verifyMfaAction(_prev: MfaState, form: FormData): Promise<
   await rememberSecondStep(session.userId)
   await audit({ actorId: session.userId, action: 'auth.mfa.recovery_code_used', entityType: 'User', entityId: session.userId, metadata: { remaining: left } })
   await notify({ userId: session.userId, type: NotificationType.SYSTEM, title: 'A recovery code was used to sign in', body: `${left} recovery code${left === 1 ? '' : 's'} left. If this wasn’t you, change your password and set up two-step sign-in again.`, href: '/account/security' })
-  redirect(left <= 3 ? '/account/security?low=1' : safeNext(form.get('next')))
+  redirect(left <= 3 ? '/account/security?low=1' : safeNextPath(form.get('next')))
 }
 
 /** New recovery codes (the old ones stop working). Needs a current code. */
@@ -130,8 +127,13 @@ export async function disableMfaAction(_prev: MfaState, form: FormData): Promise
  * outside Doorlink. Recorded, and the person is told.
  */
 export async function adminResetMfaAction(_prev: MfaState, form: FormData): Promise<MfaState> {
-  const session = await getSession()
-  if (!session || !can(session.role, 'admin:settings')) return { error: 'Admins only.' }
+  let session: Session
+  try {
+    session = await requireAdmin()
+  } catch (error) {
+    if (error instanceof RbacError) return { error: error.message }
+    throw error
+  }
   const userId = String(form.get('userId') ?? '')
   const reason = String(form.get('reason') ?? '').trim()
   if (reason.length < 10) return { error: 'Say how you confirmed it’s really them (at least 10 characters).' }

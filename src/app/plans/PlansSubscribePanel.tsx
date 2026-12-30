@@ -1,8 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useActionState, useEffect, useState } from 'react'
 import Link from 'next/link'
+import { AcceptTerms } from '@/components/legal/AcceptTerms'
 import { Button } from '@/components/ui/Button'
+import { keepValuesOnSubmit } from '@/lib/keep-form-values'
 import { startSubscriptionCheckout } from '@/app/plans/actions'
 
 type Props = {
@@ -13,6 +15,7 @@ type Props = {
 }
 
 export function PlansSubscribePanel({ planId, canSubscribe, reason, showSignIn }: Props) {
+  const [state, formAction, isPending] = useActionState(startSubscriptionCheckout, {})
   const [nativeApp, setNativeApp] = useState(false)
 
   useEffect(() => {
@@ -30,10 +33,16 @@ export function PlansSubscribePanel({ planId, canSubscribe, reason, showSignIn }
 
   if (canSubscribe) {
     return (
-      <form action={startSubscriptionCheckout}>
+      <form action={formAction} onSubmit={keepValuesOnSubmit(formAction)} className="flex flex-col gap-3">
         <input type="hidden" name="planId" value={planId} />
-        <Button type="submit" className="w-full">
-          Subscribe
+        <AcceptTerms context="subscription">The plan renews until I cancel.</AcceptTerms>
+        {state.error && (
+          <p role="alert" className="text-sm text-bad">
+            {state.error}
+          </p>
+        )}
+        <Button type="submit" className="w-full" disabled={isPending}>
+          {isPending ? 'Opening checkout…' : 'Subscribe'}
         </Button>
       </form>
     )

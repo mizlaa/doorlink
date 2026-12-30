@@ -10,3 +10,11 @@ export function safeNextPath(value: unknown, fallback = '/'): string {
   if (/[\u0000-\u001f]/.test(next)) return fallback
   return next.length > 2000 ? fallback : next
 }
+
+/** The sign-in link that brings someone back to `next` once they are in. */
+export function signInPath(next: unknown): string {
+  const path = safeNextPath(next, '')
+  // Home is where sign-in goes anyway, and returning to a sign-in screen would be a loop.
+  if (!path || path === '/' || /^\/(sign-in|register|forgot-password)(\/|\?|$)/.test(path)) return '/sign-in'
+  return `/sign-in?next=${encodeURIComponent(path)}`
+}

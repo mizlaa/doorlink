@@ -10,6 +10,7 @@ import { prisma } from './prisma'
 import { isDatabaseUnreachable } from './db-errors'
 import { isConnected } from './integrations'
 import { readSignUpBusiness, registerDoorlinkUser } from './register-user'
+import { readAcceptance } from './legal/acceptance'
 import { DEV_SESSION_COOKIE, MFA_COOKIE } from './session-cookie'
 import { afterSignInPath } from './mfa/after-sign-in'
 import { createSupabaseAdminClient } from './supabase/admin'
@@ -106,6 +107,8 @@ async function supabaseRegisterAction(_prevState: RegisterState, formData: FormD
   const role = Role[parsed.data.role]
   const signUpBusiness = readSignUpBusiness(parsed.data.role, formData)
   if (!signUpBusiness.ok) return { error: signUpBusiness.error }
+  const acceptance = readAcceptance(formData, 'sign-up', role)
+  if (!acceptance.ok) return { error: acceptance.error }
 
   try {
     const existing = await prisma.user.findUnique({ where: { email } })
@@ -135,7 +138,7 @@ async function supabaseRegisterAction(_prevState: RegisterState, formData: FormD
   }
 
   try {
-    await registerDoorlinkUser({ name, email, role, organizationName, business: signUpBusiness.business })
+    await registerDoorlinkUser({ name, email, role, organizationName, business: signUpBusiness.business, accepted: acceptance.accepted })
   } catch (err) {
     try {
       const admin = createSupabaseAdminClient()
@@ -149,7 +152,8 @@ async function supabaseRegisterAction(_prevState: RegisterState, formData: FormD
     throw err
   }
 
-  redirect('/welcome')
+  // Back to what they were doing, or the short list of what to set up first.
+  redirect(safeNextPath(formData.get('next'), '/welcome'))
 }
 
 async function supabaseSignOutAction(_formData: FormData): Promise<void> {

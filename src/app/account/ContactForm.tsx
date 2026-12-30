@@ -11,7 +11,7 @@ export function ContactForm({ name, phone }: { name: string; phone: string | nul
   const [state, formAction, isPending] = useActionState(updateContactAction, initialState)
 
   return (
-    <form action={formAction} className="flex max-w-md flex-col gap-4">
+    <form action={formAction} className="flex flex-col gap-4">
       <Field label="Name" htmlFor="name">
         <Input id="name" name="name" defaultValue={name} required />
       </Field>
@@ -19,7 +19,7 @@ export function ContactForm({ name, phone }: { name: string; phone: string | nul
       <Field
         label="Phone"
         htmlFor="phone"
-        hint="Shared with a technician only once you accept their quote, or with a buyer once they ask about one of your listings. Never shown on a public page."
+        hint="Only shared with a company once you accept its quote, or with someone asking about one of your listings."
       >
         <Input
           id="phone"
@@ -45,7 +45,7 @@ export function ContactForm({ name, phone }: { name: string; phone: string | nul
 
       <div>
         <Button type="submit" disabled={isPending}>
-          {isPending ? 'Saving…' : 'Save contact details'}
+          {isPending ? 'Saving…' : 'Save'}
         </Button>
       </div>
     </form>

@@ -10,6 +10,7 @@ import { isDatabaseUnreachable, isRecordNotFound } from '@/lib/db-errors'
 import { isQuotable } from '@/lib/marketplace'
 import { formatMoney, toMinorUnits } from '@/lib/money'
 import { notify } from '@/lib/notifications'
+import { parseCalendarDate } from '@/lib/timezone'
 import { requireTradeSubscription, isTradeSubscriptionRequiredError } from '@/lib/trade-subscription'
 
 export type QuoteFormState = { error?: string; ok?: boolean }
@@ -25,10 +26,14 @@ async function requireQuoter(): Promise<Session> {
 
 const quoteSchema = z.object({
   leadId: z.string().trim().min(1),
-  amount: z.coerce.number().positive('Enter a quote amount greater than zero.'),
-  message: z.string().trim().min(10, 'Tell the customer what your quote covers (at least 10 characters).'),
-  estimatedDurationMinutes: z.coerce.number().int().positive().optional(),
-  availableFrom: z.string().trim().optional(),
+  amount: z.coerce.number().positive('Enter a quote amount greater than zero.').max(1_000_000, 'Quotes can be up to $1,000,000.'),
+  message: z.string().trim().min(10, 'Tell the customer what your quote covers (at least 10 characters).').max(4000, 'Keep the message under 4,000 characters.'),
+  estimatedDurationMinutes: z.coerce.number().int().positive().max(100_000).optional(),
+  availableFrom: z
+    .string()
+    .optional()
+    .transform((value) => (value ? parseCalendarDate(value) : undefined))
+    .refine((value) => value !== null, 'Pick a valid date you could attend from.'),
 })
 
 export async function submitQuoteAction(
@@ -77,7 +82,7 @@ export async function submitQuoteAction(
         amountCents: toMinorUnits(parsed.data.amount),
         message: parsed.data.message,
         estimatedDurationMinutes: parsed.data.estimatedDurationMinutes ?? null,
-        availableFrom: parsed.data.availableFrom ? new Date(parsed.data.availableFrom) : null,
+        availableFrom: parsed.data.availableFrom ?? null,
         status: QuoteStatus.PENDING,
       },
       create: {
@@ -86,7 +91,7 @@ export async function submitQuoteAction(
         amountCents: toMinorUnits(parsed.data.amount),
         message: parsed.data.message,
         estimatedDurationMinutes: parsed.data.estimatedDurationMinutes ?? null,
-        availableFrom: parsed.data.availableFrom ? new Date(parsed.data.availableFrom) : null,
+        availableFrom: parsed.data.availableFrom ?? null,
       },
     })
 

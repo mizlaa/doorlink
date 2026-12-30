@@ -6,6 +6,7 @@ import { JobStatus, NotificationType, Prisma } from '@prisma/client'
 import { getSession, type Session } from '@/lib/auth'
 import { linkJob } from '@/lib/business/links'
 import { describeSpec, parseSpec } from '@/lib/configurator/options'
+import { readAcceptance, recordAcceptance } from '@/lib/legal/acceptance'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { formatMoney } from '@/lib/money'
 import { prisma } from '@/lib/prisma'
@@ -50,6 +51,8 @@ export async function bookQuoteAction(_prev: BookingState, formData: FormData): 
   const booking = readBookingForm(formData)
   if (!booking.ok) return { error: booking.error }
   const b = booking.data
+  const acceptance = readAcceptance(formData, 'booking')
+  if (!acceptance.ok) return { error: acceptance.error }
 
   let jobId: string
   let key: BusinessKey
@@ -116,6 +119,7 @@ export async function bookQuoteAction(_prev: BookingState, formData: FormData): 
             status: JobStatus.REQUESTED,
           },
         })
+        await recordAcceptance(tx, session.userId, acceptance.accepted, job.id)
         await tx.jobStatusEvent.create({
           data: {
             jobId: job.id,

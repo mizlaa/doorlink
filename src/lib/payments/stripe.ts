@@ -2,6 +2,8 @@ import 'server-only'
 
 import Stripe from 'stripe'
 import type {
+  CheckoutState,
+  CompliancePackCheckoutRequest,
   PaymentIntentRequest,
   PaymentIntentResult,
   PaymentProvider,
@@ -146,6 +148,54 @@ export function createStripeProvider(): PaymentProvider {
       }
 
       return { url: session.url, providerSessionId: session.id }
+    },
+
+    async createCompliancePackCheckout(request: CompliancePackCheckoutRequest) {
+      if (!subscriptionCheckoutReady()) return notConfigured('buy the compliance pack')
+
+      const session = await getStripeClient().checkout.sessions.create(
+        {
+          mode: 'payment',
+          // Cards (and the phone wallets that use them) settle on the spot, so
+          // the pack opens straight away instead of days later.
+          payment_method_types: ['card'],
+          customer_email: request.customerEmail,
+          client_reference_id: request.userId,
+          metadata: {
+            kind: 'compliance_pack',
+            purchaseId: request.purchaseId,
+            reference: request.reference,
+            userId: request.userId,
+          },
+          line_items: [
+            {
+              quantity: 1,
+              price_data: {
+                currency: request.currency.toLowerCase(),
+                unit_amount: request.amountCents,
+                product_data: { name: 'Doorlink Compliance & Safety Pack' },
+              },
+            },
+          ],
+          success_url: request.successUrl,
+          cancel_url: request.cancelUrl,
+        },
+        { idempotencyKey: request.idempotencyKey }
+      )
+
+      if (!session.url) throw new Error('Stripe did not return a checkout URL.')
+      return { url: session.url, providerSessionId: session.id }
+    },
+
+    async readCheckout(providerSessionId: string): Promise<CheckoutState> {
+      const session = await getStripeClient().checkout.sessions.retrieve(providerSessionId)
+      const status: CheckoutState['status'] =
+        session.status === 'open' ? 'open' : session.status === 'complete' ? 'complete' : 'expired'
+      return { status, url: session.url, payload: session }
+    },
+
+    async expireCheckout(providerSessionId: string): Promise<void> {
+      await getStripeClient().checkout.sessions.expire(providerSessionId)
     },
 
     async verifyWebhook(rawBody: string, signatureHeader: string): Promise<VerifiedWebhookEvent> {

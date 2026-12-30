@@ -46,7 +46,7 @@ export async function saveCalculation(input: unknown): Promise<SaveState> {
 
   const parsed = schema.safeParse(input)
   if (!parsed.success) {
-    return { error: 'That calculation could not be saved — some of the values were not usable.' }
+    return { error: 'That calculation could not be saved. Check the measurements and try again.' }
   }
   const data = parsed.data
 

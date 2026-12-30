@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { limitFor, tooManyMessage } from '@/lib/rate-limit'
 import { can } from '@/lib/rbac'
@@ -38,7 +39,7 @@ export async function requestMeasureAction(_prev: MeasureState, formData: FormDa
 
 export async function cancelMeasureAction(formData: FormData): Promise<void> {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
   const reference = String(formData.get('reference') ?? '')
   await cancelMeasureRequest(session.userId, reference)
   revalidatePath(`/measure/${reference}`)

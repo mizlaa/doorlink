@@ -119,6 +119,100 @@ export async function uploadFile(input: {
   return { key: input.key }
 }
 
+interface SupabaseStorage {
+  root: string
+  bucket: string
+  headers: { apikey: string; Authorization: string }
+}
+
+function supabaseStorage(): SupabaseStorage | null {
+  if (activeStorageBackend() !== 'supabase') return null
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL
+  const bucket = process.env.SUPABASE_STORAGE_BUCKET
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!base || !bucket || !serviceKey) return null
+  return {
+    root: `${base.replace(/\/$/, '')}/storage/v1`,
+    bucket,
+    headers: { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` },
+  }
+}
+
+/**
+ * A one-time address the browser can send one file to, straight into
+ * storage. Hosts refuse requests over a few MB, so a big manual can't pass
+ * through this server. The address names one key and can't replace a file
+ * already there. Whatever arrives is unchecked until `readStoredFile` and
+ * the caller have looked at it.
+ */
+export async function signedUploadUrl(key: string): Promise<string | null> {
+  const storage = supabaseStorage()
+  if (!storage) return null
+  try {
+    const response = await fetch(`${storage.root}/object/upload/sign/${storage.bucket}/${key}`, {
+      method: 'POST',
+      headers: { ...storage.headers, 'Content-Type': 'application/json' },
+      body: '{}',
+    })
+    if (!response.ok) return null
+    const body = (await response.json()) as { url?: string }
+    return body.url ? `${storage.root}${body.url}` : null
+  } catch {
+    return null
+  }
+}
+
+export type StoredFileRead =
+  | { ok: true; bytes: Uint8Array; contentType: string }
+  | { ok: false; reason: 'missing' | 'too-large' | 'unavailable' }
+
+/** Reads a stored file, giving up as soon as it proves bigger than `maxBytes`. */
+export async function readStoredFile(key: string, maxBytes: number): Promise<StoredFileRead> {
+  const storage = supabaseStorage()
+  if (!storage) return { ok: false, reason: 'unavailable' }
+  try {
+    const response = await fetch(`${storage.root}/object/authenticated/${storage.bucket}/${key}`, {
+      headers: storage.headers,
+      cache: 'no-store',
+    })
+    // Supabase answers 400 with a "not found" body for a missing object.
+    if (response.status === 404 || response.status === 400) return { ok: false, reason: 'missing' }
+    if (!response.ok || !response.body) return { ok: false, reason: 'unavailable' }
+
+    const chunks: Uint8Array[] = []
+    let size = 0
+    const reader = response.body.getReader()
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.byteLength
+      if (size > maxBytes) {
+        await reader.cancel()
+        return { ok: false, reason: 'too-large' }
+      }
+      chunks.push(value)
+    }
+    const bytes = new Uint8Array(size)
+    let offset = 0
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset)
+      offset += chunk.byteLength
+    }
+    return { ok: true, bytes, contentType: (response.headers.get('content-type') ?? '').split(';')[0].trim() }
+  } catch {
+    return { ok: false, reason: 'unavailable' }
+  }
+}
+
+/** Clears away an upload that was refused. Best effort: nothing points at it either way. */
+export async function removeStoredFile(key: string): Promise<void> {
+  const storage = supabaseStorage()
+  if (!storage) return
+  await fetch(`${storage.root}/object/${storage.bucket}/${key}`, { method: 'DELETE', headers: storage.headers }).catch(
+    () => undefined
+  )
+}
+
 export class StorageUnavailableError extends Error {
   constructor(message: string) {
     super(message)

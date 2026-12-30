@@ -1,9 +1,10 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
 import { getSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { ASSET_TYPE_LABELS } from '@/lib/labels'
+import { PageHeader } from '@/components/business/ui'
+import { Page } from '@/components/customer/Page'
 import { SpringCalculator } from './SpringCalculator'
 
 export const metadata: Metadata = {
@@ -36,7 +37,7 @@ export default async function SpringCalculatorPage() {
       })
       assets = rows.map((asset) => ({
         id: asset.id,
-        label: `${asset.name} — ${ASSET_TYPE_LABELS[asset.assetType]}${
+        label: `${asset.name} · ${ASSET_TYPE_LABELS[asset.assetType]}${
           asset.site?.name ? ` · ${asset.site.name}` : ''
         }`,
       }))
@@ -47,19 +48,14 @@ export default async function SpringCalculatorPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 py-8">
-      <header className="mb-6">
-        <Link href="/tools" className="text-sm text-graphite-soft underline">
-          Tools
-        </Link>
-        <h1 className="mt-3 text-2xl font-semibold text-graphite">Spring calculator</h1>
-        <p className="mt-2 max-w-prose text-sm text-graphite-soft">
-          Estimate what a garage door needs from its springs. Answer a few questions rather than
-          filling in a form — you only see the measurements your chosen method actually needs.
-        </p>
-      </header>
+    <Page width="reading">
+      <PageHeader
+        title="Spring calculator"
+        subtitle="Estimate the springs a garage door needs, one question at a time."
+        back={{ href: '/tools', label: 'Tools' }}
+      />
 
       <SpringCalculator assets={assets} canSave={!!session} />
-    </div>
+    </Page>
   )
 }

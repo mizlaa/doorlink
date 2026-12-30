@@ -5,6 +5,8 @@ import { getSession } from '@/lib/auth'
 import { formatMoney } from '@/lib/money'
 import { prisma } from '@/lib/prisma'
 import { productLabel } from '@/lib/pricing/products'
+import { PageHeader, PrimaryLink } from '@/components/business/ui'
+import { Page } from '@/components/customer/Page'
 import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
 
@@ -26,22 +28,22 @@ export default async function MyQuotesPage() {
   })
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:py-14">
-      <h1 className="text-2xl font-semibold tracking-tight text-graphite">My quotes</h1>
+    <Page width="reading">
+      <PageHeader title="My quotes" subtitle="Prices from businesses for your designs." back={{ href: '/portal', label: 'My home' }} />
       {quotes.length === 0 ? (
-        <div className="mt-6">
+        <div>
           <EmptyState
             title="No quotes yet"
             description="Design a garage door, gate, fence or shutter, then choose a company to get an instant quote."
             action={
-              <Link href="/configure" className="font-medium text-signal hover:text-signal-hover">
+              <PrimaryLink href="/configure" className="mt-2">
                 Start a design
-              </Link>
+              </PrimaryLink>
             }
           />
         </div>
       ) : (
-        <ul className="mt-6 flex flex-col gap-2">
+        <ul className="flex flex-col gap-2">
           {quotes.map((quote) => (
             <li key={quote.id}>
               <Link
@@ -69,6 +71,6 @@ export default async function MyQuotesPage() {
           ))}
         </ul>
       )}
-    </div>
+    </Page>
   )
 }

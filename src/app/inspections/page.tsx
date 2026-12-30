@@ -1,14 +1,16 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
 import { ActionStatus, InspectionResult, InspectionStatus } from '@prisma/client'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { NoOrganizationError, requireInspectionScope } from '@/lib/inspections/scope'
 import { RbacError } from '@/lib/rbac'
 import { tradeSubscriptionAccess } from '@/lib/trade-subscription'
+import { NotForYou } from '@/components/business/NotForYou'
 import { TradeSubscriptionPaywall } from '@/components/subscription/TradeSubscriptionPaywall'
+import { SecondaryLink } from '@/components/business/ui'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Badge } from '@/components/ui/Badge'
@@ -60,7 +62,7 @@ export default async function InspectionsPage({
   searchParams: Promise<{ filter?: string; q?: string }>
 }) {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
 
   const tradeAccess = await tradeSubscriptionAccess(session)
   if (!tradeAccess.allowed) {
@@ -77,15 +79,17 @@ export default async function InspectionsPage({
   } catch (error) {
     if (error instanceof NoOrganizationError) {
       return (
-        <div className="mx-auto max-w-shell px-4 py-10">
-          <EmptyState
-            title="Inspections belong to a company"
-            description="An asset register is kept by the business that services the equipment. Ask an owner to add you to one, and this becomes your inspection list."
-          />
+        <div className="mx-auto max-w-prose px-4 py-12">
+          <h1 className="text-xl font-semibold tracking-tight text-graphite">Inspections</h1>
+          <p className="mb-5 mt-2 text-sm text-graphite-soft">
+            Inspections are for company accounts, and yours isn’t one yet. Contact us to set one up.
+          </p>
+          <SecondaryLink href="/support/new">Contact us</SecondaryLink>
         </div>
       )
     }
-    if (error instanceof RbacError) redirect('/')
+    if (error instanceof RbacError)
+      return <NotForYou session={session} title="Inspections are for installers" />
     throw error
   }
 
@@ -188,8 +192,8 @@ export default async function InspectionsPage({
               aria-current={active ? 'page' : undefined}
               className={
                 active
-                  ? 'rounded border border-signal bg-signal-tint px-3 py-1.5 text-sm font-medium text-signal'
-                  : 'rounded border border-line bg-rail px-3 py-1.5 text-sm text-graphite-soft hover:border-zinc'
+                  ? 'inline-flex h-11 items-center rounded-full border border-signal bg-signal-tint px-4 text-sm font-medium text-signal'
+                  : 'inline-flex h-11 items-center rounded-full border border-line bg-rail px-4 text-sm text-graphite-soft hover:border-zinc'
               }
             >
               {option.label}
@@ -216,7 +220,7 @@ export default async function InspectionsPage({
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="truncate font-medium text-graphite">
-                        {inspection.client.name} — {inspection.site.name}
+                        {inspection.client.name}, {inspection.site.name}
                       </p>
                       <p className="mt-0.5 truncate text-sm text-graphite-soft">
                         {inspection.asset.name} · {ASSET_TYPE_LABELS[inspection.asset.assetType]}

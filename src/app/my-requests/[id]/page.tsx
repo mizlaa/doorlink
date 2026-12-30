@@ -1,12 +1,14 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { notFound, redirect } from 'next/navigation'
+import { notFound } from 'next/navigation'
 import { QuoteStatus } from '@prisma/client'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { formatBudgetRange, formatMoney } from '@/lib/money'
 import { isQuotable } from '@/lib/marketplace'
+import { Page } from '@/components/customer/Page'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Badge } from '@/components/ui/Badge'
@@ -29,7 +31,7 @@ type PageProps = { params: Promise<{ id: string }> }
 export default async function RequestDetailPage({ params }: PageProps) {
   const { id } = await params
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
 
   let lead
   try {
@@ -68,9 +70,9 @@ export default async function RequestDetailPage({ params }: PageProps) {
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
     return (
-      <div className="mx-auto max-w-shell px-4 py-10">
-        <NotConnected feature="Your request" reason="Can't reach the database right now." />
-      </div>
+      <Page>
+        <NotConnected feature="Your request" />
+      </Page>
     )
   }
 
@@ -95,10 +97,10 @@ export default async function RequestDetailPage({ params }: PageProps) {
   if (budget) details.push({ label: 'Budget', value: budget })
 
   return (
-    <div className="mx-auto max-w-shell px-4 py-10 sm:py-14">
-      <nav className="mb-6 text-sm">
+    <Page>
+      <nav className="mb-2 text-sm">
         <Link href="/my-requests" className="font-medium text-signal hover:text-signal-hover">
-          Your requests
+          ← Your requests
         </Link>
       </nav>
 
@@ -126,7 +128,7 @@ export default async function RequestDetailPage({ params }: PageProps) {
           )}
 
           <section className="mt-8">
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-deep">
+            <h2 className="mb-3 text-base font-semibold text-graphite">
               Quotes ({lead.quotes.length})
             </h2>
 
@@ -179,7 +181,7 @@ export default async function RequestDetailPage({ params }: PageProps) {
                         {profile?.ratingCount
                           ? `${profile.ratingAvg?.toFixed(1)} ★ from ${profile.ratingCount} ${profile.ratingCount === 1 ? 'review' : 'reviews'}`
                           : 'No reviews yet'}
-                        {profile?.jobsCompleted ? ` · ${profile.jobsCompleted} jobs completed` : ''}
+                        {profile?.jobsCompleted ? ` · ${profile.jobsCompleted} ${profile.jobsCompleted === 1 ? 'job' : 'jobs'} completed` : ''}
                         {profile?.yearsExperience ? ` · ${profile.yearsExperience} years experience` : ''}
                       </p>
 
@@ -209,7 +211,7 @@ export default async function RequestDetailPage({ params }: PageProps) {
 
                       {quote.status === QuoteStatus.PENDING && openForQuotes && (
                         <div className="mt-4 border-t border-line pt-4">
-                          <AcceptQuoteButton quoteId={quote.id} amountLabel={formatMoney(quote.amountCents)} />
+                          <AcceptQuoteButton quoteId={quote.id} amountCents={quote.amountCents} amountLabel={formatMoney(quote.amountCents, quote.currency)} />
                         </div>
                       )}
                     </li>
@@ -221,7 +223,7 @@ export default async function RequestDetailPage({ params }: PageProps) {
         </div>
 
         <aside className="lg:w-72 lg:shrink-0">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-deep">Details</h2>
+          <h2 className="mb-3 text-base font-semibold text-graphite">Details</h2>
           <SpecList items={details} columns={1} />
 
           {openForQuotes && !job && (
@@ -231,6 +233,6 @@ export default async function RequestDetailPage({ params }: PageProps) {
           )}
         </aside>
       </div>
-    </div>
+    </Page>
   )
 }

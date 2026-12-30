@@ -2,84 +2,91 @@ import Link from 'next/link'
 import type { MotorCandidate } from '@/lib/motors/specs'
 import { recommendMotors } from '@/lib/motors/specs'
 import { estimateFor, requirementFor, roughKg } from '@/lib/configurator/estimate'
-import { familyOf, isMotorised, type DoorSpec } from '@/lib/configurator/options'
+import type { OpenerCandidate } from '@/lib/configurator/openers'
+import { familyOf, optionLabel, type DoorSpec } from '@/lib/configurator/options'
+
+type Row = { id: string; name: string; detail: string; caveat?: string }
 
 /**
  * The motors whose published ratings cover the design, best fit first.
  *
  * It states the estimate it matched against, so the customer and the
  * installer can see *why* a motor is on the list — and why a heavier
- * material or a longer leaf takes one off it.
+ * material or a longer leaf takes one off it. A garage door's weight isn't
+ * estimated, so its openers are listed with their rating, not matched to it.
  */
-export function MotorShortlist({ spec, motors }: { spec: DoorSpec; motors: MotorCandidate[] }) {
+export function MotorShortlist({ spec, motors, openers }: { spec: DoorSpec; motors: MotorCandidate[]; openers: OpenerCandidate[] }) {
   const family = familyOf(spec.productType)
-  if (family === 'garage' || family === 'fence' || spec.productType === 'shop-shutter') return null
-
-  const estimate = estimateFor(spec)
-  const requirement = requirementFor(spec)
-  const brand = spec.motorBrand === 'any' ? undefined : spec.motorBrand
-  const matches = requirement ? recommendMotors(requirement, motors, { brand, limit: 5 }) : []
-
   const facts: string[] = []
-  if (estimate) {
+  let rows: Row[] = []
+  let note = 'Estimated weight, matched to published ratings. Your installer confirms on site.'
+
+  if (family === 'garage') {
+    if (spec.opener === 'none') return null
+    rows = openers
+      .filter((opener) => opener.drive === spec.opener)
+      .slice(0, 5)
+      .map((opener) => ({ id: opener.id, name: opener.name, detail: `Rated for doors up to ${opener.maxDoorKg} kg` }))
+    note = 'Your installer checks the rating against your door’s weight.'
+    if (rows.length === 0)
+      return (
+        <div className="dz-box">
+          <h3>Matching openers</h3>
+          <p className="dz-note">
+            We don’t have {optionLabel('opener', spec.opener).toLowerCase()} ratings in our catalogue yet. Your installer will suggest an opener to suit the
+            door’s weight.
+          </p>
+        </div>
+      )
+  } else {
+    const requirement = requirementFor(spec)
+    const estimate = estimateFor(spec)
+    if (!requirement || !estimate || motors.length === 0)
+      return (
+        <div className="dz-box">
+          <h3>Matching motors</h3>
+          <p className="dz-note">Your installer will suggest a motor to suit the size and weight.</p>
+        </div>
+      )
     if (family === 'shutter') {
-      facts.push(`Curtain ${roughKg(estimate.totalKg)}`)
-      facts.push(`needs ${Math.ceil(estimate.torqueNm ?? 0)} Nm or more`)
-    } else if (spec.productType === 'swing-gate' && spec.leaves === '2') {
-      facts.push(`Gate ${roughKg(estimate.totalKg)}`)
-      facts.push(`each leaf ${estimate.leafLengthM.toFixed(1)} m, ${roughKg(estimate.leafKg)}`)
+      facts.push(`Curtain ${roughKg(estimate.totalKg)}`, `needs ${Math.ceil(estimate.torqueNm ?? 0)} Nm or more`)
     } else {
       facts.push(`Gate ${roughKg(estimate.totalKg)}`)
+      if (spec.productType === 'swing-gate' && spec.leaves === '2') facts.push(`each leaf ${estimate.leafLengthM.toFixed(1)} m, ${roughKg(estimate.leafKg)}`)
     }
+    const brand = spec.motorBrand === 'any' ? undefined : spec.motorBrand
+    rows = recommendMotors(requirement, motors, { brand, limit: 5 }).map((match) => ({
+      id: match.motor.id,
+      name: `${match.motor.manufacturer} ${match.motor.modelCode}`,
+      detail: `Rated ${match.rating}${match.motor.supply ? ` · ${match.motor.supply}` : ''}`,
+      caveat: match.caveat?.replace(' — ', '. ').replace('confirm', 'Confirm'),
+    }))
   }
 
   return (
-    <section aria-labelledby="motor-heading" className="rounded-lg border border-line bg-rail p-4">
-      <h2 id="motor-heading" className="text-sm font-medium text-graphite">
-        Matching motors
-      </h2>
-      {facts.length > 0 && <p className="mt-1 text-sm text-zinc-deep">{facts.join(' · ')}</p>}
-
-      {!isMotorised(spec) ? (
-        <p className="mt-2 text-sm text-zinc-deep">No motor — choose motorised to see matching motors.</p>
-      ) : matches.length === 0 ? (
-        <p className="mt-2 text-sm text-zinc-deep">
-          {motors.length === 0
-            ? 'The motor catalogue isn’t available right now.'
-            : brand
-              ? 'No motor from this brand is rated for it. Try Best match, or a lighter material.'
-              : 'No catalogued motor is rated for this. An installer can advise on a commercial operator.'}
-        </p>
+    <div className="dz-box">
+      <h3>{family === 'garage' ? 'Matching openers' : 'Matching motors'}</h3>
+      {facts.length > 0 && <p className="dz-note">{facts.join(' · ')}</p>}
+      {rows.length === 0 ? (
+        <p className="dz-note">None in our catalogue for this mix.</p>
       ) : (
-        <ul className="mt-3 flex flex-col gap-2">
-          {matches.map((match) => (
-            <li key={match.motor.id}>
-              <Link
-                href={`/model/${match.motor.id}`}
-                className="flex items-baseline justify-between gap-3 rounded-md border border-line bg-paper px-3 py-2 transition-colors hover:border-signal"
-              >
-                <span className="min-w-0">
-                  <span className="block text-sm font-medium text-graphite">
-                    {match.motor.manufacturer} {match.motor.modelCode}
-                  </span>
-                  <span className="block text-micro text-zinc-deep">
-                    Rated {match.rating}
-                    {match.motor.supply ? ` · ${match.motor.supply}` : ''}
-                  </span>
-                  {match.caveat && <span className="block text-micro text-caution">{match.caveat}</span>}
+        <ul className="dz-motors">
+          {rows.map((row) => (
+            <li key={row.id}>
+              {/* A new tab, so looking up a motor never costs them the design. */}
+              <Link href={`/model/${row.id}`} target="_blank">
+                <span>
+                  <b>{row.name}</b>
+                  <small>{row.detail}</small>
+                  {row.caveat && <small className="dz-caution">{row.caveat}</small>}
                 </span>
-                <span className="text-signal" aria-hidden="true">
-                  →
-                </span>
+                <span className="sr-only">Opens in a new tab</span>
               </Link>
             </li>
           ))}
         </ul>
       )}
-
-      <p className="mt-3 text-micro text-zinc-deep">
-        Estimated weight, matched to published ratings. Your installer confirms on site.
-      </p>
-    </section>
+      <p className="dz-note">{note}</p>
+    </div>
   )
 }

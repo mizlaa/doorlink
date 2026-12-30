@@ -88,13 +88,13 @@ export default async function CalendarPage({ searchParams }: PageProps) {
 
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-2">
-          <Link href={href({ date: shiftDate(date, view, -1) })} aria-label="Previous" className="flex h-10 w-10 items-center justify-center rounded border border-line bg-rail text-graphite hover:border-zinc">
+          <Link href={href({ date: shiftDate(date, view, -1) })} aria-label="Previous" className="flex h-11 w-11 items-center justify-center rounded border border-line bg-rail text-graphite hover:border-zinc">
             ‹
           </Link>
-          <Link href={href({ date: today })} className="flex h-10 items-center rounded border border-line bg-rail px-3 text-sm font-medium text-graphite hover:border-zinc">
+          <Link href={href({ date: today })} className="flex h-11 items-center rounded border border-line bg-rail px-3 text-sm font-medium text-graphite hover:border-zinc">
             Today
           </Link>
-          <Link href={href({ date: shiftDate(date, view, 1) })} aria-label="Next" className="flex h-10 w-10 items-center justify-center rounded border border-line bg-rail text-graphite hover:border-zinc">
+          <Link href={href({ date: shiftDate(date, view, 1) })} aria-label="Next" className="flex h-11 w-11 items-center justify-center rounded border border-line bg-rail text-graphite hover:border-zinc">
             ›
           </Link>
           <h2 className="ml-2 text-base font-semibold text-graphite">{title}</h2>
@@ -106,7 +106,7 @@ export default async function CalendarPage({ searchParams }: PageProps) {
                 key={v}
                 href={href({ view: v })}
                 aria-current={view === v ? 'true' : undefined}
-                className={cn('rounded-md px-3.5 py-1.5 capitalize', view === v ? 'bg-graphite text-paper' : 'text-graphite-soft hover:text-graphite')}
+                className={cn('inline-flex h-11 items-center rounded px-3.5 capitalize', view === v ? 'bg-graphite text-paper' : 'text-graphite-soft hover:text-graphite')}
               >
                 {v}
               </Link>
@@ -118,7 +118,7 @@ export default async function CalendarPage({ searchParams }: PageProps) {
             <label htmlFor="tech" className="sr-only">
               Technician
             </label>
-            <select id="tech" name="tech" defaultValue={tech} className="field-select h-10 appearance-none rounded border border-line bg-rail pl-3 pr-10 text-sm text-graphite">
+            <select id="tech" name="tech" defaultValue={tech} className="field-select h-11 appearance-none rounded border border-line bg-rail pl-3 pr-10 text-base sm:text-sm text-graphite">
               <option value="">Everyone</option>
               {technicians.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -127,7 +127,7 @@ export default async function CalendarPage({ searchParams }: PageProps) {
               ))}
               <option value="unassigned">Unassigned</option>
             </select>
-            <button type="submit" className="h-10 rounded border border-line bg-rail px-3 text-sm font-medium text-graphite hover:border-zinc">
+            <button type="submit" className="h-11 rounded border border-line bg-rail px-3 text-sm font-medium text-graphite hover:border-zinc">
               Show
             </button>
           </form>

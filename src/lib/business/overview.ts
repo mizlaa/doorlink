@@ -31,7 +31,7 @@ export async function businessOverview(business: { businessId: string; timezone:
         status: { in: [JobStatus.ACCEPTED, JobStatus.PAYMENT_CONFIRMED, JobStatus.SCHEDULED] },
         appointments: { none: { status: { in: LIVE_VISIT } } },
       },
-      select: { id: true, reference: true, title: true, description: true, status: true, createdAt: true, businessCustomer: { select: { name: true } }, property: { select: { suburb: true } } },
+      select: { id: true, reference: true, title: true, description: true, status: true, createdAt: true, lead: { select: { title: true } }, automatedQuote: { select: { product: true, widthMm: true, heightMm: true } }, businessCustomer: { select: { name: true } }, property: { select: { suburb: true } } },
       orderBy: { createdAt: 'asc' },
       take: 6,
     }),

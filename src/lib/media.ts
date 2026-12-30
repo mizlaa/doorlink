@@ -68,6 +68,42 @@ export async function readImageFile(file: FormDataEntryValue | null): Promise<Im
   return { ok: true, bytes, type }
 }
 
+/**
+ * Every image sent under one field name, up to `max`. The browser already
+ * shrinks and counts them; this is the check that counts, and the only one
+ * when the page's script didn't run.
+ */
+export async function readImageFiles(
+  files: FormDataEntryValue[],
+  max: number
+): Promise<{ ok: true; images: Array<{ bytes: Uint8Array; type: string }> } | { ok: false; error: string }> {
+  const chosen = files.filter((file) => file instanceof File && file.size > 0)
+  if (chosen.length > max) return { ok: false, error: `Add up to ${max} photos at a time.` }
+  const images = []
+  for (const file of chosen) {
+    const image = await readImageFile(file)
+    if (!image) continue
+    if (!image.ok) return image
+    images.push({ bytes: image.bytes, type: image.type })
+  }
+  return { ok: true, images }
+}
+
+/** Stores images under one record and returns their keys in order. */
+export async function saveImages(
+  prefix: MediaPrefix,
+  owner: string,
+  images: Array<{ bytes: Uint8Array; type: string }>
+): Promise<string[]> {
+  return Promise.all(
+    images.map(async (image) => {
+      const key = newMediaKey(prefix, owner, image.type)
+      await saveMedia(key, image.bytes, image.type)
+      return key
+    })
+  )
+}
+
 function safeKey(key: string): string {
   const [prefix, ...rest] = key.split('/')
   if (!MEDIA_PREFIXES.includes(prefix as MediaPrefix) || rest.length === 0) throw new Error('bad media key')

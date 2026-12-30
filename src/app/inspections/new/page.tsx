@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { NoOrganizationError, requireInspectionScope } from '@/lib/inspections/scope'
@@ -9,6 +10,7 @@ import { templatesForAsset } from '@/lib/inspections/load'
 import { RbacError } from '@/lib/rbac'
 import { tradeSubscriptionAccess } from '@/lib/trade-subscription'
 import { TradeSubscriptionPaywall } from '@/components/subscription/TradeSubscriptionPaywall'
+import { SecondaryLink } from '@/components/business/ui'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Panel, PanelBody, PanelHeader } from '@/components/ui/Panel'
@@ -92,7 +94,7 @@ export default async function NewInspectionPage({
   searchParams: Promise<{ clientId?: string; siteId?: string; assetId?: string }>
 }) {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
 
   const tradeAccess = await tradeSubscriptionAccess(session)
   if (!tradeAccess.allowed) {
@@ -109,11 +111,12 @@ export default async function NewInspectionPage({
   } catch (error) {
     if (error instanceof NoOrganizationError) {
       return (
-        <div className="mx-auto max-w-2xl px-4 py-10">
-          <EmptyState
-            title="Inspections belong to a company"
-            description="Ask an owner to add you to one before starting an inspection."
-          />
+        <div className="mx-auto max-w-prose px-4 py-12">
+          <h1 className="text-xl font-semibold tracking-tight text-graphite">Inspections</h1>
+          <p className="mb-5 mt-2 text-sm text-graphite-soft">
+            Inspections are for company accounts, and yours isn’t one yet. Contact us to set one up.
+          </p>
+          <SecondaryLink href="/support/new">Contact us</SecondaryLink>
         </div>
       )
     }

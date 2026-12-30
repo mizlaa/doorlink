@@ -11,10 +11,12 @@ import { AUTO_COMPLETE_DAYS, canTransition, isReviewable, recomputeWorkerRating 
 import { jobHasOnlinePayment, refundJob } from '@/lib/payments/job-payments'
 import { connectConfigured } from '@/lib/payments/connect'
 import { notifyCustomer } from '@/lib/pricing/notify'
-import { mediaUploadsAvailable, newMediaKey, readImageFile, saveMedia } from '@/lib/media'
+import { mediaUploadsAvailable, readImageFiles, saveImages } from '@/lib/media'
 import { notify } from '@/lib/notifications'
-import { resolveJobActor } from '@/lib/business/access'
+import { ADMIN_TWO_STEP_MESSAGE, adminTwoStepMissing } from '@/lib/admin-access'
+import { jobTimezone, mayRefundJob, resolveJobActor } from '@/lib/business/access'
 import { JOB_STATUS_LABELS } from '@/lib/labels'
+import { formatInZone, parseZonedDateTime } from '@/lib/timezone'
 
 export type JobActionState = { error?: string; ok?: boolean }
 
@@ -69,18 +71,35 @@ export async function transitionJobAction(
     // Neither party to the job, and not an admin — indistinguishable
     // from the job not existing.
     if (!actor) return { error: 'Job not found.' }
+    if (actor === 'admin' && (await adminTwoStepMissing(session))) return { error: ADMIN_TWO_STEP_MESSAGE }
 
     const next = JobStatus[parsed.data.toStatus]
     const paid = await jobHasOnlinePayment(job.id)
-    if (!canTransition(actor, job.status, next, { paid })) {
+    const mayRefund = await mayRefundJob(job, session, actor)
+    if (!canTransition(actor, job.status, next, { paid, mayRefund })) {
+      if (actor === 'technician' && canTransition('worker', job.status, next, { paid })) return { error: 'Ask the owner or a manager to do that.' }
+      if (actor === 'worker' && next === JobStatus.CANCELLED && canTransition('worker', job.status, next, { paid }))
+        return { error: 'Cancelling refunds the customer, so only the business owner can do it.' }
       return {
         error:
-          paid && next === JobStatus.CANCELLED
+          paid && next === JobStatus.CANCELLED && actor === 'customer'
             ? 'You’ve paid for this job, so raise a problem instead and Doorlink will help sort out a refund.'
             : `You can't move this job from ${JOB_STATUS_LABELS[job.status].toLowerCase()} to ${JOB_STATUS_LABELS[next].toLowerCase()}.`,
       }
     }
-    if (next === JobStatus.SCHEDULED && !parsed.data.scheduledAt) return { error: 'Pick the date and time.' }
+    const timezone = await jobTimezone(job)
+    let scheduledAt: Date | null = null
+    if (next === JobStatus.SCHEDULED) {
+      if (!parsed.data.scheduledAt) return { error: 'Pick the date and time.' }
+      const when = parseZonedDateTime(parsed.data.scheduledAt, timezone)
+      if (!when.ok)
+        return {
+          error: when.reason === 'gap' ? 'The clocks go forward then, so that time doesn’t exist. Pick a time after 3:00 am.' : 'Pick a valid date and time.',
+        }
+      // A day's grace, for a business writing up a visit it has just started.
+      if (when.utc.getTime() < Date.now() - 24 * 60 * 60 * 1000) return { error: 'That date has already passed. Pick a later one.' }
+      scheduledAt = when.utc
+    }
     if ((next === JobStatus.CANCELLED || next === JobStatus.DISPUTED) && !parsed.data.note)
       return { error: 'Say why, so both sides have a record.' }
 
@@ -101,7 +120,7 @@ export async function transitionJobAction(
         data: {
           status: next,
           ...timestamps,
-          ...(parsed.data.scheduledAt ? { scheduledAt: new Date(parsed.data.scheduledAt) } : {}),
+          ...(scheduledAt ? { scheduledAt } : {}),
           ...(next === JobStatus.CANCELLED && parsed.data.note
             ? { cancellationReason: parsed.data.note }
             : {}),
@@ -160,8 +179,8 @@ export async function transitionJobAction(
         type: next === JobStatus.SCHEDULED ? NotificationType.JOB_SCHEDULED : NotificationType.BOOKING_UPDATE,
         title: CUSTOMER_EMAILS[next]!,
         body:
-          next === JobStatus.SCHEDULED && parsed.data.scheduledAt
-            ? `Booked for ${new Date(parsed.data.scheduledAt).toLocaleString('en-AU', { timeZone: 'Australia/Sydney', dateStyle: 'full', timeStyle: 'short' })}.`
+          scheduledAt
+            ? `Booked for ${formatInZone(scheduledAt, timezone, { dateStyle: 'full', timeStyle: 'short' })}.`
             : (parsed.data.note ?? `Job ${job.reference}.`),
         href: `/jobs/${job.id}`,
       }, { email: true })
@@ -245,13 +264,9 @@ export async function reviewJobAction(
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Check the form and try again.' }
   const d = parsed.data
 
-  const photos = []
-  for (const file of formData.getAll('photos').slice(0, 4)) {
-    const image = await readImageFile(file)
-    if (!image) continue
-    if (!image.ok) return { error: image.error }
-    photos.push(image)
-  }
+  const read = await readImageFiles(formData.getAll('photos'), 4)
+  if (!read.ok) return { error: read.error }
+  const photos = read.images
   if (photos.length > 0 && !mediaUploadsAvailable()) return { error: 'Photo uploads aren’t connected yet.' }
 
   try {
@@ -267,11 +282,12 @@ export async function reviewJobAction(
 
     const existing = job.workerReview
     if (existing && existing.photoKeys.length + photos.length > 4) return { error: 'A review holds up to 4 photos.' }
-    const photoKeys: string[] = []
-    for (const photo of photos) {
-      const key = newMediaKey('reviews', job.id, photo.type)
-      await saveMedia(key, photo.bytes, photo.type)
-      photoKeys.push(key)
+    let photoKeys: string[]
+    try {
+      photoKeys = await saveImages('reviews', job.id, photos)
+    } catch (error) {
+      console.error('Review photos could not be stored', error)
+      return { error: 'The photos couldn’t be saved, so your review hasn’t been sent. Try again in a moment.' }
     }
 
     const fields = {
@@ -340,7 +356,8 @@ export async function replyToReviewAction(
   _prevState: JobActionState,
   formData: FormData
 ): Promise<JobActionState> {
-  const session = requireSession(await getSession())
+  const session = await getSession()
+  if (!session) return { error: 'Please sign in again.' }
   const reply = String(formData.get('reply') ?? '').trim()
   if (reply.length < 2) return { error: 'Write a reply.' }
   if (reply.length > 1000) return { error: 'Keep the reply under 1000 characters.' }

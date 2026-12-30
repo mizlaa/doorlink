@@ -6,6 +6,8 @@ import { can } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { Table, Th, Td } from '@/components/ui/Table'
+import { SUPPORT_QUEUE_LABELS } from '@/lib/labels'
+import { PageHeader } from '@/components/business/ui'
 import { Badge } from '@/components/ui/Badge'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { NotConnected } from '@/components/ui/NotConnected'
@@ -33,15 +35,15 @@ export default async function SupportQueuePage() {
     })
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="Support" reason="Can't load tickets right now." />
+    return <NotConnected feature="Support" />
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <h2 className="text-lg font-semibold text-graphite">All tickets</h2>
+    <div className="flex flex-col">
+      <PageHeader title="All requests" back={{ href: '/support', label: 'Support' }} />
 
       {tickets.length === 0 ? (
-        <EmptyState title="No tickets yet" />
+        <EmptyState title="Nothing waiting" />
       ) : (
         <Table>
           <thead>
@@ -59,9 +61,9 @@ export default async function SupportQueuePage() {
                 <Td>{ticket.subject}</Td>
                 <Td>{ticket.user.name}</Td>
                 <Td>
-                  <Badge tone={STATUS_TONE[ticket.status]}>{ticket.status}</Badge>
+                  <Badge tone={STATUS_TONE[ticket.status]}>{SUPPORT_QUEUE_LABELS[ticket.status]}</Badge>
                 </Td>
-                <Td>{ticket.priority}</Td>
+                <Td className="capitalize">{ticket.priority.toLowerCase()}</Td>
                 <Td>
                   <Link
                     href={`/support/${ticket.id}`}

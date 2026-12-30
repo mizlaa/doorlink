@@ -57,7 +57,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
             key={filter.id}
             href={filter.id === 'all' ? '/business/invoices' : `/business/invoices?show=${filter.id}`}
             aria-current={show.id === filter.id ? 'true' : undefined}
-            className={cn('rounded-full border px-3 py-1.5 text-sm font-medium', show.id === filter.id ? 'border-graphite bg-graphite text-paper' : 'border-line bg-rail text-graphite-soft hover:text-graphite')}
+            className={cn('inline-flex h-11 items-center rounded-full border px-3.5 text-sm font-medium', show.id === filter.id ? 'border-graphite bg-graphite text-paper' : 'border-line bg-rail text-graphite-soft hover:text-graphite')}
           >
             {filter.label}
           </Link>
@@ -65,14 +65,14 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
       </nav>
 
       {rows.length === 0 ? (
-        <Empty title={invoices.length === 0 ? 'No invoices yet' : 'Nothing here'} action={invoices.length === 0 ? <PrimaryLink href="/business/invoices/new">Raise your first invoice</PrimaryLink> : undefined}>
-          {invoices.length === 0 ? 'Three steps: pick a customer or job, check the items, issue it.' : 'No invoices match this filter.'}
+        <Empty title={invoices.length === 0 ? 'No invoices yet' : 'Nothing here'} action={invoices.length === 0 ? <PrimaryLink href="/business/invoices/new">Create your first invoice</PrimaryLink> : undefined}>
+          {invoices.length === 0 ? 'Pick a customer or job, check the items, then issue it.' : 'No invoices match this filter.'}
         </Empty>
       ) : (
         <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-rail">
           {rows.map(({ invoice, state }) => (
             <li key={invoice.id}>
-              <Link href={state === 'DRAFT' ? `/business/invoices/${invoice.id}/edit` : `/business/invoices/${invoice.id}`} className="flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-paper">
+              <Link href={state === 'DRAFT' ? `/business/invoices/${invoice.id}/edit` : `/business/invoices/${invoice.id}`} className="flex items-start justify-between gap-3 px-4 py-3.5 hover:bg-paper sm:items-center">
                 <span className="min-w-0">
                   <span className="block truncate font-medium text-graphite">{invoice.customer.name}</span>
                   <span className="block text-micro text-zinc-deep">
@@ -81,7 +81,7 @@ export default async function InvoicesPage({ searchParams }: { searchParams: Pro
                     {invoice.dueDate && state !== 'PAID' && state !== 'DRAFT' && state !== 'VOID' ? ` · due ${formatInZone(invoice.dueDate, business.timezone, { day: 'numeric', month: 'short' })}` : ''}
                   </span>
                 </span>
-                <span className="flex shrink-0 items-center gap-3">
+                <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center sm:gap-3">
                   <span className="text-right">
                     <span className="block font-semibold tabular-nums text-graphite">{state === 'DRAFT' ? '' : formatMoney(invoice.totalCents, invoice.currency)}</span>
                     {(state === 'PARTLY_PAID' || state === 'OVERDUE') && invoice.paidCents > 0 && <span className="block text-micro text-zinc-deep">{formatMoney(balanceCents(invoice), invoice.currency)} owing</span>}

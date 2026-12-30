@@ -1,8 +1,11 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
-import { LeadStatus, QuoteStatus } from '@prisma/client'
+import { QuoteStatus } from '@prisma/client'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
+import { travelFeeFor } from '@/lib/business/coverage'
+import { ensureBusinessProfile } from '@/lib/business/profile'
+import { businessKeyFor } from '@/lib/pricing/business'
 import { can } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
@@ -12,7 +15,8 @@ import { currentCommissionBps } from '@/lib/commission-settings'
 import { matchLead, QUOTABLE_LEAD_STATUSES } from '@/lib/marketplace'
 import { formatBudgetRange, formatMoney } from '@/lib/money'
 import { NotConnected } from '@/components/ui/NotConnected'
-import { EmptyState } from '@/components/ui/EmptyState'
+import { Empty, PageHeader, SecondaryLink, SectionTitle } from '@/components/business/ui'
+import { NotForYou } from '@/components/business/NotForYou'
 import { Badge } from '@/components/ui/Badge'
 import {
   LEAD_STATUS_LABELS,
@@ -31,23 +35,24 @@ export const metadata: Metadata = {
 
 export default async function JobBoardPage() {
   const session = await getSession()
-  if (!session || !can(session.role, 'marketplace:quote')) redirect('/')
+  if (!session) return redirectToSignIn()
+  if (!can(session.role, 'marketplace:quote'))
+    return (
+      <NotForYou session={session} title="The job board is for installers">
+        Installers quote on customer jobs here.
+      </NotForYou>
+    )
 
   const tradeAccess = await tradeSubscriptionAccess(session)
-  if (!tradeAccess.allowed) {
-    return (
-      <div className="mx-auto max-w-shell px-4 py-10">
-        <TradeSubscriptionPaywall />
-      </div>
-    )
-  }
+  if (!tradeAccess.allowed) return <TradeSubscriptionPaywall />
 
   let openLeads
   let myQuotes
   let commissionRateBps
   let profile
+  let business
   try {
-    ;[openLeads, myQuotes, commissionRateBps, profile] = await Promise.all([
+    ;[openLeads, myQuotes, commissionRateBps, profile, business] = await Promise.all([
       prisma.lead.findMany({
         where: {
           status: { in: QUOTABLE_LEAD_STATUSES },
@@ -93,6 +98,7 @@ export default async function JobBoardPage() {
           services: { select: { categoryId: true } },
         },
       }),
+      ensureBusinessProfile(businessKeyFor(session)),
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
@@ -103,11 +109,16 @@ export default async function JobBoardPage() {
   // their own profile, so the board can put the jobs they actually want
   // at the top. Nothing is hidden: every open job is still on the page,
   // and the reason a job is ranked where it is, is spelled out on it.
+  // Postcodes come from the business's own list, plus any still on the trade profile from before there was one.
+  const hasPostcodes = business.serviceAreas.length > 0 || (profile?.serviceAreas.length ?? 0) > 0
+  const covered = openLeads.flatMap((lead) =>
+    lead.postcode && travelFeeFor(business.serviceAreas, lead.postcode) !== null ? [lead.postcode] : []
+  )
   const matcher =
-    profile && (profile.serviceAreas.length > 0 || profile.services.length > 0)
+    hasPostcodes || (profile?.services.length ?? 0) > 0
       ? {
-          postcodes: new Set(profile.serviceAreas.map((a) => a.postcode)),
-          categoryIds: new Set(profile.services.map((s) => s.categoryId)),
+          postcodes: new Set([...covered, ...(profile?.serviceAreas ?? []).map((a) => a.postcode)]),
+          categoryIds: new Set((profile?.services ?? []).map((s) => s.categoryId)),
         }
       : null
 
@@ -121,39 +132,38 @@ export default async function JobBoardPage() {
   const matchingCount = matchedLeads.filter((entry) => entry.match.score > 0).length
 
   return (
-    <div className="mx-auto flex max-w-shell flex-col gap-10 px-4 py-10">
-      <header>
-        <h1 className="text-2xl font-semibold text-graphite">Job board</h1>
-        <p className="mt-1 max-w-prose text-sm text-zinc-deep">
-          Quote on local jobs. Contact details are shared once you&rsquo;re hired.
-        </p>
-        {matcher ? (
+    <div className="flex flex-col gap-10">
+      <div>
+        <PageHeader
+          title="Job board"
+          subtitle="Quote on local jobs. You get the customer’s contact details once you’re hired."
+        />
+        {hasPostcodes ? (
           matchingCount > 0 && (
-            <p className="mt-2 max-w-prose text-sm text-graphite-soft">
-              {matchingCount} of these {matchingCount === 1 ? 'is' : 'are'} in a postcode you cover or a service
-              you offer, and {matchingCount === 1 ? 'is' : 'are'} listed first.
+            <p className="text-sm text-graphite-soft">
+              {matchingCount} in your area or services, listed first.
             </p>
           )
         ) : (
-          <p className="mt-2 max-w-prose text-sm text-graphite-soft">
-            <Link href="/my-profile" className="font-medium text-signal hover:text-signal-hover">
-              Add your postcodes and services
+          <p className="text-sm text-graphite-soft">
+            <Link href="/pricing/profile#coverage" className="font-medium text-signal hover:text-signal-hover">
+              Add your postcodes
             </Link>{' '}
-            and the jobs you actually want will be listed first.
+            to see jobs near you first.
           </p>
         )}
-      </header>
+      </div>
 
       <section className="flex flex-col gap-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-deep">
-          Open jobs ({openLeads.length})
-        </h2>
+        <SectionTitle>Open jobs ({openLeads.length})</SectionTitle>
 
         {openLeads.length === 0 ? (
-          <EmptyState
+          <Empty
             title="No open jobs right now"
-            description="New customer requests will appear here as they're posted."
-          />
+            action={<SecondaryLink href="/business/requests">See requests sent to you</SecondaryLink>}
+          >
+            New jobs show here as customers post them.
+          </Empty>
         ) : (
           <ul className="flex flex-col gap-4">
             {matchedLeads.map(({ lead, match }) => {
@@ -162,7 +172,7 @@ export default async function JobBoardPage() {
               const location = [lead.suburb, lead.state, lead.postcode].filter(Boolean).join(' ')
 
               return (
-                <li key={lead.id} className="rounded-md border border-line bg-rail p-5">
+                <li key={lead.id} className="rounded-lg border border-line bg-rail p-4 shadow-panel sm:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-medium text-graphite">{lead.title ?? lead.message.slice(0, 80)}</p>
@@ -218,8 +228,8 @@ export default async function JobBoardPage() {
                       customer accepts a quote, the board shows the work,
                       not the person. */}
                   <details className="mt-4 border-t border-line pt-4" open={Boolean(mine)}>
-                    <summary className="cursor-pointer text-sm font-medium text-signal hover:text-signal-hover">
-                      {mine ? `Your quote: ${formatMoney(mine.amountCents)} | edit` : 'Send a quote'}
+                    <summary className="-my-2 cursor-pointer py-3 text-sm font-medium text-signal hover:text-signal-hover">
+                      {mine ? `Your quote: ${formatMoney(mine.amountCents)} · edit` : 'Send a quote'}
                     </summary>
                     <div className="mt-4">
                       <QuoteForm
@@ -245,16 +255,14 @@ export default async function JobBoardPage() {
       </section>
 
       <section className="flex flex-col gap-4">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-zinc-deep">
-          Your quotes ({myQuotes.length})
-        </h2>
+        <SectionTitle>Your quotes ({myQuotes.length})</SectionTitle>
 
         {myQuotes.length === 0 ? (
-          <EmptyState title="You haven't quoted on anything yet" />
+          <Empty title="No quotes yet">Open a job above and send your price.</Empty>
         ) : (
           <ul className="flex flex-col gap-3">
             {myQuotes.map((quote) => (
-              <li key={quote.id} className="rounded-md border border-line bg-rail p-4">
+              <li key={quote.id} className="rounded-lg border border-line bg-rail p-4 shadow-panel">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-medium text-graphite">
@@ -268,7 +276,12 @@ export default async function JobBoardPage() {
                   </div>
                 </div>
                 {quote.status === QuoteStatus.ACCEPTED && (
-                  <p className="mt-2 text-sm text-good">Accepted. This job is now in your jobs list.</p>
+                  <p className="mt-2 text-sm text-good">
+                    Accepted.{' '}
+                    <Link href="/business/jobs" className="font-medium underline">
+                      See it in Jobs
+                    </Link>
+                  </p>
                 )}
               </li>
             ))}

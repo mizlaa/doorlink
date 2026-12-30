@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { can } from '@/lib/rbac'
 import { formatMoney } from '@/lib/money'
 import { platformMetrics } from '@/lib/metrics'
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: 'Metrics' }
 
 export default async function AdminMetricsPage() {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
   if (!can(session.role, 'admin:settings')) redirect('/admin')
 
   const metrics = await platformMetrics()
@@ -38,7 +39,7 @@ export default async function AdminMetricsPage() {
   return (
     <div className="flex flex-col gap-10">
       <section>
-        <h2 className="text-lg font-semibold text-graphite">Design-to-job marketplace</h2>
+        <h1 className="text-2xl font-semibold tracking-tight text-graphite">Design-to-job marketplace</h1>
         <p className="mt-1 max-w-prose text-sm text-graphite-soft">Counted from real records. Nothing is estimated.</p>
         <Grid>
           <Figure label="Businesses live" value={m.businesses.approved} detail={`${m.businesses.pending} awaiting approval · ${m.businesses.suspended} suspended`} href="/admin/businesses" />

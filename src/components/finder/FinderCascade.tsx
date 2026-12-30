@@ -178,7 +178,7 @@ export function FinderCascade() {
               type="button"
               onClick={() => handleBreadcrumbClick(crumb.step)}
               disabled={crumb.step === step}
-              className="rounded px-1 py-0.5 hover:text-signal disabled:cursor-default disabled:text-graphite disabled:hover:text-graphite"
+              className="min-h-11 rounded px-1 hover:text-signal disabled:cursor-default disabled:text-graphite disabled:hover:text-graphite"
             >
               {crumb.label}
             </button>
@@ -187,19 +187,16 @@ export function FinderCascade() {
       </nav>
 
       {notConnected && (
-        <NotConnected
-          feature="The product catalogue"
-          reason="The catalogue database isn't reachable right now, so nothing can be loaded here."
-        />
+        <NotConnected feature="The product list" />
       )}
 
       {!notConnected && step !== 'confirm' && (
         <div>
           {loading && (
             <div className="flex flex-col gap-2">
-              <Skeleton className="h-11 w-full" />
-              <Skeleton className="h-11 w-full" />
-              <Skeleton className="h-11 w-full" />
+              <Skeleton className="h-12 w-full bg-line" />
+              <Skeleton className="h-12 w-full bg-line" />
+              <Skeleton className="h-12 w-full bg-line" />
             </div>
           )}
 
@@ -208,7 +205,7 @@ export function FinderCascade() {
           {!loading && !error && options.length === 0 && (
             <EmptyState
               title="Nothing matches yet"
-              description="No catalogue entries exist for this combination in the current data."
+              description="We don’t have any products listed there. Go back a step, or use the link below."
             />
           )}
 
@@ -219,7 +216,7 @@ export function FinderCascade() {
                   <button
                     type="button"
                     onClick={() => handleSelect(option)}
-                    className="flex h-11 w-full items-center rounded border border-line px-4 text-left text-sm hover:border-signal hover:bg-signal-tint"
+                    className="flex min-h-12 w-full items-center rounded border border-edge/50 bg-rail px-4 py-2 text-left text-base hover:border-signal hover:bg-signal-tint"
                   >
                     {option.name}
                   </button>
@@ -232,9 +229,9 @@ export function FinderCascade() {
             <button
               type="button"
               onClick={() => setStep('model')}
-              className="mt-3 text-sm font-medium text-signal hover:text-signal-hover"
+              className="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-signal hover:text-signal-hover"
             >
-              Skip. I don&apos;t know the product line
+              I’m not sure, skip this
             </button>
           )}
         </div>
@@ -253,7 +250,7 @@ export function FinderCascade() {
             <SourceBadge source={confirmedModel.dataSource} />
           </div>
           {confirmedModel.summary && <p className="text-sm text-graphite-soft">{confirmedModel.summary}</p>}
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Link
               href={`/model/${confirmedModel.id}`}
               className="inline-flex h-11 items-center justify-center rounded bg-signal px-5 text-sm font-medium text-paper hover:bg-signal-hover"
@@ -272,8 +269,8 @@ export function FinderCascade() {
       )}
 
       <div className="border-t border-line pt-4 text-sm text-zinc-deep">
-        <Link href="/find/unknown" className="font-medium text-signal hover:text-signal-hover">
-          I don&apos;t know my model
+        <Link href="/find/unknown" className="inline-flex min-h-11 items-center font-medium text-signal hover:text-signal-hover">
+          I’m not sure what I have
         </Link>
       </div>
     </div>

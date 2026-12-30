@@ -127,7 +127,7 @@ async function customerSteps(session: Session): Promise<OnboardingStep[]> {
       key: 'contact',
       title: 'Add a contact number',
       description:
-        'A technician you hire needs a way to reach you. It stays hidden until you accept a quote — nobody browsing sees it.',
+        'A technician you hire needs a way to reach you. It stays hidden until you accept a quote, so nobody browsing sees it.',
       href: '/account',
       cta: 'Add your number',
       done: Boolean(user?.phone),
@@ -155,7 +155,7 @@ async function customerSteps(session: Session): Promise<OnboardingStep[]> {
       key: 'manual',
       title: 'Save the manual for your door',
       description:
-        'Find your model once and the manual stays on your account — useful the next time something needs a part number.',
+        'Find your model once and the manual stays on your account. It’s useful the next time something needs a part number.',
       href: '/manuals',
       cta: 'Search manuals',
       done: savedCount > 0,
@@ -188,6 +188,10 @@ async function technicianSteps(session: Session): Promise<OnboardingStep[]> {
   })
 
   const quoteCount = await prisma.quote.count({ where: { workerId: session.userId } })
+  // Postcodes now live with the business; older profiles may still carry their own.
+  const businessAreas = await prisma.businessServiceArea.count({
+    where: { profile: session.organizationId ? { organizationId: session.organizationId } : { userId: session.userId } },
+  })
 
   const verification = profile?.verificationStatus ?? VerificationStatus.UNVERIFIED
   const submitted =
@@ -219,7 +223,7 @@ async function technicianSteps(session: Session): Promise<OnboardingStep[]> {
         'Matching is by postcode. A job in a postcode you have not listed will not reach you, however close it is.',
       href: '/my-profile#areas',
       cta: 'Add postcodes',
-      done: (profile?._count.serviceAreas ?? 0) > 0,
+      done: businessAreas > 0 || (profile?._count.serviceAreas ?? 0) > 0,
     },
     await brandStep(session),
     {
@@ -236,7 +240,7 @@ async function technicianSteps(session: Session): Promise<OnboardingStep[]> {
       key: 'verification',
       title: 'Send your licence in for checking',
       description:
-        'A Doorlink admin matches the licence and ABN you supply to your account. Until one has, your profile says "not verified" — you can still quote and win work.',
+        'A Doorlink admin matches the licence and ABN you supply to your account. Until one has, your profile says "not verified". You can still quote and win work.',
       href: '/my-profile#verification',
       cta: submitted ? 'See status' : 'Submit details',
       done: verification === VerificationStatus.VERIFIED,
@@ -278,7 +282,7 @@ async function supplierSteps(session: Session): Promise<OnboardingStep[]> {
       key: 'listing',
       title: 'List your first part',
       description:
-        'Attach it to the model it fits and it turns up when somebody searches that model — not just when they search your shop.',
+        'Attach it to the model it fits and it turns up when somebody searches that model, not just when they search your shop.',
       href: '/my-listings/new',
       cta: 'Create a listing',
       done: listingCount > 0,
@@ -322,7 +326,7 @@ async function manufacturerSteps(session: Session): Promise<OnboardingStep[]> {
       title: 'Get linked to your catalogue entry',
       description: organization?.manufacturer
         ? `Linked to ${organization.manufacturer.name} in the Doorlink catalogue.`
-        : 'Registering does not make this account the owner of a catalogue manufacturer — an admin has to match the two, otherwise anyone could claim a brand. Until that happens you have read access to the catalogue like everyone else.',
+        : 'Registering does not make this account the owner of a catalogue manufacturer. An admin has to match the two, otherwise anyone could claim a brand. Until that happens you have read access to the catalogue like everyone else.',
       href: '/support',
       cta: 'Ask an admin',
       done: Boolean(organization?.manufacturer),

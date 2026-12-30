@@ -18,7 +18,7 @@ function VerificationBadge({ state }: { state: VerificationState }) {
     case VerificationState.REACHABLE:
       return <Badge tone="good">Link checked</Badge>
     case VerificationState.REDIRECTED:
-      return <Badge tone="good">Link checked — moved</Badge>
+      return <Badge tone="good">Link moved</Badge>
     case VerificationState.BROKEN:
       return <Badge tone="bad">Link broken</Badge>
     case VerificationState.RESTRICTED:
@@ -96,7 +96,7 @@ export function DocumentCard({
             href={access.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-9 items-center rounded border border-line px-3 text-sm font-medium text-graphite hover:border-signal hover:text-signal"
+            className="inline-flex h-11 items-center rounded border border-line px-3 text-sm font-medium text-graphite hover:border-signal hover:text-signal"
           >
             Open at {new URL(access.url).hostname}
             <span aria-hidden="true"> ↗</span>
@@ -107,25 +107,25 @@ export function DocumentCard({
             href={access.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-9 items-center rounded bg-signal px-3 text-sm font-medium text-paper hover:bg-signal-hover"
+            className="inline-flex h-11 items-center rounded bg-signal px-3 text-sm font-medium text-paper hover:bg-signal-hover"
           >
             Open document
           </a>
         )}
         {access.mode === 'restricted' && (
-          <span className="text-sm text-caution">Behind a login — recorded, not bypassed.</span>
+          <span className="text-sm text-caution">Needs the publisher’s login.</span>
         )}
         {access.mode === 'unavailable' && (
           <span className="text-sm text-zinc-deep">
             {access.reason === 'link-broken'
-              ? 'The link no longer resolves. Flagged for review.'
-              : 'No source recorded yet.'}
+              ? 'The publisher has moved it. We’re checking.'
+              : 'Not ready to open yet.'}
           </span>
         )}
 
         {doc.altSources.length > 0 && (
           <span className="text-micro text-zinc-deep">
-            {doc.altSources.length} other source{doc.altSources.length === 1 ? '' : 's'} on record
+            {doc.altSources.length} other cop{doc.altSources.length === 1 ? 'y' : 'ies'} listed
           </span>
         )}
 

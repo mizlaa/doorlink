@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { AnswerStatus, InspectionStatus } from '@prisma/client'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { canUpload } from '@/lib/storage'
@@ -19,6 +20,7 @@ import {
 import { compareInspections } from '@/lib/inspections/history'
 import { RbacError } from '@/lib/rbac'
 import { tradeSubscriptionAccess } from '@/lib/trade-subscription'
+import { NotForYou } from '@/components/business/NotForYou'
 import { TradeSubscriptionPaywall } from '@/components/subscription/TradeSubscriptionPaywall'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { Badge } from '@/components/ui/Badge'
@@ -37,7 +39,7 @@ export const metadata: Metadata = { title: 'Inspection' }
 
 export default async function InspectionPage({ params }: { params: Promise<{ id: string }> }) {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
 
   const tradeAccess = await tradeSubscriptionAccess(session)
   if (!tradeAccess.allowed) {
@@ -53,7 +55,7 @@ export default async function InspectionPage({ params }: { params: Promise<{ id:
     scope = requireInspectionScope(session, 'inspection:read')
   } catch (error) {
     if (error instanceof NoOrganizationError) redirect('/inspections')
-    if (error instanceof RbacError) redirect('/')
+    if (error instanceof RbacError) return <NotForYou session={session} title="Inspections are for installers" />
     throw error
   }
 

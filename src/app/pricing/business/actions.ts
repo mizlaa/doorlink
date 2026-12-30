@@ -7,6 +7,7 @@ import { readBusinessDetails } from '@/lib/business-details'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { prisma } from '@/lib/prisma'
 import { RbacError } from '@/lib/rbac'
+import { recheckAfterChange } from '@/lib/technician'
 import { isTradeSubscriptionRequiredError } from '@/lib/trade-subscription'
 import { businessKeyFor, requirePricingAccess } from '@/lib/pricing/business'
 
@@ -64,9 +65,11 @@ export async function saveBusinessDetailsAction(
         baseState: d.state,
         basePostcode: d.postcode,
       }
+      const profile = await prisma.technicianProfile.findUnique({ where: { userId: key.id } })
       await prisma.technicianProfile.upsert({
         where: { userId: key.id },
-        update: data,
+        // Changing the checked name or ABN here counts the same as on the profile page.
+        update: { ...data, ...(profile ? recheckAfterChange(profile, data) : {}) },
         create: { userId: key.id, ...data },
       })
     }

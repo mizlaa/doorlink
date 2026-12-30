@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { listConversations } from '@/lib/messaging'
 import { NotConnected } from '@/components/ui/NotConnected'
@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: 'Messages' }
 
 export default async function MessagesPage() {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
 
   let conversations
   try {

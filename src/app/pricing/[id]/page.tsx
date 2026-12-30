@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { businessKeyFor, pricingSession, ruleOwnerWhere } from '@/lib/pricing/business'
+import { Card, PageHeader } from '@/components/business/ui'
 import { PricingRuleForm } from '../PricingRuleForm'
 
 // Per-account data: always rendered for the signed-in visitor, never cached.
@@ -24,32 +25,34 @@ export default async function EditPricePage({ params }: { params: Promise<{ id: 
   if (!rule) notFound()
 
   return (
-    <section className="max-w-2xl rounded-lg border border-line bg-rail p-5 shadow-panel">
-      <h2 className="mb-4 text-sm font-medium text-graphite">Edit price</h2>
-      <PricingRuleForm
-        initial={{
-          id: rule.id,
-          product: rule.product,
-          productStyle: rule.productStyle ?? '',
-          productBrand: rule.productBrand ?? '',
-          productModel: rule.productModel ?? '',
-          material: rule.material ?? '',
-          priceType: rule.priceType,
-          motorIncluded: rule.motorIncluded,
-          motorBrand: rule.motorBrand ?? '',
-          motorAddOn: dollars(rule.motorAddOnCents),
-          installation: rule.installation,
-          installPrice: dollars(rule.installPriceCents),
-          minWidthMm: String(rule.minWidthMm),
-          maxWidthMm: String(rule.maxWidthMm),
-          minHeightMm: String(rule.minHeightMm),
-          maxHeightMm: String(rule.maxHeightMm),
-          price: dollars(rule.priceCents),
-          gst: rule.gst,
-          note: rule.note ?? '',
-          active: rule.active,
-        }}
-      />
-    </section>
+    <div className="mx-auto max-w-2xl">
+      <PageHeader title="Edit price" back={{ href: '/pricing', label: 'Prices' }} />
+      <Card>
+        <PricingRuleForm
+          initial={{
+            id: rule.id,
+            product: rule.product,
+            productStyle: rule.productStyle ?? '',
+            productBrand: rule.productBrand ?? '',
+            productModel: rule.productModel ?? '',
+            material: rule.material ?? '',
+            priceType: rule.priceType,
+            motorIncluded: rule.motorIncluded,
+            motorBrand: rule.motorBrand ?? '',
+            motorAddOn: dollars(rule.motorAddOnCents),
+            installation: rule.installation,
+            installPrice: dollars(rule.installPriceCents),
+            minWidthMm: String(rule.minWidthMm),
+            maxWidthMm: String(rule.maxWidthMm),
+            minHeightMm: String(rule.minHeightMm),
+            maxHeightMm: String(rule.maxHeightMm),
+            price: dollars(rule.priceCents),
+            gst: rule.gst,
+            note: rule.note ?? '',
+            active: rule.active,
+          }}
+        />
+      </Card>
+    </div>
   )
 }

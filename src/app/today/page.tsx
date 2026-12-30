@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import { businessContexts } from '@/lib/business/access'
+import { businessContexts, roleAtLeast } from '@/lib/business/access'
 import { formatAddress } from '@/lib/business/crm'
 import { APPOINTMENT_INCLUDE, type AppointmentWithRelations } from '@/lib/appointments'
 import { isLive, KIND_LABELS, STATUS_LABELS } from '@/lib/appointments/rules'
@@ -11,7 +11,8 @@ import { mediaUploadsAvailable } from '@/lib/media'
 import { prisma } from '@/lib/prisma'
 import { dayRange, formatInZone, formatTimeRange, localDateString } from '@/lib/timezone'
 import { DesignSummary } from '@/components/designer/DesignSummary'
-import { Card, Empty, Pill, SectionTitle } from '@/components/business/ui'
+import { NotForYou } from '@/components/business/NotForYou'
+import { Card, Empty, Pill, SecondaryLink, SectionTitle } from '@/components/business/ui'
 import { VisitProgress } from '@/app/business/calendar/VisitForms'
 
 export const dynamic = 'force-dynamic'
@@ -27,10 +28,9 @@ export default async function TodayPage() {
   const contexts = await businessContexts(session)
   if (contexts.length === 0) {
     return (
-      <div className="mx-auto max-w-prose px-4 py-16">
-        <h1 className="text-xl font-semibold text-graphite">Today is for technicians</h1>
-        <p className="mt-2 text-sm text-graphite-soft">When a business adds you to its team, the visits it books for you appear here.</p>
-      </div>
+      <NotForYou session={session} title="Today is for technicians">
+        When a business adds you to its team, the visits it books for you show here.
+      </NotForYou>
     )
   }
 
@@ -43,12 +43,34 @@ export default async function TodayPage() {
     if (!range) continue
     const [todays, later] = await Promise.all([
       prisma.appointment.findMany({
-        where: { businessId: context.businessId, technicianId: session.userId, startsAt: { lt: range.end }, endsAt: { gt: range.start }, status: { not: 'CANCELLED' } },
-        include: { ...APPOINTMENT_INCLUDE, job: { select: { id: true, reference: true, title: true, status: true, design: { select: { spec: true } } } } },
+        where: {
+          businessId: context.businessId,
+          technicianId: session.userId,
+          startsAt: { lt: range.end },
+          endsAt: { gt: range.start },
+          status: { not: 'CANCELLED' },
+        },
+        include: {
+          ...APPOINTMENT_INCLUDE,
+          job: {
+            select: {
+              id: true,
+              reference: true,
+              title: true,
+              status: true,
+              design: { select: { spec: true } },
+            },
+          },
+        },
         orderBy: { startsAt: 'asc' },
       }),
       prisma.appointment.findMany({
-        where: { businessId: context.businessId, technicianId: session.userId, startsAt: { gte: range.end }, status: 'BOOKED' },
+        where: {
+          businessId: context.businessId,
+          technicianId: session.userId,
+          startsAt: { gte: range.end },
+          status: 'BOOKED',
+        },
         include: APPOINTMENT_INCLUDE,
         orderBy: { startsAt: 'asc' },
         take: 5,
@@ -64,15 +86,18 @@ export default async function TodayPage() {
   const rest = visits.filter((v) => v.id !== next?.id)
   const done = visits.filter((v) => v.status === 'COMPLETED').length
   const tz = contexts[0].timezone
+  const manages = contexts.some((c) => roleAtLeast(c.role, 'MANAGER'))
 
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-6 sm:py-10">
       <header className="mb-5">
-        <p className="text-sm font-medium text-zinc-deep">{formatInZone(new Date(), tz, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-        <h1 className="text-2xl font-semibold tracking-tight text-graphite">Today</h1>
-        <p className="mt-1 text-sm text-graphite-soft">
-          {visits.length === 0 ? 'No visits booked for you today.' : `${visits.length} visit${visits.length === 1 ? '' : 's'}${done ? `, ${done} done` : ''}.`}
+        <p className="text-sm font-medium text-zinc-deep">
+          {formatInZone(new Date(), tz, { weekday: 'long', day: 'numeric', month: 'long' })}
         </p>
+        <h1 className="text-2xl font-semibold tracking-tight text-graphite">Today</h1>
+        {visits.length > 0 && (
+          <p className="mt-1 text-sm text-graphite-soft">{`${visits.length} visit${visits.length === 1 ? '' : 's'}${done ? `, ${done} done` : ''}.`}</p>
+        )}
       </header>
 
       {next ? (
@@ -81,7 +106,9 @@ export default async function TodayPage() {
             {next.status === 'BOOKED' ? 'Next job' : STATUS_LABELS[next.status]}
           </h2>
           <div className="rounded-xl border-2 border-signal bg-rail p-4 shadow-panel sm:p-5">
-            <p className="text-2xl font-semibold tabular-nums text-graphite">{formatTimeRange(next.startsAt, next.endsAt, next.timezone)}</p>
+            <p className="text-2xl font-semibold tabular-nums text-graphite">
+              {formatTimeRange(next.startsAt, next.endsAt, next.timezone)}
+            </p>
             <p className="mt-1 text-base font-medium text-graphite">{next.title}</p>
             <p className="text-sm text-zinc-deep">{KIND_LABELS[next.kind]}</p>
 
@@ -92,7 +119,14 @@ export default async function TodayPage() {
                 rel="noreferrer"
                 className="mt-4 flex items-start gap-3 rounded-lg border border-line bg-rail px-3.5 py-3 text-graphite hover:border-signal"
               >
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" className="mt-0.5 shrink-0 text-signal" aria-hidden="true">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  className="mt-0.5 shrink-0 text-signal"
+                  aria-hidden="true"
+                >
                   <path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7Zm0 9.6a2.6 2.6 0 1 1 0-5.2 2.6 2.6 0 0 1 0 5.2Z" />
                 </svg>
                 <span className="min-w-0">
@@ -131,10 +165,18 @@ export default async function TodayPage() {
             ) : null}
 
             <div className="mt-4">
-              <VisitProgress id={next.id} status={next.status} photosAvailable={mediaUploadsAvailable()} hasJob={!!next.job} />
+              <VisitProgress
+                id={next.id}
+                status={next.status}
+                photosAvailable={mediaUploadsAvailable()}
+                hasJob={!!next.job}
+              />
             </div>
             {next.job && (
-              <Link href={`/jobs/${next.job.id}`} className="mt-3 inline-block text-sm font-medium text-signal hover:text-signal-hover">
+              <Link
+                href={`/jobs/${next.job.id}`}
+                className="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-signal hover:text-signal-hover"
+              >
                 Open job {next.job.reference}
               </Link>
             )}
@@ -157,17 +199,42 @@ export default async function TodayPage() {
                 <Card className="!p-3.5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-semibold tabular-nums text-graphite">{formatTimeRange(visit.startsAt, visit.endsAt, visit.timezone)}</p>
+                      <p className="font-semibold tabular-nums text-graphite">
+                        {formatTimeRange(visit.startsAt, visit.endsAt, visit.timezone)}
+                      </p>
                       <p className="truncate text-sm text-graphite">{visit.title}</p>
-                      {visit.property && <p className="truncate text-micro text-zinc-deep">{formatAddress(visit.property)}</p>}
+                      {visit.property && (
+                        <p className="truncate text-micro text-zinc-deep">{formatAddress(visit.property)}</p>
+                      )}
                     </div>
-                    <Pill tone={visit.status === 'COMPLETED' ? 'green' : visit.status === 'NO_SHOW' ? 'red' : 'blue'}>{STATUS_LABELS[visit.status]}</Pill>
+                    <Pill
+                      tone={
+                        visit.status === 'COMPLETED' ? 'green' : visit.status === 'NO_SHOW' ? 'red' : 'blue'
+                      }
+                    >
+                      {STATUS_LABELS[visit.status]}
+                    </Pill>
                   </div>
                 </Card>
               </li>
             ))}
           </ul>
         </section>
+      )}
+
+      {visits.length === 0 && (
+        <div className="mb-8">
+          <Empty
+            title="Nothing on today"
+            action={
+              manages ? <SecondaryLink href="/business/calendar">Open the calendar</SecondaryLink> : undefined
+            }
+          >
+            {manages
+              ? 'Visits you assign to yourself show here.'
+              : 'New visits show here as soon as they’re booked for you.'}
+          </Empty>
+        </div>
       )}
 
       {upcoming.length > 0 && (
@@ -178,11 +245,21 @@ export default async function TodayPage() {
               <li key={visit.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <span className="min-w-0">
                   <span className="block truncate font-medium text-graphite">{visit.title}</span>
-                  <span className="block truncate text-micro text-zinc-deep">{visit.property ? `${visit.property.suburb} ${visit.property.postcode}` : KIND_LABELS[visit.kind]}</span>
+                  <span className="block truncate text-micro text-zinc-deep">
+                    {visit.property
+                      ? `${visit.property.suburb} ${visit.property.postcode}`
+                      : KIND_LABELS[visit.kind]}
+                  </span>
                 </span>
                 <span className="shrink-0 text-right text-graphite-soft">
-                  {formatInZone(visit.startsAt, visit.timezone, { weekday: 'short', day: 'numeric', month: 'short' })}
-                  <span className="block text-micro">{formatInZone(visit.startsAt, visit.timezone, { hour: 'numeric', minute: '2-digit' })}</span>
+                  {formatInZone(visit.startsAt, visit.timezone, {
+                    weekday: 'short',
+                    day: 'numeric',
+                    month: 'short',
+                  })}
+                  <span className="block text-micro">
+                    {formatInZone(visit.startsAt, visit.timezone, { hour: 'numeric', minute: '2-digit' })}
+                  </span>
                 </span>
               </li>
             ))}

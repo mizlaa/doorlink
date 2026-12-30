@@ -12,8 +12,8 @@ export function CartItemControls({ itemId, quantity }: { itemId: string; quantit
   const [removeState, removeAction, removePending] = useActionState(removeCartItemAction, initialState)
 
   return (
-    <div className="flex flex-col items-end gap-1">
-      <div className="flex items-center gap-2">
+    <div className="flex flex-col gap-1 sm:items-end">
+      <div className="flex flex-wrap items-center gap-2">
         <form action={updateAction} className="flex items-center gap-2">
           <input type="hidden" name="itemId" value={itemId} />
           <Input
@@ -22,22 +22,22 @@ export function CartItemControls({ itemId, quantity }: { itemId: string; quantit
             min={1}
             max={99}
             defaultValue={quantity}
-            className="h-9 w-16 text-center"
+            className="w-16 text-center"
             aria-label="Quantity"
           />
-          <Button type="submit" size="sm" variant="secondary" disabled={updatePending}>
+          <Button type="submit" variant="secondary" disabled={updatePending}>
             Update
           </Button>
         </form>
         <form action={removeAction}>
           <input type="hidden" name="itemId" value={itemId} />
-          <Button type="submit" size="sm" variant="secondary" disabled={removePending}>
+          <Button type="submit" variant="secondary" disabled={removePending}>
             Remove
           </Button>
         </form>
       </div>
       {(updateState.error || removeState.error) && (
-        <p className="text-micro text-bad">{updateState.error || removeState.error}</p>
+        <p className="text-sm text-bad">{updateState.error || removeState.error}</p>
       )}
     </div>
   )

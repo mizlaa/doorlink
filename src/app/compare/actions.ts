@@ -6,7 +6,7 @@ import { NotificationType, Prisma } from '@prisma/client'
 import { getSession } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { makeReference } from '@/lib/reference'
-import { requirePermission } from '@/lib/rbac'
+import { can } from '@/lib/rbac'
 import { businessCard, decodeBusinessKey } from '@/lib/pricing/business'
 import { businessIsEligible } from '@/lib/business/profile'
 import { notifyBusiness } from '@/lib/pricing/notify'
@@ -21,7 +21,9 @@ export type CustomQuoteState = { error?: string; ok?: boolean }
  * asked, and only once.
  */
 export async function requestCustomQuoteAction(_prev: CustomQuoteState, formData: FormData): Promise<CustomQuoteState> {
-  const session = requirePermission(await getSession(), 'quote:request')
+  const session = await getSession()
+  if (!session) return { error: 'You’ve been signed out. Sign in again to send this.' }
+  if (!can(session.role, 'quote:request')) return { error: 'Your account can’t ask for quotes.' }
   const limited = await limitFor('publicForm', session.userId)
   if (!limited.ok) return { error: tooManyMessage(limited) }
   const reference = String(formData.get('comparison') ?? '')

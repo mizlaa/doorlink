@@ -6,6 +6,7 @@ import { bookQuoteAction, type BookingState } from './actions'
 import { BOOKING_TIMINGS } from '@/lib/pricing/booking'
 import { AU_STATES } from '@/lib/australia'
 import { Button } from '@/components/ui/Button'
+import { AcceptTerms } from '@/components/legal/AcceptTerms'
 import { Field, Input, Select, Textarea } from '@/components/ui/Field'
 import { cn } from '@/lib/utils'
 
@@ -134,6 +135,8 @@ export function BookingForm({
         />
       </Field>
 
+      <AcceptTerms context="booking" />
+
       {state.error && (
         <p role="alert" className="rounded-md border border-bad/30 bg-bad/10 px-3 py-2 text-sm text-bad">
           {state.error}
@@ -144,7 +147,7 @@ export function BookingForm({
         {isPending ? 'Booking…' : `Book with ${businessName}`}
       </Button>
       <p className="text-center text-micro text-zinc-deep">
-        {businessName} confirms a date with you. Nothing is charged through Doorlink.
+        {businessName} confirms a date with you. You don’t pay anything yet.
       </p>
     </form>
   )

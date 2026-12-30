@@ -149,6 +149,16 @@ export function submissionFileKey(submissionId: string, mime: AcceptedMime): str
 }
 
 /**
+ * Where a browser puts a manual it sends straight to storage. Chosen
+ * before a submission exists, so it is named at random, not after a record.
+ */
+export function directUploadKey(filename: string): string | null {
+  const extension = extensionOf(filename)
+  if (!ACCEPTED_EXTENSIONS.includes(`.${extension}`)) return null
+  return `manual-submissions/direct-${crypto.randomUUID().replace(/-/g, '')}.${extension}`
+}
+
+/**
  * A submitted file name, made safe to show in a page or a filename.
  *
  * Strips directory separators and control characters so a name like

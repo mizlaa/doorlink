@@ -248,7 +248,7 @@ export function SpringCalculator({
         {
           field: 'form',
           message:
-            'Those measurements do not produce a usable result. Check the values and try again — a zero or a mistyped unit is the usual cause.',
+            'Those measurements do not produce a usable result. Check for a zero or the wrong unit, then try again.',
         },
       ])
       return
@@ -342,7 +342,7 @@ export function SpringCalculator({
               type="button"
               onClick={() => switchSystem(option)}
               aria-pressed={system === option}
-              className={`min-h-[40px] px-3 text-sm ${
+              className={`min-h-11 px-3 text-sm ${
                 system === option ? 'bg-signal text-paper' : 'text-graphite-soft'
               }`}
             >
@@ -504,7 +504,7 @@ export function SpringCalculator({
                 error={errorFor('wireDiameter')}
               />
               <MeasurementField id="insideDiameter" label="Inside diameter" unit={l} value={insideDiameter} onChange={setInsideDiameter} guideId="insideDiameter" error={errorFor('insideDiameter')} system={system} />
-              <MeasurementField id="bodyLength" label="Spring body length" unit={l} value={bodyLength} onChange={setBodyLength} guideId="bodyLength" hint="The coiled body only — not the cones." error={errorFor('bodyLength')} system={system} />
+              <MeasurementField id="bodyLength" label="Spring body length" unit={l} value={bodyLength} onChange={setBodyLength} guideId="bodyLength" hint="The coiled body only, not the cones." error={errorFor('bodyLength')} system={system} />
               <SpringCountField value={springCount} onChange={setSpringCount} error={errorFor('springCount')} />
               <Advanced>
                 <MeasurementField id="doorWeight" label="Door weight (optional)" unit={w} value={doorWeight} onChange={setDoorWeight} guideId="doorWeight" hint="Add this to compare the spring against what the door needs." system={system} />
@@ -800,7 +800,7 @@ function SafetyNoticeToggle() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
-        className="min-h-[40px] text-sm text-graphite-soft underline underline-offset-2"
+        className="min-h-11 text-sm text-graphite-soft underline underline-offset-2"
       >
         Safety notice
       </button>

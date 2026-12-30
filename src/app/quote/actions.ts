@@ -75,7 +75,7 @@ export async function compareQuotesAction(_prev: CompareState, formData: FormDat
       accessories,
     })
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t get prices just now. Please try again in a few minutes.' }
     throw error
   }
   redirect(`/compare/${reference}`)

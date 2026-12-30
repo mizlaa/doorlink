@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { can } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
 import { formatMoney } from '@/lib/money'
@@ -26,7 +27,7 @@ async function window(days: number) {
 
 export default async function AdminAiPage() {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
   if (!can(session.role, 'admin:settings')) redirect('/admin')
 
   const [settings, today, week, month, unpriced, topUsers, recent] = await Promise.all([
@@ -63,7 +64,7 @@ export default async function AdminAiPage() {
   return (
     <div className="flex flex-col gap-10">
       <section>
-        <h2 className="text-lg font-semibold text-graphite">AI generation</h2>
+        <h1 className="text-2xl font-semibold tracking-tight text-graphite">AI generation</h1>
         <p className="mt-1 max-w-prose text-sm text-graphite-soft">
           Free for customers; Doorlink pays the image provider ({AI_MODEL}). Identical designs are served from the
           cache at no cost. {aiImagesAvailable() ? 'The provider is connected.' : 'No provider key is set (OPENAI_API_KEY), so generation is off.'}

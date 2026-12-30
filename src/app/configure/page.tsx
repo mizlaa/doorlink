@@ -5,6 +5,7 @@ import { DESIGNER_START_SPEC, parseSpec, PRODUCT_TYPES, specForType, type Produc
 import { aiImagesAvailable } from '@/lib/ai/design-image'
 import { LOCATION_COOKIE, parseLocationCookie, readLocation } from '@/lib/location'
 import { loadMotorCandidates } from '@/lib/motors/catalogue'
+import { loadOpeners } from '@/lib/configurator/openers'
 import { Designer } from './Designer'
 
 export const metadata: Metadata = {
@@ -20,6 +21,9 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
 }
+
+// The photo preview waits up to 90 seconds for the picture; actions share their page's limit.
+export const maxDuration = 120
 
 type PageProps = { searchParams: Promise<{ spec?: string; product?: string; postcode?: string; suburb?: string }> }
 
@@ -47,13 +51,14 @@ export default async function ConfigurePage({ searchParams }: PageProps) {
     (params.postcode ? readLocation({ postcode: params.postcode, suburb: params.suburb }) : null) ??
     parseLocationCookie(store.get(LOCATION_COOKIE)?.value)
 
-  const motors = await loadMotorCandidates()
+  const [motors, openers] = await Promise.all([loadMotorCandidates(), loadOpeners()])
 
   return (
     <Designer
       signedIn={Boolean(session)}
       role={session?.role ?? null}
       motors={motors}
+      openers={openers}
       initialSpec={initialSpec}
       initialLocation={initialLocation}
       previewAvailable={aiImagesAvailable()}

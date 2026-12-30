@@ -12,7 +12,7 @@
   --rc-led: #5d6c80;
 
   position: relative;
-  padding: 14px 16px 12px;
+  padding: 14px 16px 4px;
   border-radius: 20px;
   border: 1px solid rgba(255, 255, 255, 0.09);
   background: linear-gradient(180deg, #223349 0%, #17263a 46%, #111d2d 100%);
@@ -202,15 +202,15 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  margin-top: 8px;
-  padding-top: 6px;
+  margin-top: 6px;
   border-top: 1px solid var(--rc-line);
   color: var(--rc-muted);
   font-size: 0.75rem;
 }
 
 .rc .rc-link {
-  padding: 8px 0;
+  min-height: 44px;
+  padding: 0;
   border: 0;
   background: none;
   font-weight: 600;
@@ -221,7 +221,7 @@
 .rc-settings {
   display: none;
   gap: 4px 28px;
-  padding-top: 4px;
+  padding: 4px 0 8px;
 }
 
 .rc-settings[data-open] {
@@ -246,8 +246,8 @@
 }
 
 .rc .rc-chip {
-  min-height: 36px;
-  padding: 0 12px;
+  min-height: 44px;
+  padding: 0 14px;
   border-radius: 99px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   background: rgba(255, 255, 255, 0.05);
@@ -269,6 +269,13 @@
   border-radius: 99px;
   background: #55657a;
   transition: background 0.16s;
+}
+
+/* A full-size tap area around the switch. */
+.rc .rc-switch::before {
+  content: '';
+  position: absolute;
+  inset: -7px 0;
 }
 
 .rc-switch span {
@@ -313,7 +320,6 @@
   }
 }
 
-/* Room for everything: no need to hide the settings. */
 @media (min-width: 1024px) {
   .rc-main {
     gap: 28px;
@@ -328,11 +334,7 @@
   .rc-keys {
     gap: 16px;
   }
-  .rc-more {
-    display: none;
-  }
   .rc-settings {
-    display: grid;
     grid-template-columns: 1fr 1fr;
   }
   .rc-fine {

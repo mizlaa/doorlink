@@ -17,7 +17,13 @@ export function CustomReplyForm({ quoteId }: { quoteId: string }) {
       {declining ? (
         <>
           <input type="hidden" name="decision" value="decline" />
-          <Textarea name="reason" maxLength={300} className="min-h-16" placeholder="Reason (optional, shown to the customer)" aria-label="Reason" />
+          <Textarea
+            name="reason"
+            maxLength={300}
+            className="min-h-16"
+            placeholder="Reason (optional, shown to the customer)"
+            aria-label="Reason"
+          />
         </>
       ) : (
         <div className="grid gap-2 sm:grid-cols-[8rem_8rem_1fr_1fr]">
@@ -34,7 +40,13 @@ export function CustomReplyForm({ quoteId }: { quoteId: string }) {
             <option value="INCLUDED">Installation included</option>
             <option value="NOT_INCLUDED">Supply only</option>
           </Select>
-          <Textarea name="note" maxLength={500} className="min-h-16 sm:col-span-4" placeholder="What’s included (optional)" aria-label="Note" />
+          <Textarea
+            name="note"
+            maxLength={500}
+            className="min-h-16 sm:col-span-4"
+            placeholder="What’s included (optional)"
+            aria-label="Note"
+          />
         </div>
       )}
       {state.error && <p className="text-sm text-bad">{state.error}</p>}

@@ -1,16 +1,15 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { getPendingMfaSession } from '@/lib/auth'
+import { safeNextPath } from '@/lib/safe-next'
 import { VerifyForm } from '../security/SecurityForms'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Enter your code', robots: { index: false } }
 
-const safeNext = (value: string | undefined) => (value && value.startsWith('/') && !value.startsWith('//') ? value : '/')
-
 /** The second step at sign-in. */
 export default async function MfaPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
-  const next = safeNext((await searchParams).next)
+  const next = safeNextPath((await searchParams).next)
   const pending = await getPendingMfaSession()
   if (!pending) redirect(next)
   return (

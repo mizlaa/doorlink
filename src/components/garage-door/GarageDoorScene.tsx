@@ -33,9 +33,8 @@ export function GarageDoorScene({ progress, isDragging, dragHandlers, poweredBy 
   return (
     <div
       className={`garage-door-scene ${isDragging ? 'is-dragging' : ''}`}
-      {...dragHandlers}
       role="group"
-      aria-label="Interactive automated garage door"
+      aria-label="Garage door preview"
     >
       <div className="garage-door-stage">
         {/* eslint-disable-next-line @next/next/no-img-element -- a fixed, pre-sized plate; the overlay is registered to its exact pixels */}
@@ -51,13 +50,12 @@ export function GarageDoorScene({ progress, isDragging, dragHandlers, poweredBy 
           decoding="async"
           fetchPriority="high"
         />
-        <div className="garage-door-opening">
+        <div className="garage-door-opening" {...dragHandlers}>
           <div className="garage-door-interior" aria-hidden="true" />
           {poweredBy && <AutomatedDoorsIntro progress={progress} name={poweredBy} />}
           <GarageDoorPanels progress={progress} />
         </div>
       </div>
-      <div className="garage-door-fade" aria-hidden="true" />
     </div>
   )
 }

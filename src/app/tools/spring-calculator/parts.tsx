@@ -37,7 +37,7 @@ export function ChoiceCard({
         'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-signal',
         selected
           ? 'border-signal bg-signal-tint'
-          : 'border-line bg-paper hover:border-signal hover:bg-signal-tint'
+          : 'border-edge/50 bg-rail hover:border-signal hover:bg-signal-tint'
       )}
     >
       <span className="text-sm font-medium text-graphite">{title}</span>
@@ -104,7 +104,7 @@ export function MeasurementField({
             type="button"
             onClick={() => setOpen((previous) => !previous)}
             aria-expanded={open}
-            className="min-h-[36px] text-sm text-signal underline underline-offset-2"
+            className="min-h-11 text-sm text-signal underline underline-offset-2"
           >
             How do I measure this?
           </button>

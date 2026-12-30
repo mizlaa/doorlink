@@ -194,7 +194,8 @@ async function searchProducts(q: string): Promise<SearchGroup> {
     hits: rows.map((model) => ({
       kind: 'product' as const,
       id: model.id,
-      title: `${model.modelCode} — ${model.name}`,
+      // Most names already start with the code.
+      title: model.name.includes(model.modelCode) ? model.name : `${model.modelCode} · ${model.name}`,
       subtitle: [model.manufacturer?.name, model.category?.name].filter(Boolean).join(' · ') || null,
       href: `/model/${model.id}`,
       tag:

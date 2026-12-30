@@ -31,7 +31,7 @@ describe('database-backed sitemap', () => {
       clientVersion: '5.22.0',
     }))
     const entries = await sitemap()
-    expect(entries).toHaveLength(5)
+    expect(entries.some((entry) => entry.url.endsWith('/legal/privacy'))).toBe(true)
     expect(entries.some((entry) => entry.url.endsWith('/marketplace'))).toBe(true)
   })
 

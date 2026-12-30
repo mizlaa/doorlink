@@ -34,7 +34,6 @@ export function DecisionForm({ profileId }: { profileId: string }) {
             <Button
               key={d}
               type="button"
-              size="sm"
               variant={d === 'VERIFIED' ? 'primary' : 'secondary'}
               onClick={() => setDecision(d)}
             >
@@ -82,12 +81,11 @@ export function DecisionForm({ profileId }: { profileId: string }) {
       )}
 
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="sm" disabled={isPending}>
+        <Button type="submit" disabled={isPending}>
           {isPending ? 'Saving…' : 'Confirm'}
         </Button>
         <Button
           type="button"
-          size="sm"
           variant="secondary"
           onClick={() => setDecision(null)}
           disabled={isPending}

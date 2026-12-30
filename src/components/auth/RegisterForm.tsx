@@ -7,6 +7,7 @@ import type { RegisterState } from '@/lib/auth-state'
 import { AU_STATES } from '@/lib/australia'
 import { Field, Input, Select } from '@/components/ui/Field'
 import { Button } from '@/components/ui/Button'
+import { AcceptTerms } from '@/components/legal/AcceptTerms'
 import { cn } from '@/lib/utils'
 
 const ROLE_OPTIONS = [
@@ -21,9 +22,12 @@ const initialState: RegisterState = {}
 export function RegisterForm({
   mode,
   initialRole = 'CUSTOMER',
+  next,
 }: {
   mode: 'dev' | 'supabase'
   initialRole?: string
+  /** The page to go back to once the account exists. */
+  next?: string
 }) {
   const [state, formAction, isPending] = useActionState(registerAction, initialState)
   const [role, setRole] = useState(initialRole)
@@ -34,6 +38,7 @@ export function RegisterForm({
 
   return (
     <form action={formAction} onSubmit={keepValuesOnSubmit(formAction)} className="flex flex-col gap-5">
+      {next && <input type="hidden" name="next" value={next} />}
       <fieldset>
         <legend className="mb-2 text-sm font-medium text-graphite">I’m a…</legend>
         <div className="grid grid-cols-2 gap-2">
@@ -156,6 +161,8 @@ export function RegisterForm({
           <Input id="organizationName" name="organizationName" required />
         </Field>
       )}
+
+      <AcceptTerms context="sign-up" role={role} />
 
       {state.error && (
         <p role="alert" className="rounded-md border border-bad/30 bg-bad/10 px-3 py-2 text-sm text-bad">

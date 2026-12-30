@@ -4,8 +4,8 @@ import { revalidatePath } from 'next/cache'
 import { ReportStatus } from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
-import { getSession } from '@/lib/auth'
-import { requirePermission, RbacError } from '@/lib/rbac'
+import { requireAdmin } from '@/lib/admin-access'
+import { RbacError } from '@/lib/rbac'
 import { isDatabaseUnreachable, isRecordNotFound } from '@/lib/db-errors'
 
 export type ReportActionState = { error?: string; ok?: boolean }
@@ -21,7 +21,7 @@ export async function decideReportAction(
 ): Promise<ReportActionState> {
   let actorId: string
   try {
-    actorId = requirePermission(await getSession(), 'admin:settings').userId
+    actorId = (await requireAdmin()).userId
   } catch (error) {
     if (error instanceof RbacError) return { error: error.message }
     throw error

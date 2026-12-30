@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { ReportStatus } from '@prisma/client'
 import { getSession } from '@/lib/auth'
+import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { can } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
@@ -31,7 +32,7 @@ const STATUS_LABELS = {
 
 export default async function AdminReportsPage() {
   const session = await getSession()
-  if (!session) redirect('/sign-in')
+  if (!session) return redirectToSignIn()
   if (!can(session.role, 'admin:settings')) redirect('/admin')
 
   let open
@@ -67,7 +68,7 @@ export default async function AdminReportsPage() {
   return (
     <div className="flex flex-col gap-10">
       <section>
-        <h2 className="text-lg font-semibold text-graphite">Open reports ({open.length})</h2>
+        <h1 className="text-2xl font-semibold tracking-tight text-graphite">Open reports ({open.length})</h1>
         <p className="mt-1 max-w-prose text-sm text-graphite-soft">
           Things people have flagged: a listing, a message, a review, an account. Nothing in Doorlink files a
           report automatically; every one of these was written by a person.
@@ -79,7 +80,7 @@ export default async function AdminReportsPage() {
           ) : (
             <ul className="flex flex-col gap-3">
               {open.map((report) => (
-                <li key={report.id} className="rounded-md border border-line bg-rail p-5">
+                <li key={report.id} className="rounded-lg border border-line bg-rail p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="font-medium text-graphite">{report.reason}</p>
@@ -115,14 +116,14 @@ export default async function AdminReportsPage() {
                             maxLength={500}
                             placeholder="Reason (shown to the author)"
                             aria-label="Reason"
-                            className="h-9 min-w-56 flex-1 rounded-md border border-line bg-rail px-2"
+                            className="h-11 min-w-56 flex-1 rounded border border-edge/70 bg-rail px-3 text-base sm:text-sm"
                           />
                           {review.status === 'PUBLISHED' ? (
-                            <button name="status" value="HIDDEN" className="h-9 rounded-md border border-bad/40 px-3 font-semibold text-bad">
+                            <button name="status" value="HIDDEN" className="h-11 rounded border border-bad/40 px-3 font-semibold text-bad">
                               Hide review
                             </button>
                           ) : (
-                            <button name="status" value="PUBLISHED" className="h-9 rounded-md border border-line px-3 font-semibold text-graphite">
+                            <button name="status" value="PUBLISHED" className="h-11 rounded border border-line px-3 font-semibold text-graphite">
                               Restore review
                             </button>
                           )}
@@ -154,7 +155,7 @@ export default async function AdminReportsPage() {
               {closed.map((report) => (
                 <li
                   key={report.id}
-                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-md border border-line bg-rail px-4 py-3 text-sm"
+                  className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 rounded-lg border border-line bg-rail px-4 py-3 text-sm"
                 >
                   <span className="min-w-0">
                     <span className="text-graphite">{report.reason}</span>

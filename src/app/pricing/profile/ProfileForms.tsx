@@ -1,6 +1,7 @@
 'use client'
 
-import { useActionState, useState } from 'react'
+import { useActionState, useEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { keepValuesOnSubmit } from '@/lib/keep-form-values'
 import {
   addPortfolioAction,
@@ -14,6 +15,7 @@ import { ACCESSORIES } from '@/lib/pricing/accessories'
 import { PRICED_PRODUCTS } from '@/lib/pricing/products'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select, Textarea } from '@/components/ui/Field'
+import { PhotoPicker } from '@/components/uploads/PhotoPicker'
 
 const initialState: ProfileFormState = {}
 
@@ -29,7 +31,7 @@ function Status({ state, saved = 'Saved.' }: { state: ProfileFormState; saved?: 
 }
 
 const chip =
-  'cursor-pointer rounded-full border border-line bg-rail px-3.5 py-1.5 text-sm text-graphite has-[:checked]:border-signal has-[:checked]:bg-signal has-[:checked]:text-paper has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal'
+  'inline-flex min-h-11 cursor-pointer items-center rounded-full border border-edge/60 bg-rail px-4 text-sm text-graphite has-[:checked]:border-signal has-[:checked]:bg-signal has-[:checked]:text-paper has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal'
 
 export function ProfileForm({
   initial,
@@ -56,12 +58,32 @@ export function ProfileForm({
             <span className="text-micro text-zinc-deep">Logo</span>
           )}
         </div>
-        <Field label="Logo" htmlFor="logo" hint="JPEG, PNG or WebP, under 8 MB.">
-          <Input id="logo" name="logo" type="file" accept="image/jpeg,image/png,image/webp" />
-        </Field>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm">
+            <Link
+              href="/business/settings"
+              className="inline-flex min-h-11 items-center font-medium text-signal hover:text-signal-hover"
+            >
+              {logoUrl ? 'Change your logo' : 'Add your logo'}
+            </Link>
+            <span className="block text-micro text-zinc-deep">
+              One logo for your profile, calendar and invoices.
+            </span>
+          </p>
+        </div>
       </div>
-      <Field label="About your business" htmlFor="description" hint="What you do, how long you’ve done it, what you’re good at.">
-        <Textarea id="description" name="description" maxLength={1500} defaultValue={initial.description} className="min-h-28" />
+      <Field
+        label="About your business"
+        htmlFor="description"
+        hint="What you do, how long you’ve done it, what you’re good at."
+      >
+        <Textarea
+          id="description"
+          name="description"
+          maxLength={1500}
+          defaultValue={initial.description}
+          className="min-h-28"
+        />
       </Field>
       <fieldset>
         <legend className="mb-2 text-sm font-medium text-graphite">Products you supply and install</legend>
@@ -81,11 +103,20 @@ export function ProfileForm({
         </div>
       </fieldset>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Warranty" htmlFor="warranty" hint="For example: 5 years on the door, 2 years on the motor.">
+        <Field
+          label="Warranty"
+          htmlFor="warranty"
+          hint="For example: 5 years on the door, 2 years on the motor."
+        >
           <Input id="warranty" name="warranty" maxLength={300} defaultValue={initial.warranty} />
         </Field>
         <Field label="Typical lead time (days)" htmlFor="leadTimeDays" hint="From booking to installation.">
-          <Input id="leadTimeDays" name="leadTimeDays" inputMode="numeric" defaultValue={initial.leadTimeDays} />
+          <Input
+            id="leadTimeDays"
+            name="leadTimeDays"
+            inputMode="numeric"
+            defaultValue={initial.leadTimeDays}
+          />
         </Field>
       </div>
       <Field
@@ -111,33 +142,54 @@ export function ProfileForm({
   )
 }
 
-export function CoverageForm({ initial }: { initial: Array<{ text: string; fee: string }> }) {
+export function CoverageForm({
+  initial,
+  suggested,
+}: {
+  initial: Array<{ text: string; fee: string }>
+  suggested: string
+}) {
   const [state, formAction, isPending] = useActionState(saveCoverageAction, initialState)
-  const [rows, setRows] = useState(initial.length > 0 ? initial : [{ text: '', fee: '' }])
+  const [rows, setRows] = useState(initial.length > 0 ? initial : [{ text: suggested, fee: '' }])
   return (
     <form action={formAction} onSubmit={keepValuesOnSubmit(formAction)} className="flex flex-col gap-3">
       <p className="text-sm text-graphite-soft">
-        Postcodes and ranges, like <span className="font-code">2000-2234, 2750</span>. Add a row with a travel fee for
-        areas further out.
+        Type postcodes or ranges, like <span className="font-code">2000-2234, 2750</span>. Used for quotes,
+        requests and the job board.
       </p>
+      {initial.length === 0 && suggested && (
+        <p className="rounded border border-caution/30 bg-caution-tint px-3 py-2 text-sm text-graphite">
+          We filled in the postcodes from your trade profile. Check them and save.
+        </p>
+      )}
+      <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2 text-micro text-zinc-deep" aria-hidden="true">
+        <span>Postcodes</span>
+        <span>Travel fee ($)</span>
+      </div>
       {rows.map((row, i) => (
-        <div key={i} className="grid grid-cols-[1fr_7rem] gap-2">
+        <div key={i} className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2">
           <Input
             name={`area_${i}`}
             aria-label={`Postcodes, row ${i + 1}`}
             placeholder="2000-2234, 2750"
             defaultValue={row.text}
           />
-          <Input name={`fee_${i}`} aria-label={`Travel fee, row ${i + 1}`} placeholder="Travel $0" defaultValue={row.fee} inputMode="decimal" />
+          <Input
+            name={`fee_${i}`}
+            aria-label={`Travel fee, row ${i + 1}`}
+            placeholder="0"
+            defaultValue={row.fee}
+            inputMode="decimal"
+          />
         </div>
       ))}
       {rows.length < 20 && (
         <button
           type="button"
           onClick={() => setRows((r) => [...r, { text: '', fee: '' }])}
-          className="self-start text-sm font-medium text-signal hover:text-signal-hover"
+          className="inline-flex min-h-11 items-center self-start text-sm font-medium text-signal hover:text-signal-hover"
         >
-          + Add a row
+          Add an area with a different travel fee
         </button>
       )}
       <Status state={state} />
@@ -154,10 +206,13 @@ export function AccessoriesForm({ initial }: { initial: Record<string, { price: 
   const [state, formAction, isPending] = useActionState(saveAccessoriesAction, initialState)
   return (
     <form action={formAction} onSubmit={keepValuesOnSubmit(formAction)} className="flex flex-col gap-3">
-      <p className="text-sm text-graphite-soft">Leave a price blank if you don’t supply it. Customers see “not priced” instead.</p>
+      <p className="text-sm text-graphite-soft">Leave it blank if you don’t supply it.</p>
       {ACCESSORIES.map((accessory) => (
-        <div key={accessory.id} className="grid grid-cols-[1fr_7rem_8rem] items-center gap-2">
-          <label htmlFor={`price_${accessory.id}`} className="text-sm text-graphite">
+        <div
+          key={accessory.id}
+          className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-center gap-2 sm:grid-cols-[minmax(0,1fr)_7rem_8rem]"
+        >
+          <label htmlFor={`price_${accessory.id}`} className="col-span-2 text-sm text-graphite sm:col-span-1">
             {accessory.label}
           </label>
           <Input
@@ -167,7 +222,11 @@ export function AccessoriesForm({ initial }: { initial: Record<string, { price: 
             placeholder="$"
             defaultValue={initial[accessory.id]?.price ?? ''}
           />
-          <Select name={`gst_${accessory.id}`} aria-label={`${accessory.label} GST`} defaultValue={initial[accessory.id]?.gst ?? 'INCLUSIVE'}>
+          <Select
+            name={`gst_${accessory.id}`}
+            aria-label={`${accessory.label} GST`}
+            defaultValue={initial[accessory.id]?.gst ?? 'INCLUSIVE'}
+          >
             <option value="INCLUSIVE">inc GST</option>
             <option value="EXCLUSIVE">+ GST</option>
           </Select>
@@ -185,15 +244,24 @@ export function AccessoriesForm({ initial }: { initial: Record<string, { price: 
 
 export function PortfolioForm() {
   const [state, formAction, isPending] = useActionState(addPortfolioAction, initialState)
+  const formRef = useRef<HTMLFormElement>(null)
+  useEffect(() => {
+    if (state.ok) formRef.current?.reset()
+  }, [state])
   return (
-    <form action={formAction} className="flex flex-col gap-3 sm:flex-row sm:items-end">
+    <form
+      ref={formRef}
+      action={formAction}
+      onSubmit={keepValuesOnSubmit(formAction)}
+      className="flex max-w-xl flex-col gap-3"
+    >
       <Field label="Photo" htmlFor="image">
-        <Input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" required />
+        <PhotoPicker id="image" name="image" max={1} required sending={isPending} />
       </Field>
       <Field label="Caption (optional)" htmlFor="caption">
         <Input id="caption" name="caption" maxLength={200} />
       </Field>
-      <Button type="submit" disabled={isPending}>
+      <Button type="submit" className="self-start" disabled={isPending}>
         {isPending ? 'Uploading…' : 'Add photo'}
       </Button>
       <Status state={state} saved="Added." />
