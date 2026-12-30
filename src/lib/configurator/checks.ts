@@ -52,7 +52,7 @@ export function roomNeed(spec: DoorSpec): RoomNeed | null {
       key: `slide-${spec.slideDirection}`,
       needMm: spec.widthMm,
       label: `Clear space on the ${spec.slideDirection} (mm)`,
-      help: `The gate slides back along the fence, so it needs at least ${metres(spec.widthMm)} m clear on the ${spec.slideDirection}, seen from the street.`,
+      help: `The gate slides back along the fence, so it needs at least ${metres(spec.widthMm)} m clear on the ${spec.slideDirection}, seen from inside the property.`,
     }
   if (spec.productType === 'swing-gate' || spec.productType === 'pedestrian-gate') {
     const double = spec.productType === 'swing-gate' && spec.leaves !== '1'

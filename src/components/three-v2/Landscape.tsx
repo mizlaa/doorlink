@@ -8,6 +8,7 @@ import { NeighbourHouse, WALL_T, type HouseLayout } from './House'
 import { addDistantTree, addGumTree, addShrub, addTuft, emptyPlantSet, Plants } from './Plants'
 import { seeded } from './geometry'
 import { MergeStatic } from './merge'
+import { useGeometry } from './mesh'
 
 /**
  * The block around the house: lawn, a broom-finished concrete driveway
@@ -19,6 +20,10 @@ import { MergeStatic } from './merge'
 export const FRONT_BOUNDARY = 6.5
 const FOOTPATH = [6.9, 8.1] as const
 const KERB = 10.3
+/** The road runs from the kerb to the far one; the lawn has to stop for it, or it would lie on top. */
+const FAR_KERB = 19.9
+/** Metres in front of the door that the 2D elevation draws (see framing.ts); the ground is cut just inside that. */
+const SECTION = 5.6
 
 function Slab({
   size,
@@ -31,19 +36,35 @@ function Slab({
   material: THREE.Material
   receive?: boolean
 }) {
-  const geometry = useMemo(() => worldBox(...size), [size[0], size[1], size[2]])
+  const geometry = useGeometry(() => worldBox(...size), [size[0], size[1], size[2]])
   return <mesh geometry={geometry} material={material} position={position} receiveShadow={receive} castShadow={false} />
 }
 
-function ground(size: number) {
-  const g = new THREE.PlaneGeometry(size, size, 1, 1)
+/** A strip of ground right across the suburb, between two distances. Texture in metres. */
+export function groundStrip(zFrom: number, zTo: number, width = 240, y = 0): THREE.BufferGeometry {
+  const near = Math.min(zFrom, zTo)
+  const depth = Math.abs(zTo - zFrom)
+  const g = new THREE.PlaneGeometry(width, depth)
   const uv = g.attributes.uv as THREE.BufferAttribute
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * size, uv.getY(i) * size)
-  g.rotateX(-Math.PI / 2)
-  return g
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * width, uv.getY(i) * depth)
+  return g.rotateX(-Math.PI / 2).translate(0, y, near + depth / 2)
 }
 
-export function ColorbondFence({ from, to, m }: { from: [number, number]; to: [number, number]; m: HouseMaterials }) {
+/**
+ * The ground cut away in front, as in a drawn elevation. The 2D view looks
+ * along the ground and only draws what is near the product, so without this
+ * the bottom of the picture is empty. In 3D it is buried.
+ */
+export function GroundSection({ z }: { z: number }) {
+  return (
+    <mesh position={[0, -10.02, z]}>
+      <planeGeometry args={[240, 20]} />
+      <meshBasicMaterial color="#b9b6ab" fog={false} />
+    </mesh>
+  )
+}
+
+export function ColorbondFence({ from, to, m, cast = true }: { from: [number, number]; to: [number, number]; m: HouseMaterials; cast?: boolean }) {
   const pieces = useMemo(() => {
     const a = new THREE.Vector2(...from)
     const b = new THREE.Vector2(...to)
@@ -52,15 +73,15 @@ export function ColorbondFence({ from, to, m }: { from: [number, number]; to: [n
     const angle = Math.atan2(b.y - a.y, b.x - a.x)
     return { a, length, bays, angle }
   }, [from, to])
-  const sheet = useMemo(() => worldBox(pieces.length / pieces.bays - 0.05, 1.72, 0.02), [pieces])
-  const rail = useMemo(() => worldBox(pieces.length, 0.05, 0.05), [pieces])
+  const sheet = useGeometry(() => worldBox(pieces.length / pieces.bays - 0.05, 1.72, 0.02), [pieces])
+  const rail = useGeometry(() => worldBox(pieces.length, 0.05, 0.05), [pieces])
   return (
     <group position={[pieces.a.x, 0, pieces.a.y]} rotation={[0, -pieces.angle, 0]}>
       {Array.from({ length: pieces.bays }, (_, i) => (
-        <mesh key={i} geometry={sheet} material={m.fenceSheet} position={[(i + 0.5) * (pieces.length / pieces.bays), 0.9, 0]} castShadow receiveShadow />
+        <mesh key={i} geometry={sheet} material={m.fenceSheet} position={[(i + 0.5) * (pieces.length / pieces.bays), 0.9, 0]} castShadow={cast} receiveShadow />
       ))}
       {Array.from({ length: pieces.bays + 1 }, (_, i) => (
-        <mesh key={`p${i}`} material={m.fenceSheet} position={[i * (pieces.length / pieces.bays), 0.92, 0]} castShadow>
+        <mesh key={`p${i}`} material={m.fenceSheet} position={[i * (pieces.length / pieces.bays), 0.92, 0]} castShadow={cast}>
           <boxGeometry args={[0.05, 1.84, 0.05]} />
         </mesh>
       ))}
@@ -159,7 +180,8 @@ export const Landscape = memo(function Landscape({
     return set
   }, [])
 
-  const groundGeometry = useMemo(() => ground(240), [])
+  const lawn = useGeometry(() => groundStrip(-120, KERB), [])
+  const farLawn = useGeometry(() => groundStrip(FAR_KERB, 120), [])
   const joints = useMemo(() => {
     const list: Array<[number, number, number, number]> = []
     for (let z = 3; z < KERB; z += 3) list.push([0, z, driveW, 0.012])
@@ -170,8 +192,10 @@ export const Landscape = memo(function Landscape({
   return (
     <MergeStatic bakeKey={`${doorW}:${letterbox}:${bins}`}>
     <group>
-      {/* Lawn everywhere, the hard surfaces on top of it */}
-      <mesh geometry={groundGeometry} material={m.lawn} receiveShadow />
+      {/* Lawn either side of the road, the hard surfaces on top of it */}
+      <mesh geometry={lawn} material={m.lawn} receiveShadow />
+      <mesh geometry={farLawn} material={m.lawn} receiveShadow />
+      <GroundSection z={SECTION} />
       {/* Garage floor runs out under the door to the driveway */}
       <Slab size={[driveW, 0.06, KERB]} position={[0, -0.014, KERB / 2]} material={m.concrete} />
       {joints.map(([x, z, w, d], i) => (

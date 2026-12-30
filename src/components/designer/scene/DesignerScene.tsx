@@ -15,6 +15,7 @@ import { GateScene } from '@/components/three-v2/GateScene'
 import { Stage } from '@/components/three-v2/Stage'
 import { CameraBus, type CameraView } from '@/components/three-v2/CameraRig'
 import { detectTier, TIERS, type Tier } from '@/components/three-v2/quality'
+import { RestContext, wakeFrames, wakeShadows } from '@/components/three-v2/shadows'
 import { ModernHome, modernLayout } from './ModernHome'
 import type { MotionDrive } from '@/lib/motion/drive'
 import { useDriveSnapshot } from '@/components/remote/useDrive'
@@ -147,7 +148,17 @@ export const DesignerScene = memo(function DesignerScene({
     }
   }, [supported])
 
-  const markReady = useCallback(() => setReady(true), [])
+  // The viewer rests when nothing moves. The remote, a change to the design,
+  // the 2D/3D switch and the zoom buttons all wake it.
+  useEffect(() => drive.subscribe(() => wakeShadows(1500)), [drive])
+  useEffect(() => wakeShadows(3000), [preview])
+  useEffect(() => wakeFrames(3000), [mode])
+  useEffect(() => rigBus.listen(() => wakeFrames(3000)), [rigBus])
+
+  const markReady = useCallback(() => {
+    wakeShadows(3000)
+    setReady(true)
+  }, [])
   const scene = preview.scene
   useEffect(() => {
     setReady(false)
@@ -163,7 +174,8 @@ export const DesignerScene = memo(function DesignerScene({
 
   return (
     <div ref={wrapper} className="dz-scene" data-ready={ready ? 'true' : 'false'} data-mode={mode}>
-      {supported &&
+      <RestContext.Provider value={true}>
+        {supported &&
         (preview.scene === 'garage' ? (
           <GarageView
             look={preview.look}
@@ -190,6 +202,7 @@ export const DesignerScene = memo(function DesignerScene({
             onReady={markReady}
           />
         ))}
+      </RestContext.Provider>
       {!ready && (
         <div className="dz-scene-loading" role="status">
           <span className="dz-scene-loading-dot" /> Loading your home…

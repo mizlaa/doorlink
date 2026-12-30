@@ -1,15 +1,17 @@
-import { describeSpec, familyOf, specColourHex, type DoorSpec } from '@/lib/configurator/options'
+import { clearSpaceRow, type Design } from '@/lib/configurator/design'
+import { describeSpec, familyOf, specColourHex } from '@/lib/configurator/options'
 import { DoorGlyph } from './glyphs'
 
 /**
  * A design at a glance: a small drawing, what it is, and its main choices.
  * Used wherever a design travels with a request, a job or an invoice.
  */
-export function DesignSummary({ spec, title, compact = false }: { spec: DoorSpec; title?: string; compact?: boolean }) {
+export function DesignSummary({ spec, title, compact = false }: { spec: Design; title?: string; compact?: boolean }) {
   const rows = describeSpec(spec)
   const garage = familyOf(spec.productType) === 'garage'
   const heading = title ?? (garage ? `${rows[0]?.value} garage door` : rows[0]?.value)
-  const shown = compact ? rows.slice(1, 4) : rows.slice(1)
+  const clear = clearSpaceRow(spec)
+  const shown = [...(compact ? rows.slice(1, 4) : rows.slice(1)), ...(clear ? [clear] : [])]
   return (
     <div className="flex gap-4 rounded-lg border border-line bg-rail p-4">
       {garage && (
@@ -26,7 +28,7 @@ export function DesignSummary({ spec, title, compact = false }: { spec: DoorSpec
           {shown.map((row) => (
             <div key={row.label} className="flex gap-2">
               <dt className="shrink-0 text-zinc-deep">{row.label}</dt>
-              <dd className="min-w-0 truncate text-graphite">{row.value}</dd>
+              <dd className={`min-w-0 text-graphite ${row === clear ? '' : 'truncate'}`}>{row.value}</dd>
             </div>
           ))}
         </dl>

@@ -1,4 +1,5 @@
 import type { GateLook } from '@/components/three-v2/GateScene'
+import { gateLayout, PILLAR } from '@/components/three-v2/gateLayout'
 
 /**
  * What the designer's camera frames, for any product. The rig is the same
@@ -35,6 +36,32 @@ export interface RigFraming {
   clipDepth: number
   /** The closest the 3D camera may come (pinch or wheel), so the product never fills the screen as a blur. */
   minDistance?: number
+  /** How the opening views differ in an upright viewer (a phone held up, full screen). */
+  tall?: Partial<Pick<RigFraming, 'centre' | 'fit3d' | 'azimuth' | 'fit2d' | 'centreX2d' | 'ground2d'>>
+  /** The camera stays inside the block's fences: half its width, and how far back it runs. */
+  block?: { half: number; depth: number }
+}
+
+/** Narrower than this (width over height), a viewer is framed as upright. */
+const TALL = 0.8
+
+/** The framing for a viewer's shape. */
+export function framingFor(framing: RigFraming, aspect: number): RigFraming {
+  return aspect < TALL && framing.tall ? { ...framing, ...framing.tall } : framing
+}
+
+/** The furthest the 3D camera may stand without passing the back of the block. */
+export function maxRadius(framing: RigFraming): number {
+  return framing.block ? framing.block.depth - 1 - framing.centre[2] : Infinity
+}
+
+/** The orbit's limits (degrees) at a distance: tighter further back, where the side fences would come between. */
+export function azimuthLimits(framing: RigFraming, radius: number): [number, number] {
+  const [low, high] = framing.azimuthRange
+  if (!framing.block) return [low, high]
+  const room = framing.block.half - 0.5
+  const reach = (metres: number) => (Math.asin(Math.min(1, Math.max(0.05, metres / radius))) * 180) / Math.PI
+  return [Math.max(low, -reach(room + framing.centre[0])), Math.min(high, reach(room - framing.centre[0]))]
 }
 
 /** The approved garage framing: the house from the driveway, the door large and low in frame. */
@@ -53,10 +80,10 @@ export function garageFraming(doorW: number, doorH: number): RigFraming {
     panX: [-(doorW / 2 + 2.5), doorW / 2 + 2.5],
     panMaxY: doorH + 2.4,
     clipDepth: 6.2,
+    // Upright: the door and both piers across the width, the house above.
+    tall: { fit3d: [doorW / 0.8, doorH / 0.36], azimuth: 9, fit2d: [doorW + 1.2, doorH + 2.5], ground2d: 0.62 },
   }
 }
-
-const PILLAR = 0.4
 
 /**
  * Gates, fences and shutters. The opening view shows the whole
@@ -84,10 +111,11 @@ export function gateFraming(look: Pick<GateLook, 'kind' | 'widthM' | 'heightM' |
       minDistance: Math.max(3, h * 1.6),
       fit2d: [w + 1.6, top / 0.82],
       centreX2d: 0,
-      ground2d: 0.76,
+      ground2d: 0.72,
       panX: [-(w / 2 + 2), w / 2 + 2],
       panMaxY: top + 1,
       clipDepth: 3.5,
+      tall: { fit3d: [(w + 0.5) / 0.86, (h + 1.0) / 0.6], azimuth: 12, fit2d: [w + 1.3, top / 0.82], ground2d: 0.6 },
     }
   }
 
@@ -106,13 +134,14 @@ export function gateFraming(look: Pick<GateLook, 'kind' | 'widthM' | 'heightM' |
     minX = -w / 2 - 0.2
     maxX = w / 2 + 0.2
   }
+  const layout = gateLayout(look)
   const span = maxX - minX
   const middle = (minX + maxX) / 2
   const fill = look.kind === 'fence' ? 0.86 : 0.8
   return {
     key,
     // Swing leaves sweep towards the viewer (inward) or away (outward): centre on the sweep.
-    centre: [middle, h * 0.5, look.kind === 'swing' || look.kind === 'pedestrian' ? openDepth * 0.25 * (look.opensOut ? -1 : 1) : 0],
+    centre: [middle, h * 0.5 + (look.kind === 'fence' ? 0.6 : 0.3), look.kind === 'swing' || look.kind === 'pedestrian' ? openDepth * 0.25 * (look.opensOut ? -1 : 1) : 0],
     fit3d: [span / fill, (h + 0.9) / 0.6],
     eye: 1.62,
     azimuth: look.kind === 'sliding' ? 20 : 24,
@@ -120,11 +149,22 @@ export function gateFraming(look: Pick<GateLook, 'kind' | 'widthM' | 'heightM' |
     polar: [64, 96],
     azimuthRange: [-60, 60],
     minDistance: Math.max(3, h * 2, look.kind === 'fence' ? w * 0.4 : 0),
-    fit2d: [span + 1.2, (h + 0.5) / 0.8],
+    fit2d: [look.kind === 'fence' ? w * 1.2 : span + 1.2, (h + 0.5) / 0.66],
     centreX2d: middle,
-    ground2d: 0.76,
+    // Room under the ground line for the size, and the product near the middle of the sheet.
+    ground2d: 0.5,
     panX: [minX - 1.5, maxX + 1.5],
     panMaxY: h + 2,
     clipDepth: openDepth + 4,
+    // Upright there is no width to spare: the opening and what drives it, near enough straight on.
+    tall: {
+      centre: [look.kind === 'sliding' ? (look.slidesLeft ? -0.3 : 0.3) : 0, h * 0.5 + 0.2, 0],
+      fit3d: [look.kind === 'fence' ? w * 1.2 : w + (look.kind === 'sliding' ? 1.8 : 1.2), (h + 0.9) / 0.6],
+      azimuth: look.kind === 'sliding' || look.kind === 'fence' ? 7 : 12,
+      fit2d: [look.kind === 'fence' ? w * 1.42 : w + 1.6, (h + 0.5) / 0.8],
+      centreX2d: 0,
+      ground2d: 0.5,
+    },
+    block: { half: layout.half, depth: layout.depth },
   }
 }

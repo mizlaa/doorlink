@@ -120,6 +120,11 @@ async function loadHdr(url: string): Promise<THREE.DataTexture> {
   const loader = new HDRLoader()
   loader.setDataType(THREE.HalfFloatType)
   const parsed = loader.parse(buffer)
+  // The sun's own disc is hundreds of times brighter than the sky. The scene
+  // has a real sun light, and left in, the disc's reflection sparkles along
+  // every dark edge. Half floats sort like integers: 0x4400 is 4.0.
+  const data = parsed.data as Uint16Array
+  for (let i = 0; i < data.length; i++) if (data[i] > 0x4400 && data[i] < 0x8000) data[i] = 0x4400
   const texture = new THREE.DataTexture(parsed.data, parsed.width, parsed.height, THREE.RGBAFormat, parsed.type)
   texture.colorSpace = THREE.LinearSRGBColorSpace
   texture.mapping = THREE.EquirectangularReflectionMapping

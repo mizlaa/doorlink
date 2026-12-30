@@ -1,9 +1,10 @@
 'use client'
 
-import { memo, useMemo } from 'react'
+import { memo } from 'react'
 import * as THREE from 'three'
 import type { HouseMaterials } from '@/components/three-v2/materials'
 import { MergeStatic } from '@/components/three-v2/merge'
+import { useGeometry } from '@/components/three-v2/mesh'
 import { extrudeUV, wallWithOpenings, worldBox } from '@/components/three-v2/geometry'
 import { TileRoofBlock, WALL_T, WindowUnit, type HouseLayout } from '@/components/three-v2/House'
 
@@ -46,7 +47,7 @@ function Box({
   material: THREE.Material
   cast?: boolean
 }) {
-  const geometry = useMemo(() => worldBox(...args), [args[0], args[1], args[2]])
+  const geometry = useGeometry(() => worldBox(...args), [args[0], args[1], args[2]])
   return <mesh geometry={geometry} material={material} position={position} castShadow={cast} receiveShadow />
 }
 
@@ -104,15 +105,14 @@ export const ModernHome = memo(function ModernHome({ layout, m }: { layout: Hous
   const houseX0 = -garageW / 2 - houseW
   const pier = (garageW - doorW) / 2
 
-  const garageFront = useMemo(
+  const garageFront = useGeometry(
     () => wallWithOpenings(garageW, garageH, WALL_T, [{ x: pier, y: 0, w: doorW, h: doorH }]),
     [garageW, garageH, doorW, doorH, pier]
   )
   const entry = { x: houseW - 2.55, y: 0, w: 1.45, h: 2.34 }
   const lounge = { x: 0.95, y: 0.45, w: 2.3, h: 1.95 }
-  const wingFront = useMemo(
+  const wingFront = useGeometry(
     () => wallWithOpenings(houseW, houseH, WALL_T, [lounge, entry]),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [houseW, houseH]
   )
 
@@ -124,10 +124,11 @@ export const ModernHome = memo(function ModernHome({ layout, m }: { layout: Hous
   const upperY = houseH
   const skirtW = garageW + EAVE * 2
   const skirtD = -houseFront + EAVE
-  const skirt = useMemo(() => skirtGeometry(skirtW, skirtD, 0.52), [skirtW, skirtD])
+  const skirt = useGeometry(() => skirtGeometry(skirtW, skirtD, 0.52), [skirtW, skirtD])
 
-  // Windows upstairs: three over the garage, one wide one over the entry wing.
-  const overGarage = [-1, 0, 1].map((i) => i * Math.min(1.75, (garageW - 1.6) / 3 + 0.2))
+  // Windows upstairs: three over a double garage, two over a single, always
+  // with wall between them; one wide one over the entry wing.
+  const overGarage = garageW < 4.9 ? [-0.9, 0.9] : [-1, 0, 1].map((i) => i * THREE.MathUtils.clamp((garageW - 1.6) / 3 + 0.2, 1.5, 1.75))
   const portico = { x: houseX0 + entry.x - 0.45, w: entry.w + 0.9, d: 1.9 }
 
   return (
@@ -159,7 +160,7 @@ export const ModernHome = memo(function ModernHome({ layout, m }: { layout: Hous
             <Box key={side} args={[0.035, 0.24, skirtD]} position={[side * (skirtW / 2 + 0.005), -0.14, -skirtD / 2]} material={m.colorbond} />
           ))}
           {/* Eave lining back to the wall */}
-          <Box args={[skirtW - 0.04, 0.012, EAVE]} position={[0, -0.26, -EAVE / 2]} material={m.soffit} cast={false} />
+          <Box args={[skirtW - 0.04, 0.012, EAVE - 0.03]} position={[0, -0.26, -EAVE / 2 - 0.015]} material={m.soffit} cast={false} />
         </group>
 
         {/* ---------- Ground-floor wing with the entry ---------- */}

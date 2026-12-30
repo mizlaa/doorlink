@@ -1,50 +1,54 @@
 'use client'
 
-import { useEffect, useMemo, useRef, type ReactElement } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
-import { RoundedBox } from '@react-three/drei'
-import type { ReactNode } from 'react'
 import * as THREE from 'three'
-import { SceneMaterialsProvider, useSceneTextures } from '@/components/three/SceneMaterials'
-import { useSceneTextures as usePbrTextures } from './assets'
-import { useHouseMaterials } from './materials'
-import { worldBox, seeded } from './geometry'
-import { MergeStatic } from './merge'
-import { NeighbourHouse, TileRoofBlock } from './House'
-import { ColorbondFence } from './Landscape'
-import { addDistantTree, addGumTree, addShrub, addTuft, emptyPlantSet, Plants } from './Plants'
-import { Stage } from './Stage'
-import { CameraBus, type CameraView, type ViewName } from './CameraRig'
-import { TIERS, type Tier } from './quality'
-import type { Drive } from './Doors'
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { leafPosition } from '@/lib/motion/leaves'
+import { SceneMaterialsProvider } from '@/components/three/SceneMaterials'
+import { useSceneTextures as usePbrTextures } from './assets'
+import { CameraBus, type CameraView, type ViewName } from './CameraRig'
+import { Dimension, LABEL_HEIGHT, metres } from './Dimensions'
+import type { Drive } from './Doors'
+import { armFor, armPose, FULL_SWING, insideFace, LEAF_DEPTH, onLeaf, ramFor, type Point } from './gateLinkage'
+import { FENCE_POST, gateLayout, PILLAR } from './gateLayout'
+import { FenceRun, PANEL_DEPTH, panelParts, part, Parts, Pillar, useGateHardware, usePanelMaterial, type GateHardware } from './gateParts'
+import { NeighbourHouse } from './House'
+import { ColorbondFence } from './Landscape'
+import { useHouseMaterials, type HouseMaterials } from './materials'
+import { MergeStatic } from './merge'
+import { rodAt } from './mesh'
+import type { Tier } from './quality'
+import { wakeFrames } from './shadows'
+import { shutterLayout } from './shutterLayout'
+import { Shutter, ShutterSurroundings } from './ShutterScene'
+import { Stage } from './Stage'
+import { FarSide, Street } from './Street'
+
+export { FenceRun, Pillar, usePanelMaterial } from './gateParts'
 
 /**
- * Demo copy of src/components/three/GateScene.tsx. The gates, fences and
- * shutters (geometry and mechanisms) are the app's own; the ground,
- * surroundings, lighting and camera are the demo's upgraded stage.
- */
-/**
- * Gates, fences and window shutters, drawn at real size in metres.
+ * Gates, fences and shutters, drawn at real size in metres.
  *
  * The garage scene scales a nominal door to fit a fixed house; here the
- * size *is* the design — a 4 m sliding gate and a 1 m pedestrian gate are
- * different products, not one product zoomed — so the geometry is built
+ * size *is* the design (a 4 m sliding gate and a 1 m pedestrian gate are
+ * different products, not one product zoomed), so the geometry is built
  * from the specified millimetres and the camera backs off to fit.
  *
- * The camera stands on the property side, because that is where the
+ * The camera stands on the property side (+z), because that is where the
  * motor, track and hinges are: a gate seen from the street is just its
  * infill. Motors are drawn generically on purpose. The shortlist next to
  * the preview names real models; drawing one of them would imply a
  * product the customer has not chosen.
  */
 
-export type GateKind = 'sliding' | 'swing' | 'pedestrian' | 'fence' | 'shutter' | 'shop'
-
 /** Window and shop shutters share the wall-and-curtain scene. */
 function isShutterKind(kind: GateKind): boolean {
   return kind === 'shutter' || kind === 'shop'
 }
+
+export type GateKind = 'sliding' | 'swing' | 'pedestrian' | 'fence' | 'shutter' | 'shop'
+
 export type GateInfill = 'slats' | 'spaced-slats' | 'pickets' | 'solid'
 export type SwingMotorStyle = 'ram' | 'arm' | 'underground'
 
@@ -59,9 +63,9 @@ export interface GateLook {
   metalness: number
   infill: GateInfill
   leaves: 1 | 2
-  /** Swing leaves open away from the viewer (outward) instead of towards them. */
+  /** Swing leaves open towards the street, away from the viewer, instead of into the property. */
   opensOut?: boolean
-  /** A sliding gate runs back to the left instead of the right. */
+  /** A sliding gate runs back to the left instead of the right, seen from inside the property (the way it is drawn). */
   slidesLeft?: boolean
   swingMotor: SwingMotorStyle
   motorised: boolean
@@ -69,427 +73,183 @@ export interface GateLook {
   slatM: number
 }
 
-const FRAME = 0.05
-const PANEL_DEPTH = 0.05
-const PILLAR = 0.4
 const GROUND_CLEARANCE = 0.06
-const MOTOR_GREY = '#d4d7da'
-const MOTOR_DARK = '#3a3f44'
-const STEEL = '#9aa0a6'
-const UP = new THREE.Vector3(0, 1, 0)
 
-/** One shared material per look, so a 60-slat fence is not 60 materials. */
-export function usePanelMaterial(look: GateLook): THREE.MeshStandardMaterial {
-  const textures = useSceneTextures()
-  const material = useMemo(() => {
-    const woodgrain = look.finish === 'woodgrain'
-    const surface = woodgrain ? textures.wood : textures.paint
-    return new THREE.MeshStandardMaterial({
-      color: look.color,
-      roughness: look.roughness,
-      metalness: look.metalness,
-      envMapIntensity: 0.55,
-      map: surface.map,
-      bumpMap: surface.detail,
-      bumpScale: woodgrain ? 0.02 : 0.004,
-    })
-  }, [look.color, look.roughness, look.metalness, look.finish, textures])
-  useEffect(() => () => material.dispose(), [material])
-  return material
+/** A cylinder standing up (or turned to face along z), centred on a point. */
+function post(radius: number, length: number, x: number, y: number, z: number, along: 'y' | 'z' = 'y', sides = 14): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(radius, radius, length, sides)
+  if (along === 'z') g.rotateX(Math.PI / 2)
+  return g.translate(x, y, z)
 }
 
-function Box({
-  args,
-  position,
-  material,
-  color,
-  roughness = 0.6,
-  metalness = 0.2,
-}: {
-  args: [number, number, number]
-  position: [number, number, number]
-  material?: THREE.Material
-  color?: string
-  roughness?: number
-  metalness?: number
-}) {
+/** A pair of safety beams facing each other across the opening, about half a metre up. */
+function PhotoBeams({ width, z, hardware }: { width: number; z: number; hardware: GateHardware }) {
+  const y = 0.5
   return (
-    <mesh position={position} material={material} castShadow receiveShadow>
-      <boxGeometry args={args} />
-      {!material && <meshStandardMaterial color={color} roughness={roughness} metalness={metalness} />}
-    </mesh>
+    <>
+      <Parts material={hardware.dark} deps={[width, z]} make={() => [-1, 1].map((s) => part([0.032, 0.11, 0.045], [s * (width / 2 - 0.016), y, z]))} />
+      <Parts material={hardware.lens} castShadow={false} deps={[width, z]} make={() => [-1, 1].map((s) => rodAt(0.014, 0.003, s * (width / 2 - 0.033), y + 0.02, z, 14))} />
+    </>
   )
 }
 
-/**
- * A framed panel with its infill, built from its bottom-left corner so a
- * swing leaf can rotate about x = 0 without an offset.
- */
-export function InfillPanel({
-  width,
-  height,
-  infill,
-  material,
-  framed = true,
-}: {
-  width: number
-  height: number
-  infill: GateInfill
-  material: THREE.Material
-  framed?: boolean
-}) {
-  const frame = framed ? FRAME : 0
-  const innerW = Math.max(0.05, width - frame * 2)
-  const innerH = Math.max(0.05, height - frame * 2)
-  const items: ReactElement[] = []
+// ----------------------------------------------------------- sliding
 
-  if (framed) {
-    items.push(
-      <Box
-        key="t"
-        args={[width, FRAME, PANEL_DEPTH]}
-        position={[width / 2, height - FRAME / 2, 0]}
-        material={material}
-      />,
-      <Box
-        key="b"
-        args={[width, FRAME, PANEL_DEPTH]}
-        position={[width / 2, FRAME / 2, 0]}
-        material={material}
-      />,
-      <Box
-        key="l"
-        args={[FRAME, innerH, PANEL_DEPTH]}
-        position={[FRAME / 2, height / 2, 0]}
-        material={material}
-      />,
-      <Box
-        key="r"
-        args={[FRAME, innerH, PANEL_DEPTH]}
-        position={[width - FRAME / 2, height / 2, 0]}
-        material={material}
-      />
-    )
-  }
+/** Tooth spacing of the rack and the pinion that drives it. */
+const TOOTH = 0.0188
+const TEETH = 12
+const PINION = (TOOTH * TEETH) / (2 * Math.PI)
+const RACK_Y = 0.172
 
-  if (infill === 'slats' || infill === 'spaced-slats') {
-    // 65 mm slats; closed-up slats keep a hairline gap, spaced ones 20 mm.
-    const gap = infill === 'slats' ? 0.006 : 0.02
-    const count = Math.max(1, Math.floor((innerH + gap) / (0.065 + gap)))
-    const pitch = innerH / count
-    for (let i = 0; i < count; i++) {
-      items.push(
-        <Box
-          key={`s${i}`}
-          args={[innerW, pitch - gap, PANEL_DEPTH * 0.45]}
-          position={[width / 2, frame + pitch * i + pitch / 2, 0]}
-          material={material}
-        />
-      )
-    }
-  } else if (infill === 'pickets') {
-    // 25 mm square pickets at roughly 110 mm centres, under 100 mm apart
-    // as pool and balustrade rules expect.
-    const count = Math.max(1, Math.round(innerW / 0.11))
-    const pitch = innerW / count
-    for (let i = 0; i < count; i++) {
-      items.push(
-        <Box
-          key={`p${i}`}
-          args={[0.025, innerH, 0.025]}
-          position={[frame + pitch * i + pitch / 2, height / 2, 0]}
-          material={material}
-        />
-      )
-    }
-    items.push(
-      <Box
-        key="mid"
-        args={[innerW, FRAME * 0.7, PANEL_DEPTH * 0.8]}
-        position={[width / 2, height * 0.42, 0]}
-        material={material}
-      />
-    )
-  } else {
-    items.push(
-      <Box
-        key="sheet"
-        args={[innerW, innerH, PANEL_DEPTH * 0.3]}
-        position={[width / 2, height / 2, 0]}
-        material={material}
-      />
-    )
-    // Pressed stiffening lines, so a solid sheet still reads as made.
-    for (const fraction of [0.33, 0.66]) {
-      items.push(
-        <mesh key={`g${fraction}`} position={[width / 2, frame + innerH * fraction, PANEL_DEPTH * 0.16]}>
-          <boxGeometry args={[innerW, 0.012, 0.004]} />
-          <meshStandardMaterial color="#000000" transparent opacity={0.18} />
-        </mesh>
-      )
+/** A toothed rack: a bar with its teeth pointing down. */
+function rackParts(length: number, z: number): THREE.BufferGeometry[] {
+  const count = Math.floor(length / TOOTH)
+  const depth = 0.022
+  const top = RACK_Y - 0.012
+  const position: number[] = []
+  const normal: number[] = []
+  const uv: number[] = []
+  const face = (points: Array<[number, number, number]>, n: [number, number, number]) => {
+    for (const p of points) {
+      position.push(...p)
+      normal.push(...n)
+      uv.push(0, 0)
     }
   }
-
-  return <MergeStatic bakeKey={`${width}:${height}:${infill}:${framed}:${material.uuid}`}>{items}</MergeStatic>
-}
-
-export function Pillar({ x, height }: { x: number; height: number }) {
-  const textures = useSceneTextures()
-  return (
-    <group position={[x, 0, 0]}>
-      <mesh position={[0, height / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[PILLAR, height, PILLAR]} />
-        <meshStandardMaterial
-          color="#cfc7b8"
-          roughness={0.92}
-          map={textures.plaster.map}
-          bumpMap={textures.plaster.detail}
-          bumpScale={0.02}
-        />
-      </mesh>
-      <mesh position={[0, height + 0.04, 0]} castShadow>
-        <boxGeometry args={[PILLAR + 0.08, 0.08, PILLAR + 0.08]} />
-        <meshStandardMaterial color="#a8a091" roughness={0.85} />
-      </mesh>
-    </group>
-  )
-}
-
-/** A run of fence panels between posts, panels no wider than 2.4 m. */
-export function FenceRun({
-  fromX,
-  toX,
-  height,
-  look,
-  material,
-}: {
-  fromX: number
-  toX: number
-  height: number
-  look: GateLook
-  material: THREE.Material
-}) {
-  const length = Math.abs(toX - fromX)
-  if (length < 0.2) return null
-  const start = Math.min(fromX, toX)
-  const panels = Math.max(1, Math.ceil(length / 2.4))
-  const pitch = length / panels
-  const post = 0.075
-  const parts: ReactElement[] = []
-  for (let i = 0; i <= panels; i++) {
-    parts.push(
-      <Box
-        key={`post${i}`}
-        args={[post, height + 0.06, post]}
-        position={[start + pitch * i, (height + 0.06) / 2, 0]}
-        material={material}
-      />
-    )
+  for (let i = 0; i < count; i++) {
+    const a = i * TOOTH + TOOTH * 0.15
+    const b = a + TOOTH * 0.7
+    const c = (a + b) / 2
+    const tip = top - 0.011
+    // Front face and the two flanks; the back is against the gate.
+    face([[a, top, z + depth / 2], [c, tip, z + depth / 2], [b, top, z + depth / 2]], [0, 0, 1])
+    face([[a, top, z - depth / 2], [c, tip, z - depth / 2], [c, tip, z + depth / 2], [a, top, z - depth / 2], [c, tip, z + depth / 2], [a, top, z + depth / 2]], [-0.76, -0.65, 0])
+    face([[c, tip, z + depth / 2], [c, tip, z - depth / 2], [b, top, z - depth / 2], [c, tip, z + depth / 2], [b, top, z - depth / 2], [b, top, z + depth / 2]], [0.76, -0.65, 0])
   }
-  for (let i = 0; i < panels; i++) {
-    parts.push(
-      <group key={`panel${i}`} position={[start + pitch * i + post / 2, 0.05, 0]}>
-        <InfillPanel
-          width={pitch - post}
-          height={height - 0.05}
-          infill={look.infill}
-          material={material}
-          framed={look.infill !== 'solid'}
-        />
-      </group>
-    )
-  }
-  return <group>{parts}</group>
+  const teeth = new THREE.BufferGeometry()
+  teeth.setAttribute('position', new THREE.Float32BufferAttribute(position, 3))
+  teeth.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3))
+  teeth.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  return [part([length, 0.024, depth], [length / 2, RACK_Y, z]), teeth]
 }
 
-
-function Slab({ size, position, material }: { size: [number, number, number]; position: [number, number, number]; material: THREE.Material }) {
-  const geometry = useMemo(() => worldBox(...size), [size[0], size[1], size[2]])
-  return <mesh geometry={geometry} material={material} position={position} receiveShadow />
+/** The pinion, on its own centre: a hub with straight teeth. */
+function pinionParts(): THREE.BufferGeometry[] {
+  const parts = [post(PINION - 0.006, 0.026, 0, 0, 0, 'z', 18)]
+  for (let i = 0; i < TEETH; i++) parts.push(new THREE.BoxGeometry(0.0085, 0.016, 0.026).translate(0, PINION - 0.004, 0).rotateZ((i / TEETH) * Math.PI * 2))
+  return parts
 }
 
-/** Lawn, the driveway on the property side, and the footpath and road beyond. */
-function Ground({ drivewayWidth, kind, tier }: { drivewayWidth: number; kind: GateKind; tier: Tier }) {
-  const m = useHouseMaterials(usePbrTextures())
-  const lawn = useMemo(() => {
-    const g = new THREE.PlaneGeometry(240, 240)
-    const uv = g.attributes.uv as THREE.BufferAttribute
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 240, uv.getY(i) * 240)
-    g.rotateX(-Math.PI / 2)
-    return g
-  }, [])
-  const plants = useMemo(() => {
-    const set = emptyPlantSet()
-    const rand = seeded(41)
-    const tufts = Math.round(TIERS[tier].grassTufts * 0.5)
-    for (let i = 0; i < tufts; i++) {
-      const side = rand() < 0.5 ? -1 : 1
-      const x = side * (drivewayWidth / 2 + 0.8 + rand() * 6)
-      addTuft(set, new THREE.Vector3(x, 0, 0.5 + rand() * 1.2), 0.4 + rand() * 0.3, 700 + i)
-    }
-    if (!isShutterKind(kind)) {
-      addShrub(set, 'shrub', new THREE.Vector3(-drivewayWidth / 2 - 2.2, 0, 2.4), 0.6, 61)
-      addShrub(set, 'bottlebrush', new THREE.Vector3(drivewayWidth / 2 + 2.6, 0, 2.2), 0.7, 62)
-      addGumTree(set, new THREE.Vector3(-drivewayWidth / 2 - 4.5, 0, 6.5), 7.5, 63)
-    } else {
-      for (let i = 0; i < 4; i++) addShrub(set, i % 2 ? 'bottlebrush' : 'shrub', new THREE.Vector3(-3 + i * 2, 0, 1.0), 0.5, 80 + i)
-    }
-    return set
-  }, [drivewayWidth, kind, tier])
-  return (
-    <group>
-      <mesh geometry={lawn} material={m.lawn} receiveShadow />
-      {!isShutterKind(kind) && (
-        <>
-          {drivewayWidth > 0 && <Slab size={[drivewayWidth, 0.06, 14]} position={[0, -0.014, 7]} material={m.concrete} />}
-          <Slab size={[120, 0.06, 1.8]} position={[0, -0.02, -1.2]} material={m.concrete} />
-          <Slab size={[120, 0.15, 0.3]} position={[0, -0.073, -2.25]} material={m.concrete} />
-          <Slab size={[120, 0.06, 7]} position={[0, -0.14, -5.9]} material={m.asphalt} />
-        </>
-      )}
-      <Plants set={plants} m={m} shadows={TIERS[tier].foliageShadows} />
-    </group>
-  )
-}
-
-/** The street beyond the gate: houses opposite, street trees, a tree line. */
-function Backdrop({ z }: { z: number }) {
-  const m = useHouseMaterials(usePbrTextures())
-  const far = useMemo(() => {
-    const set = emptyPlantSet()
-    const rand = seeded(9)
-    for (let i = 0; i < 40; i++) {
-      const a = (i / 40) * Math.PI * 2
-      const r = 42 + rand() * 18
-      addDistantTree(set, new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r), 8 + rand() * 7, 400 + i)
-    }
-    for (let i = 0; i < 3; i++) addGumTree(set, new THREE.Vector3(-14 + i * 14 + rand() * 2, 0, -3.4), 8 + rand() * 2, 600 + i)
-    return set
-  }, [])
-  return (
-    <group>
-      <NeighbourHouse position={[-8, 0, z - 1]} width={12} depth={12} m={m} doorColor="#e7e4dc" />
-      <NeighbourHouse position={[8.5, 0, z - 1.5]} width={12} depth={12} m={m} doorColor="#5a5d5f" />
-      <Plants set={far} m={m} shadows={false} />
-    </group>
-  )
-}
-
-function Hinge({ position, color }: { position: [number, number, number]; color: string }) {
-  return (
-    <mesh position={position} castShadow>
-      <cylinderGeometry args={[0.022, 0.022, 0.12, 12]} />
-      <meshStandardMaterial color={color} metalness={0.7} roughness={0.35} />
-    </mesh>
-  )
-}
-
-/** Generic sliding-gate motor: a housing on a base plate, pinion facing the rack. */
-function SlidingMotor({ position }: { position: [number, number, number] }) {
-  return (
-    <group position={position}>
-      <Box args={[0.42, 0.04, 0.3]} position={[0, 0.02, 0]} color={MOTOR_DARK} />
-      <RoundedBox
-        args={[0.3, 0.32, 0.2]}
-        radius={0.03}
-        smoothness={3}
-        position={[0, 0.2, 0]}
-        castShadow
-        receiveShadow
-      >
-        <meshStandardMaterial color={MOTOR_GREY} roughness={0.45} metalness={0.1} />
-      </RoundedBox>
-      <mesh position={[0, 0.3, 0.101]}>
-        <circleGeometry args={[0.012, 16]} />
-        <meshStandardMaterial color="#5ccf7a" emissive="#5ccf7a" emissiveIntensity={1.4} />
-      </mesh>
-    </group>
-  )
-}
-
-export function SlidingGate({
-  look,
-  isOpen,
-  drive,
-  material,
-}: {
-  look: GateLook
-  isOpen: boolean
-  drive?: Drive
-  material: THREE.Material
-}) {
+export function SlidingGate({ look, isOpen, drive, material }: { look: GateLook; isOpen: boolean; drive?: Drive; material: THREE.Material }) {
   const { widthM: w, heightM: h } = look
+  const hardware = useGateHardware(look.hardwareColor)
   const leaf = useRef<THREE.Group>(null)
+  const pinion = useRef<THREE.Group>(null)
   const progress = useRef(0)
   const leafWidth = w + 0.15
+  // The leaf runs just behind the pillars.
   const z = 0.32
+  const run = w + 0.1
+  const motorX = w / 2 + 0.45
+  const rackZ = z + PANEL_DEPTH / 2 + 0.012
+  const pinionY = RACK_Y - 0.012 - 0.008 - PINION
+  const guideX = w / 2 + 0.12
+  // Where the leaf's leading and trailing edges come to rest.
+  const shut = -w / 2 - 0.05
+  const parked = shut + run + leafWidth
 
   useFrame((_, delta) => {
     if (!leaf.current) return
     progress.current = drive ? drive.position : THREE.MathUtils.damp(progress.current, isOpen ? 1 : 0, 1.1, delta)
-    leaf.current.position.x = -w / 2 - 0.05 + progress.current * (w + 0.1)
+    const travel = progress.current * run
+    leaf.current.position.x = shut + travel
+    // The pinion turns exactly as far as the rack passes over it.
+    if (pinion.current) pinion.current.rotation.z = -travel / PINION
   })
 
   return (
     <group>
-      {/* Ground track, from the catch side to the end of the run-back. */}
-      <Box
-        args={[leafWidth + w + 0.6, 0.02, 0.03]}
-        position={[w / 2 - 0.05, 0.01, z]}
-        color={STEEL}
-        metalness={0.6}
-        roughness={0.4}
-      />
-      <group ref={leaf} position={[-w / 2 - 0.05, 0, z]}>
-        <group position={[0, GROUND_CLEARANCE, 0]}>
-          <InfillPanel
-            width={leafWidth}
-            height={h - GROUND_CLEARANCE}
-            infill={look.infill}
-            material={material}
-          />
-        </group>
-        {[0.35, leafWidth - 0.35].map((x) => (
-          <mesh key={x} position={[x, 0.04, 0]} rotation={[Math.PI / 2, 0, 0]} castShadow>
-            <cylinderGeometry args={[0.04, 0.04, 0.03, 18]} />
-            <meshStandardMaterial color={STEEL} metalness={0.7} roughness={0.35} />
-          </mesh>
-        ))}
-        {look.motorised && (
-          <Box
-            args={[leafWidth, 0.03, 0.02]}
-            position={[leafWidth / 2, 0.16, PANEL_DEPTH / 2 + 0.012]}
-            color="#2b2e31"
-            metalness={0.5}
-            roughness={0.5}
-          />
-        )}
+      <group ref={leaf} position={[shut, 0, z]}>
+        <Parts material={material} deps={[leafWidth, h, look.infill]} make={() => panelParts(leafWidth, h - GROUND_CLEARANCE, look.infill, true, 0, GROUND_CLEARANCE)} />
+        {/* Grooved wheels let into the bottom rail. */}
+        <Parts
+          material={hardware.steel}
+          deps={[leafWidth]}
+          make={() =>
+            [0.35, leafWidth - 0.35].flatMap((x) => [post(0.036, 0.014, x, 0.05, 0.009, 'z', 18), post(0.036, 0.014, x, 0.05, -0.009, 'z', 18), part([0.13, 0.03, 0.062], [x, 0.082, 0])])
+          }
+        />
+        {look.motorised && <Parts material={hardware.dark} deps={[leafWidth]} make={() => rackParts(leafWidth - 0.04, rackZ - z)} position={[0.02, 0, 0]} />}
       </group>
-      {/* Guide post with top rollers holds the leaf upright as it runs. */}
-      <Box
-        args={[0.06, h + 0.05, 0.06]}
-        position={[w / 2 + 0.12, (h + 0.05) / 2, z + 0.12]}
-        color={STEEL}
-        metalness={0.4}
+
+      {/* Track, guide post and bracket, the catch on the closing pillar, and a stop at each end. */}
+      <Parts
+        material={hardware.steel}
+        deps={[w, h]}
+        make={() => {
+          const from = shut - 0.12
+          const to = parked + 0.16
+          const track = to - from
+          const catchY = GROUND_CLEARANCE + (h - GROUND_CLEARANCE) * 0.55
+          return [
+            part([track, 0.006, 0.07], [(from + to) / 2, 0.015, z]),
+            rodAt(0.009, track, (from + to) / 2, 0.021, z, 8),
+            // End stops.
+            ...[shut - 0.055, parked + 0.055].flatMap((x) => [part([0.05, 0.15, 0.06], [x, 0.085, z]), part([0.1, 0.012, 0.1], [x, 0.02, z])]),
+            // Guide post, with an arm over the top rail carrying the rollers.
+            part([0.06, h + 0.07, 0.06], [guideX, (h + 0.07) / 2, z + 0.15]),
+            part([0.16, 0.012, 0.03], [guideX, 0.022, z + 0.15]),
+            part([0.12, 0.012, 0.26], [guideX, h + 0.045, z + 0.05]),
+            ...[-1, 1].map((s) => post(0.007, 0.06, guideX, h + 0.015, z + s * (PANEL_DEPTH / 2 + 0.021), 'y', 8)),
+            // The catch: a cup the leading edge slides into, on a bracket off the pillar.
+            part([0.012, 0.16, 0.11], [shut - 0.012, catchY, z]),
+            ...[-1, 1].map((s) => part([0.07, 0.16, 0.008], [shut + 0.017, catchY, z + s * 0.045])),
+            part([0.05, 0.1, z - 0.045 - PILLAR / 2], [shut - 0.02, catchY, (z - 0.045 + PILLAR / 2) / 2]),
+          ]
+        }}
       />
-      <Box
-        args={[0.06, 0.05, 0.18]}
-        position={[w / 2 + 0.12, h - 0.02, z + 0.03]}
-        color={STEEL}
-        metalness={0.4}
-      />
-      {look.motorised && <SlidingMotor position={[w / 2 + 0.45, 0, z + 0.2]} />}
+      {/* Nylon rollers either side of the top rail, and the stops' bumpers. */}
+      <Parts material={hardware.nylon} deps={[h, guideX]} make={() => [-1, 1].map((s) => post(0.02, 0.045, guideX, h - 0.022, z + s * (PANEL_DEPTH / 2 + 0.021), 'y', 16))} />
+      <Parts material={hardware.rubber} deps={[shut, parked]} make={() => [part([0.028, 0.05, 0.05], [shut - 0.016, 0.12, z]), part([0.028, 0.05, 0.05], [parked + 0.016, 0.12, z])]} />
+
+      {look.motorised && (
+        <>
+          <Parts
+            material={hardware.pad}
+            deps={[motorX]}
+            make={() => [part([0.5, 0.05, 0.34], [motorX, 0.02, z + 0.22])]}
+          />
+          <Parts
+            material={hardware.dark}
+            deps={[motorX]}
+            make={() => [
+              part([0.34, 0.014, 0.24], [motorX, 0.052, z + 0.21]),
+              // Shaft from the gearbox to the pinion, and the release cover on the front.
+              post(0.012, 0.08, motorX, pinionY, z + 0.08, 'z', 12),
+              part([0.12, 0.07, 0.008], [motorX, 0.14, z + 0.302]),
+            ]}
+          />
+          <Parts material={hardware.motor} deps={[motorX]} make={() => [new RoundedBoxGeometry(0.29, 0.3, 0.2, 3, 0.03).translate(motorX, 0.21, z + 0.2)]} />
+          <Parts material={hardware.led} castShadow={false} deps={[motorX]} make={() => [post(0.008, 0.004, motorX, 0.29, z + 0.301, 'z')]} />
+          <group ref={pinion} position={[motorX, pinionY, rackZ]}>
+            <Parts material={hardware.steel} deps={[]} make={pinionParts} />
+          </group>
+          <PhotoBeams width={w} z={0.05} hardware={hardware} />
+        </>
+      )}
     </group>
   )
 }
 
-/** Keeps a cylinder stretched between two moving points. */
-function placeBetween(mesh: THREE.Object3D, from: THREE.Vector3, to: THREE.Vector3) {
-  const direction = to.clone().sub(from)
-  const length = Math.max(0.001, direction.length())
-  mesh.position.copy(from).addScaledVector(direction, 0.5)
-  mesh.quaternion.setFromUnitVectors(UP, direction.normalize())
-  mesh.scale.set(1, length, 1)
+// ------------------------------------------------------------- swing
+
+const UP = new THREE.Vector3(0, 1, 0)
+const heading = new THREE.Vector3()
+
+/** Turns a rigid part (built along +y from its own origin) to point from one place to another, level. */
+function aim(object: THREE.Object3D, from: Point, to: Point, side: number) {
+  heading.set(side * (to.x - from.x), 0, to.z - from.z).normalize()
+  object.quaternion.setFromUnitVectors(UP, heading)
 }
 
 function Leaf({
@@ -501,10 +261,13 @@ function Leaf({
   drive,
   pair,
   material,
-  hingeZ,
+  hardware,
+  leafZ,
+  backZ,
 }: {
   hingeX: number
   width: number
+  /** 1 for a leaf hung on the left, -1 on the right (its mirror image). */
   side: 1 | -1
   look: GateLook
   isOpen: boolean
@@ -512,529 +275,388 @@ function Leaf({
   /** One of two leaves that meet in the middle. */
   pair: boolean
   material: THREE.Material
-  hingeZ: number
+  hardware: GateHardware
+  /** Middle of the closed leaf, and the property face of the post it hangs on. */
+  leafZ: number
+  backZ: number
 }) {
-  const group = useRef<THREE.Group>(null)
-  const progress = useRef(0)
-  const ramBody = useRef<THREE.Mesh>(null)
-  const ramRod = useRef<THREE.Mesh>(null)
-  const armA = useRef<THREE.Mesh>(null)
-  const armB = useRef<THREE.Mesh>(null)
+  const out = !!look.opensOut
   const h = look.heightM - GROUND_CLEARANCE
+  // The hinge line is on the face the leaf turns towards, so it clears the pillar as it opens.
+  const hingeZ = leafZ + (LEAF_DEPTH / 2) * (out ? -1 : 1)
+  const inside = insideFace(out)
+  const middle = inside - LEAF_DEPTH / 2
   const mountY = Math.min(0.75, h * 0.45)
-  const showMotor = look.motorised
-  // Fixed points on the pillar (or post) behind the hinge.
-  const bracket = useMemo(
-    () => new THREE.Vector3(hingeX - side * 0.12, mountY, hingeZ + 0.16),
-    [hingeX, side, mountY, hingeZ]
-  )
-  const armPivot = useMemo(
-    () => new THREE.Vector3(hingeX - side * 0.06, mountY + 0.1, hingeZ + 0.3),
-    [hingeX, side, mountY, hingeZ]
-  )
-  const scratch = useMemo(
-    () => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), e: new THREE.Vector3() }),
-    []
-  )
-  const ramAttach = Math.min(0.85, width * 0.6)
-  const armAttach = Math.min(0.4, width * 0.4)
+  const motor = look.motorised ? look.swingMotor : null
+  const onPosts = look.kind === 'pedestrian'
+
+  const group = useRef<THREE.Group>(null)
+  const ramBody = useRef<THREE.Group>(null)
+  const ramRod = useRef<THREE.Group>(null)
+  const armA = useRef<THREE.Group>(null)
+  const armB = useRef<THREE.Group>(null)
+  const progress = useRef(0)
+
+  const ram = useMemo(() => ramFor(width, out), [width, out])
+  const back = backZ - hingeZ
+  const arm = useMemo(() => armFor(width, out, { x: onPosts ? -0.15 : -0.2, z: back + 0.15 }), [width, out, back, onPosts])
 
   useFrame((_, delta) => {
     const leaf = group.current
     if (!leaf) return
     const travel = drive ? drive.position : THREE.MathUtils.damp(progress.current, isOpen ? 1 : 0, 1.3, delta)
     progress.current = travel
-    const turned = pair ? leafPosition(travel, side === 1 ? 'first' : 'second') : travel
-    // Leaves open inward, towards the camera: about 90°, a little short
-    // of it as a real stop would leave them.
-    leaf.rotation.y = -side * turned * (Math.PI / 2) * 0.94
-    leaf.updateMatrixWorld()
-    if (!showMotor) return
+    const angle = (pair ? leafPosition(travel, side === 1 ? 'first' : 'second') : travel) * FULL_SWING
+    leaf.rotation.y = -side * angle * (out ? -1 : 1)
 
-    if (look.swingMotor === 'ram' && ramBody.current && ramRod.current) {
-      const attach = leaf.localToWorld(
-        scratch.a.set(side * ramAttach, mountY - GROUND_CLEARANCE, PANEL_DEPTH / 2 + 0.03)
-      )
-      const direction = scratch.b.copy(attach).sub(bracket).normalize()
-      const bodyEnd = scratch.e.copy(bracket).addScaledVector(direction, 0.5)
-      placeBetween(ramBody.current, bracket, bodyEnd)
-      placeBetween(ramRod.current, bodyEnd, attach)
+    if (motor === 'ram' && ramBody.current && ramRod.current) {
+      const attach = onLeaf(ram.along, ram.off, angle, out)
+      aim(ramBody.current, ram.bracket, attach, side)
+      ramRod.current.quaternion.copy(ramBody.current.quaternion)
+      ramRod.current.position.set(side * attach.x, 0, attach.z)
     }
-
-    if (look.swingMotor === 'arm' && armA.current && armB.current) {
-      // Two-link arm: find the elbow from the two link lengths, in plan.
-      const attach = leaf.localToWorld(
-        scratch.a.set(side * armAttach, mountY + 0.1 - GROUND_CLEARANCE, PANEL_DEPTH / 2 + 0.03)
-      )
-      const l1 = 0.42
-      const l2 = 0.4
-      const dx = attach.x - armPivot.x
-      const dz = attach.z - armPivot.z
-      const d = Math.min(l1 + l2 - 0.001, Math.max(Math.abs(l1 - l2) + 0.001, Math.hypot(dx, dz)))
-      const along = (l1 * l1 - l2 * l2 + d * d) / (2 * d)
-      const across = Math.sqrt(Math.max(0, l1 * l1 - along * along))
-      const ux = dx / Math.hypot(dx, dz)
-      const uz = dz / Math.hypot(dx, dz)
-      // The elbow folds away from the opening, the way the arm is fitted.
-      const elbow = scratch.e.set(
-        armPivot.x + ux * along - side * uz * across * -1,
-        armPivot.y,
-        armPivot.z + uz * along + side * ux * across * -1
-      )
-      if (elbow.z < armPivot.z - 0.05)
-        elbow.set(
-          armPivot.x + ux * along + side * uz * across * -1,
-          armPivot.y,
-          armPivot.z + uz * along - side * ux * across * -1
-        )
-      placeBetween(armA.current, armPivot, elbow)
-      placeBetween(armB.current, elbow, scratch.b.set(attach.x, armPivot.y, attach.z))
+    if (motor === 'arm' && armA.current && armB.current) {
+      const { attach, elbow } = armPose(arm, angle, out)
+      aim(armA.current, arm.pivot, elbow, side)
+      armB.current.position.set(side * elbow.x, 0, elbow.z)
+      aim(armB.current, elbow, attach, side)
     }
   })
 
-  const handleX = side * (width - 0.12)
+  const sx = (x: number) => side * x
+  // Brackets reach from the post's property face to wherever the motor is held.
+  const held = motor === 'ram' ? ram.bracket : arm.pivot
 
   return (
-    <group>
-      <group ref={group} position={[hingeX, GROUND_CLEARANCE, hingeZ]}>
-        <group position={[side === 1 ? 0 : -width, 0, 0]}>
-          <InfillPanel width={width} height={h} infill={look.infill} material={material} />
-        </group>
-        <Hinge position={[0, 0.25, 0]} color={look.hardwareColor} />
-        <Hinge position={[0, h - 0.25, 0]} color={look.hardwareColor} />
-        {/* Latch and pull handle on the free edge. */}
-        <Box
-          args={[0.08, 0.14, 0.04]}
-          position={[handleX, Math.min(1.05, h * 0.55), PANEL_DEPTH / 2 + 0.02]}
-          color={look.hardwareColor}
-          metalness={0.7}
-          roughness={0.35}
+    <group position={[hingeX, 0, hingeZ]}>
+      <group ref={group} position={[0, GROUND_CLEARANCE, 0]}>
+        <Parts
+          material={material}
+          deps={[width, h, look.infill, side, middle, pair]}
+          make={() => [
+            ...panelParts(width, h, look.infill, true, side === 1 ? 0 : -width, 0, middle),
+            // On a pair, the leaf that opens first carries a strip over the join.
+            ...(pair && side === 1 ? [part([0.05, h - 0.02, 0.005], [width + 0.008, h / 2, out ? inside - LEAF_DEPTH - 0.003 : inside + 0.003])] : []),
+          ]}
         />
+        <Parts
+          material={hardware.finish}
+          deps={[width, h, side, inside, out]}
+          make={() => {
+            const y = Math.min(1.05, h * 0.55)
+            const edge = sx(width - 0.075)
+            const outer = inside - LEAF_DEPTH
+            return [
+              // Hinges: a knuckle on the pin with a strap onto the leaf's stile.
+              ...[0.25, h - 0.25].flatMap((at) => [
+                post(0.017, 0.11, 0, at, out ? -0.006 : 0.006, 'y', 12),
+                part([0.11, 0.05, 0.007], [sx(0.055), at, out ? outer - 0.004 : inside + 0.004]),
+              ]),
+              // Latch plate and a lever on both faces.
+              part([0.04, 0.16, 0.008], [edge, y, inside + 0.004]),
+              part([0.04, 0.16, 0.008], [edge, y, outer - 0.004]),
+              ...[inside + 0.035, outer - 0.035].flatMap((z) => [post(0.008, 0.06, edge, y + 0.03, z - Math.sign(z - middle) * 0.02, 'z', 10), part([0.11, 0.018, 0.012], [edge - sx(0.045), y + 0.03, z])]),
+            ]
+          }}
+        />
+        {(motor === 'ram' || motor === 'arm') && (
+          <Parts
+            material={hardware.steel}
+            deps={[motor, ram, arm, side, inside, mountY]}
+            make={() => {
+              const [along, off] = motor === 'ram' ? [ram.along, ram.off] : [arm.along, arm.off]
+              const y = mountY - GROUND_CLEARANCE
+              return [part([0.09, 0.09, 0.008], [sx(along), y, inside + 0.004]), part([0.03, 0.05, off - inside], [sx(along), y, (inside + off) / 2]), post(0.011, 0.075, sx(along), y, off, 'y', 10)]
+            }}
+          />
+        )}
       </group>
 
-      {showMotor && look.swingMotor === 'ram' && (
+      {motor === 'ram' && (
         <>
-          <Box
-            args={[0.1, 0.12, 0.08]}
-            position={[bracket.x, bracket.y, bracket.z - 0.03]}
-            color={STEEL}
-            metalness={0.5}
+          <Parts
+            material={hardware.steel}
+            deps={[ram, side, mountY, back]}
+            make={() => {
+              const { x, z } = ram.bracket
+              const parts = [post(0.012, 0.13, sx(x), mountY, z, 'y', 10)]
+              // Opening in, the bracket stands off the back of the post; opening out, off its face in the opening.
+              if (out && !onPosts) parts.push(part([x + 0.02, 0.014, 0.08], [sx(x / 2), mountY - 0.055, z]), part([0.012, 0.16, 0.12], [sx(-0.004), mountY, z]))
+              else parts.push(part([out ? x + 0.08 : 0.07, 0.014, z - back + 0.03], [sx(out ? (x - 0.05) / 2 : x), mountY - 0.055, (z + back + 0.03) / 2]), part([onPosts ? 0.08 : 0.12, 0.16, 0.01], [sx(onPosts ? -0.06 : -0.12), mountY, back + 0.005]))
+              return parts
+            }}
           />
-          <mesh ref={ramBody} castShadow>
-            <cylinderGeometry args={[0.042, 0.042, 1, 18]} />
-            <meshStandardMaterial color={MOTOR_GREY} roughness={0.45} metalness={0.15} />
-          </mesh>
-          <mesh ref={ramRod} castShadow>
-            <cylinderGeometry args={[0.016, 0.016, 1, 12]} />
-            <meshStandardMaterial color="#d9dde1" roughness={0.2} metalness={0.9} />
-          </mesh>
+          <group ref={ramBody} position={[sx(ram.bracket.x), mountY, ram.bracket.z]}>
+            <Parts material={hardware.motor} deps={[ram.body]} make={() => [post(0.034, ram.body * 0.62, 0, ram.body * 0.69, 0, 'y', 18), post(0.043, ram.body * 0.38, 0, ram.body * 0.19, 0, 'y', 18)]} />
+            <Parts material={hardware.dark} deps={[ram.body]} make={() => [post(0.036, 0.02, 0, ram.body - 0.01, 0, 'y', 18), post(0.0445, 0.012, 0, ram.body * 0.38, 0, 'y', 18)]} />
+          </group>
+          {/* A rod of fixed length that slides in the body, held at the leaf. */}
+          <group position={[0, mountY, 0]}>
+            <group ref={ramRod}>
+              <Parts material={hardware.rod} deps={[ram.rod]} make={() => [post(0.012, ram.rod, 0, -ram.rod / 2, 0, 'y', 12)]} />
+            </group>
+          </group>
         </>
       )}
-      {showMotor && look.swingMotor === 'arm' && (
+
+      {motor === 'arm' && (
         <>
-          <RoundedBox
-            args={[0.26, 0.32, 0.18]}
-            radius={0.03}
-            smoothness={3}
-            position={[armPivot.x, armPivot.y - 0.02, armPivot.z - 0.1]}
-            castShadow
-          >
-            <meshStandardMaterial color={MOTOR_GREY} roughness={0.45} metalness={0.1} />
-          </RoundedBox>
-          <mesh ref={armA} castShadow>
-            <boxGeometry args={[0.045, 1, 0.02]} />
-            <meshStandardMaterial color={MOTOR_DARK} metalness={0.5} roughness={0.45} />
-          </mesh>
-          <mesh ref={armB} castShadow>
-            <boxGeometry args={[0.04, 1, 0.018]} />
-            <meshStandardMaterial color={MOTOR_DARK} metalness={0.5} roughness={0.45} />
-          </mesh>
+          <Parts
+            material={hardware.motor}
+            deps={[arm, side, mountY]}
+            make={() => [new RoundedBoxGeometry(0.24, 0.3, 0.18, 3, 0.028).translate(sx(held.x), mountY + 0.2, held.z)]}
+          />
+          <Parts
+            material={hardware.dark}
+            deps={[arm, side, mountY, back]}
+            make={() => [
+              // Wall plate, standing the housing off the post, and the output shaft under it.
+              part([onPosts ? 0.1 : 0.2, 0.26, held.z - 0.09 - back + 0.01], [sx(onPosts ? -0.06 : held.x), mountY + 0.2, (held.z - 0.08 + back) / 2]),
+              post(0.022, 0.09, sx(held.x), mountY + 0.02, held.z, 'y', 14),
+            ]}
+          />
+          {(
+            [
+              [armA, arm.first, held, 0.012],
+              [armB, arm.second, held, -0.012],
+            ] as const
+          ).map(([ref, length, at, lift], i) => (
+            <group key={i} position={[0, mountY + lift, 0]}>
+              <group ref={ref} position={[sx(at.x), 0, at.z]}>
+                {/* Flat bar: upright in section, so it shows from the side, with a pin at the end. */}
+                <Parts material={hardware.steel} deps={[length]} make={() => [new THREE.BoxGeometry(0.035, length, 0.02).translate(0, length / 2, 0), new THREE.CylinderGeometry(0.02, 0.02, 0.046, 12).rotateX(Math.PI / 2).translate(0, length, 0)]} />
+              </group>
+            </group>
+          ))}
         </>
       )}
-      {showMotor && look.swingMotor === 'underground' && (
-        // The foundation box lid under the hinge is all that shows.
-        <Box
-          args={[0.42, 0.02, 0.34]}
-          position={[hingeX + side * 0.14, 0.01, hingeZ + 0.06]}
-          color="#6b7075"
-          metalness={0.6}
-          roughness={0.5}
-        />
+
+      {motor === 'underground' && (
+        // The foundation box lid under the hinge, and the shoe the leaf stands in, are all that shows.
+        <Parts material={hardware.dark} deps={[side]} make={() => [part([0.42, 0.012, 0.34], [sx(0.13), 0.021, 0]), part([0.05, 0.05, 0.05], [sx(0.03), 0.045, 0])]} />
       )}
     </group>
   )
 }
 
-export function SwingGate({
-  look,
-  isOpen,
-  drive,
-  material,
-  posts,
-}: {
-  look: GateLook
-  isOpen: boolean
-  drive?: Drive
-  material: THREE.Material
-  posts: boolean
-}) {
+export function SwingGate({ look, isOpen, drive, material, posts }: { look: GateLook; isOpen: boolean; drive?: Drive; material: THREE.Material; posts: boolean }) {
+  const hardware = useGateHardware(look.hardwareColor)
   const w = look.widthM
   const leaves = look.kind === 'pedestrian' ? 1 : look.leaves
   const gap = 0.02
   const leafWidth = w / leaves - gap
-  const hingeZ = posts ? 0.07 : PILLAR / 2 - 0.06
-  // Outward is the same gate and motors seen from the other side: mirrored front to back.
-  return (
-    <group scale={[1, 1, look.opensOut ? -1 : 1]}>
-      <Leaf
-        hingeX={-w / 2 + gap / 2}
-        width={leafWidth}
-        side={1}
-        look={look}
-        isOpen={isOpen} drive={drive}
-        material={material}
-        hingeZ={hingeZ}
-        pair={leaves === 2}
-      />
-      {leaves === 2 && (
-        <Leaf
-          hingeX={w / 2 - gap / 2}
-          width={leafWidth}
-          side={-1}
-          look={look}
-          isOpen={isOpen} drive={drive}
-          material={material}
-          hingeZ={hingeZ}
-          pair
-        />
-      )}
-    </group>
-  )
-}
-
-/**
- * A wall with an opening and the shutter face-fixed above it: a house
- * window, or — for a shop shutter — a shopfront at street level with a
- * deeper hood and a heavier curtain.
- */
-function WindowShutter({ look, isOpen, drive }: { look: GateLook; isOpen: boolean; drive?: Drive }) {
-  const textures = useSceneTextures()
-  const material = usePanelMaterial(look)
-  const { widthM: w, heightM: h, slatM } = look
-  const shop = look.kind === 'shop'
-  const sill = shop ? 0 : 0.9
-  const wallW = Math.max(w + 3.2, 5.5)
-  const boxH = shop ? 0.42 : slatM > 0.045 ? 0.25 : 0.2
-  const boxD = shop ? 0.36 : 0.22
-  const guideW = shop ? 0.08 : 0.05
-  // Shopfront glazing bars roughly every 1.2 m.
-  const mullions = Math.max(2, Math.round(w / 1.2))
-  const wallH = sill + h + boxH + 0.9
-  const wallT = 0.25
-  const face = wallT / 2
-  const curtain = useRef<THREE.Group>(null)
-  const progress = useRef(0)
-  const slatCount = Math.ceil(h / slatM)
-  const boxBottom = sill + h
-
-  useFrame((_, delta) => {
-    const group = curtain.current
-    if (!group) return
-    progress.current = drive ? drive.position : THREE.MathUtils.damp(progress.current, isOpen ? 1 : 0, 1.0, delta)
-    const bottom = sill + progress.current * (h - 0.02)
-    group.position.y = bottom
-    // Slats above the box's underside are rolled up inside it.
-    group.children.forEach((child, i) => {
-      child.visible = bottom + i * slatM + slatM * 0.5 < boxBottom + 0.001
-    })
-  })
-
-  const wallMaterial = (
-    <meshStandardMaterial
-      color={shop ? '#b8b3aa' : '#c9b497'}
-      roughness={0.95}
-      map={textures.plaster.map}
-      bumpMap={textures.plaster.detail}
-      bumpScale={0.015}
-    />
-  )
-  const side = (wallW - w) / 2
-
+  const out = !!look.opensOut
+  const backZ = posts ? 0.05 : PILLAR / 2
+  // Hung near the face the leaves open towards, so they fold back clear of the posts.
+  const leafZ = (posts ? 0.07 : PILLAR / 2 - 0.06) * (out ? -1 : 1)
+  const shared = { width: leafWidth, look, isOpen, drive, material, hardware, leafZ, backZ, pair: leaves === 2 }
   return (
     <group>
-      {/* Wall in four pieces around the opening. */}
-      <mesh position={[-(w / 2 + side / 2), wallH / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[side, wallH, wallT]} />
-        {wallMaterial}
-      </mesh>
-      <mesh position={[w / 2 + side / 2, wallH / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[side, wallH, wallT]} />
-        {wallMaterial}
-      </mesh>
-      {sill > 0 && (
-        <mesh position={[0, sill / 2, 0]} castShadow receiveShadow>
-          <boxGeometry args={[w, sill, wallT]} />
-          {wallMaterial}
-        </mesh>
-      )}
-      <mesh position={[0, (wallH + sill + h) / 2, 0]} castShadow receiveShadow>
-        <boxGeometry args={[w, wallH - sill - h, wallT]} />
-        {wallMaterial}
-      </mesh>
-      {/* Eave and gutter. */}
-      <Box args={[wallW + 0.6, 0.12, 0.7]} position={[0, wallH + 0.06, 0.2]} color="#55595c" roughness={0.8} />
-      <Box args={[wallW + 0.6, 0.1, 0.1]} position={[0, wallH - 0.02, 0.58]} color="#e9e9e6" roughness={0.6} />
-
-      {shop ? (
-        <>
-          {/* Shopfront: dark aluminium frame, glazing and a lit interior. */}
-          <Box args={[w, 0.06, 0.08]} position={[0, h - 0.03, -0.05]} color="#2f3336" metalness={0.5} />
-          {Array.from({ length: mullions + 1 }, (_, i) => (
-            <Box
-              key={i}
-              args={[0.06, h, 0.08]}
-              position={[-w / 2 + 0.03 + (i * (w - 0.06)) / mullions, h / 2, -0.05]}
-              color="#2f3336"
-              metalness={0.5}
-            />
-          ))}
-          <mesh position={[0, h / 2, -0.05]}>
-            <planeGeometry args={[w - 0.06, h - 0.06]} />
-            <meshPhysicalMaterial color="#a9bfcc" roughness={0.05} metalness={0.1} transparent opacity={0.4} />
-          </mesh>
-          <mesh position={[0, h / 2, -1.2]}>
-            <planeGeometry args={[w + 0.4, h + 0.4]} />
-            <meshStandardMaterial color="#d9d4c8" roughness={1} />
-          </mesh>
-          {/* The shop floor, so the open shutter shows an interior, not lawn. */}
-          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.003, -0.6]} receiveShadow>
-            <planeGeometry args={[w + 0.4, 1.2]} />
-            <meshStandardMaterial color="#9c968b" roughness={0.85} />
-          </mesh>
-        </>
-      ) : (
-        <>
-          {/* Window: frame, glass and a dim room behind. */}
-          <Box args={[w, 0.05, 0.06]} position={[0, sill + 0.025, -0.02]} color="#f1f1ee" />
-          <Box args={[w, 0.05, 0.06]} position={[0, sill + h - 0.025, -0.02]} color="#f1f1ee" />
-          <Box args={[0.05, h, 0.06]} position={[-w / 2 + 0.025, sill + h / 2, -0.02]} color="#f1f1ee" />
-          <Box args={[0.05, h, 0.06]} position={[w / 2 - 0.025, sill + h / 2, -0.02]} color="#f1f1ee" />
-          <Box args={[0.04, h, 0.05]} position={[0, sill + h / 2, -0.02]} color="#f1f1ee" />
-          <mesh position={[0, sill + h / 2, -0.02]}>
-            <planeGeometry args={[w - 0.1, h - 0.1]} />
-            <meshPhysicalMaterial color="#9fb6c4" roughness={0.05} metalness={0.1} transparent opacity={0.45} />
-          </mesh>
-          <mesh position={[0, sill + h / 2, -0.5]}>
-            <planeGeometry args={[w + 0.4, h + 0.4]} />
-            <meshStandardMaterial color="#3a3a38" roughness={1} />
-          </mesh>
-          <Box
-            args={[w + 0.12, 0.04, 0.2]}
-            position={[0, sill - 0.02, face + 0.05]}
-            color="#d8d2c6"
-            roughness={0.9}
-          />
-        </>
-      )}
-
-      {/* Shutter box, guides and curtain. */}
-      <RoundedBox
-        args={[w + 0.12, boxH, boxD]}
-        radius={0.02}
-        smoothness={3}
-        position={[0, boxBottom + boxH / 2, face + boxD / 2]}
-        material={material}
-        castShadow
+      <Leaf hingeX={-w / 2 + gap / 2} side={1} {...shared} />
+      {leaves === 2 && <Leaf hingeX={w / 2 - gap / 2} side={-1} {...shared} />}
+      {/* What the closed leaves come up against: a stop in the ground where two meet, a strip on the post for one. */}
+      <Parts
+        material={leaves === 2 ? hardware.steel : material}
+        deps={[w, leaves, leafZ, out, look.heightM]}
+        make={() => {
+          const z = leafZ + (out ? 1 : -1) * (LEAF_DEPTH / 2 + 0.012)
+          return leaves === 2 ? [part([0.12, 0.09, 0.016], [0, 0.06, z]), part([0.14, 0.012, 0.09], [0, 0.021, z + (out ? 0.03 : -0.03)])] : [part([0.03, look.heightM * 0.7, 0.012], [w / 2 - 0.012, look.heightM * 0.5, z])]
+        }}
       />
-      {[-1, 1].map((s) => (
-        <Box
-          key={s}
-          args={[guideW, h, 0.07]}
-          position={[s * (w / 2 + guideW / 2 + 0.01), sill + h / 2, face + 0.04]}
-          material={material}
-        />
-      ))}
-      <group ref={curtain} position={[0, sill, face + 0.04]}>
-        {Array.from({ length: slatCount }, (_, i) => (
-          <Box
-            key={i}
-            args={[w + 0.03, i === 0 ? slatM * 1.15 : slatM * 0.94, i === 0 ? 0.03 : 0.012]}
-            position={[0, i * slatM + slatM / 2, 0]}
-            material={material}
-          />
-        ))}
-      </group>
-
-      {shop ? (
-        // A footpath in front of the shopfront.
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, face + 1.6]} receiveShadow>
-          <planeGeometry args={[wallW + 4, 3]} />
-          <meshStandardMaterial color="#c4bfb5" roughness={0.9} map={textures.concrete.map} />
-        </mesh>
-      ) : (
-        <>
-          {/* A garden bed under the window. */}
-          <mesh position={[0, 0.06, face + 0.55]} receiveShadow>
-            <boxGeometry args={[wallW - 0.4, 0.12, 0.9]} />
-            <meshStandardMaterial color="#4e4436" roughness={1} map={textures.mulch.map} />
-          </mesh>
-          {[-1.6, -0.6, 0.5, 1.4].map((x, i) => (
-            <mesh
-              key={x}
-              position={[x * Math.max(1, w / 2.2), 0.32, face + 0.55]}
-              scale={[0.36, 0.3 + (i % 2) * 0.08, 0.32]}
-              castShadow
-            >
-              <sphereGeometry args={[1, 14, 10]} />
-              <meshStandardMaterial color={i % 2 ? '#4d6842' : '#5b7449'} roughness={1} />
-            </mesh>
-          ))}
-        </>
-      )}
+      {look.motorised && <PhotoBeams width={w} z={posts ? (out ? 0.02 : -0.02) : out ? 0.0 : -0.1} hardware={hardware} />}
     </group>
   )
 }
 
-function GateLayout({ look, isOpen, drive }: { look: GateLook; isOpen: boolean; drive?: Drive }) {
+// ------------------------------------------------------------ layout
+
+const GateLayoutView = memo(function GateLayoutView({ look, m, drawing, children }: { look: GateLook; m: HouseMaterials; drawing: boolean; children?: ReactNode }) {
   const material = usePanelMaterial(look)
   const { widthM: w, heightM: h, kind } = look
+  const l = gateLayout(look)
 
   if (kind === 'fence') {
-    // A short run sits in a block of ordinary width, the rest of the front in
-    // plain Colorbond: side fences only a metre apart would wall the camera in.
-    const half = Math.max(w / 2, BLOCK_MIN_HALF)
     return (
       <group>
         <FenceRun fromX={-w / 2} toX={w / 2} height={h} look={look} material={material} />
-        {half > w / 2 && <FenceInfill half={half} w={w} />}
-        <Boundary left={-half} right={half} height={h} cornerPosts={half === w / 2} material={material} />
+        <MergeStatic bakeKey={`${w}:${l.half}:${l.depth}:${m.fenceSheet.uuid}`}>
+          {/* Plain neighbour-style fencing either side of a short run, so the new section stands out. */}
+          {l.half > w / 2 && (
+            <>
+              <ColorbondFence from={[-l.half, 0]} to={[-w / 2 - 0.06, 0]} m={m} />
+              <ColorbondFence from={[w / 2 + 0.06, 0]} to={[l.half, 0]} m={m} />
+            </>
+          )}
+        </MergeStatic>
+        {/* No shadows from these: on a short run they would fall right across it. Seen end on in 2D, they are left out. */}
+        <group visible={!drawing}>
+          <MergeStatic bakeKey={`${l.half}:${l.depth}:${m.fenceSheet.uuid}`}>
+            <SideFences half={l.half} depth={l.depth} m={m} cast={false} />
+          </MergeStatic>
+        </group>
+        <OwnHouse half={l.half} depth={l.depth} m={m} />
       </group>
     )
   }
 
   const posts = kind === 'pedestrian'
-  const sideRun = kind === 'sliding' ? w + 0.8 : Math.max(2.5, w * 0.6)
-  const post = posts ? 0.1 : PILLAR
-  const edge = w / 2 + post
-  const frontHalf = Math.max(8.5, edge + sideRun + 0.6, edge + Math.max(2.5, w * 0.6) + 0.6)
-
-  // Sliding to the left is the whole installation mirrored side to side.
+  // Beside a steel gate post the first panel butts straight up to it; beside a pillar it starts with a fence post.
+  const start = posts ? l.edge - FENCE_POST / 2 : l.edge
+  const run = { height: h, look, material }
   return (
+    // Sliding to the left is the whole installation mirrored side to side.
     <group scale={[kind === 'sliding' && look.slidesLeft ? -1 : 1, 1, 1]}>
       {posts ? (
-        <>
-          <Box
-            args={[post, h + 0.08, post]}
-            position={[-w / 2 - post / 2, (h + 0.08) / 2, 0]}
-            material={material}
-          />
-          <Box
-            args={[post, h + 0.08, post]}
-            position={[w / 2 + post / 2, (h + 0.08) / 2, 0]}
-            material={material}
-          />
-        </>
+        <Parts
+          material={material}
+          deps={[l.edge, l.half, h]}
+          make={() => [
+            ...[-1, 1].flatMap((s) => [part([l.post, h + 0.08, l.post], [s * (w / 2 + l.post / 2), (h + 0.08) / 2, 0]), part([l.post + 0.012, 0.012, l.post + 0.012], [s * (w / 2 + l.post / 2), h + 0.086, 0])]),
+            ...[-1, 1].map((s) => part([0.1, h + 0.1, 0.1], [s * (l.half + 0.05), (h + 0.1) / 2, 0])),
+          ]}
+        />
       ) : (
-        <>
+        <MergeStatic bakeKey={`${w}:${h}:${l.half}`}>
           <Pillar x={-w / 2 - PILLAR / 2} height={h + 0.15} />
           <Pillar x={w / 2 + PILLAR / 2} height={h + 0.15} />
-        </>
+          <Pillar x={-l.half - PILLAR / 2} height={h + 0.15} />
+          <Pillar x={l.half + PILLAR / 2} height={h + 0.15} />
+        </MergeStatic>
       )}
-      <FenceRun fromX={-edge} toX={-edge - Math.max(2.5, w * 0.6)} height={h} look={look} material={material} />
-      <FenceRun fromX={edge} toX={edge + sideRun} height={h} look={look} material={material} />
-      {/* The front fence carries on to the side boundaries, which return
-          back along the block, so the property is enclosed. */}
-      <FenceRun fromX={-edge - Math.max(2.5, w * 0.6)} toX={-frontHalf} height={h} look={look} material={material} />
-      <FenceRun fromX={edge + sideRun} toX={frontHalf} height={h} look={look} material={material} />
-      <Boundary left={-frontHalf} right={frontHalf} height={h} cornerPosts={posts} material={material} pillars={!posts} />
-      {kind === 'sliding' ? (
-        <SlidingGate look={look} isOpen={isOpen} drive={drive} material={material} />
-      ) : (
-        <SwingGate look={look} isOpen={isOpen} drive={drive} material={material} posts={posts} />
-      )}
+      {/* The front fence carries on to the side boundaries, so the property is enclosed. */}
+      <FenceRun {...run} fromX={-l.edge - l.runs[0]} toX={-start} sharedPost={posts ? 'right' : undefined} />
+      <FenceRun {...run} fromX={start} toX={l.edge + l.runs[1]} sharedPost={posts ? 'left' : undefined} />
+      <FenceRun {...run} fromX={-l.half} toX={-l.edge - l.runs[0]} sharedPost="right" />
+      <FenceRun {...run} fromX={l.edge + l.runs[1]} toX={l.half} sharedPost="left" />
+      <MergeStatic bakeKey={`${l.half}:${l.depth}:${m.fenceSheet.uuid}`}>
+        <SideFences half={l.half} depth={l.depth} m={m} />
+      </MergeStatic>
+      <OwnHouse half={l.half} depth={l.depth} m={m} />
+      {children}
     </group>
   )
-}
+})
 
-const BLOCK_MIN_HALF = 3
-
-/** Plain neighbour-style fencing either side of a short run, so the new section stands out. */
-function FenceInfill({ half, w }: { half: number; w: number }) {
-  const m = useHouseMaterials(usePbrTextures())
+/** Colorbond fences running back along both side boundaries. */
+function SideFences({ half, depth, m, cast }: { half: number; depth: number; m: HouseMaterials; cast?: boolean }) {
   return (
     <>
-      <ColorbondFence from={[-half, 0]} to={[-w / 2 - 0.06, 0]} m={m} />
-      <ColorbondFence from={[w / 2 + 0.06, 0]} to={[half, 0]} m={m} />
+      {[-1, 1].map((s) => (
+        <ColorbondFence key={s} from={[s * (half + 0.1), 0.12]} to={[s * (half + 0.1), depth]} m={m} cast={cast} />
+      ))}
     </>
   )
 }
 
-/**
- * Corner posts (or pillars) where the front fence meets the side
- * boundaries, Colorbond side fences running back along the block, and
- * the house at the end of the driveway.
- */
-function Boundary({
-  left,
-  right,
-  height,
-  cornerPosts,
-  pillars = false,
-  material,
-}: {
-  left: number
-  right: number
-  height: number
-  cornerPosts: boolean
-  pillars?: boolean
-  material: THREE.Material
-}) {
-  const m = useHouseMaterials(usePbrTextures())
-  const depth = 16
+/** The house at the end of the driveway, behind the camera: only the street view sees it. */
+function OwnHouse({ half, depth, m }: { half: number; depth: number; m: HouseMaterials }) {
   return (
-    <group>
-      {pillars ? (
-        <>
-          <Pillar x={left - PILLAR / 2} height={height + 0.15} />
-          <Pillar x={right + PILLAR / 2} height={height + 0.15} />
-        </>
-      ) : cornerPosts ? (
-        <>
-          <Box args={[0.1, height + 0.1, 0.1]} position={[left - 0.05, (height + 0.1) / 2, 0]} material={material} />
-          <Box args={[0.1, height + 0.1, 0.1]} position={[right + 0.05, (height + 0.1) / 2, 0]} material={material} />
-        </>
-      ) : null}
-      <ColorbondFence from={[left - 0.1, 0.12]} to={[left - 0.1, depth]} m={m} />
-      <ColorbondFence from={[right + 0.1, 0.12]} to={[right + 0.1, depth]} m={m} />
-      <group rotation={[0, Math.PI, 0]} position={[0, 0, depth + 3]}>
-        <NeighbourHouse position={[0, 0, 0]} width={Math.min(14, right - left - 2)} depth={12} m={m} doorColor="#3d4144" />
-      </group>
+    <group rotation={[0, Math.PI, 0]} position={[0, 0, depth + 3]}>
+      <MergeStatic bakeKey={`${half}:${m.brick.uuid}`}>
+        <NeighbourHouse position={[0, 0, 0]} width={Math.min(14, half * 2 - 2)} depth={12} m={m} doorColor="#3d4144" />
+      </MergeStatic>
     </group>
   )
 }
 
-/** The rest of the building behind a shutter's wall, so it reads as a home or shop. */
-function ShutterBuilding({ look }: { look: GateLook }) {
-  const m = useHouseMaterials(usePbrTextures())
-  const shop = look.kind === 'shop'
-  const w = Math.max(look.widthM + 3.2, 5.5)
-  const sill = shop ? 0 : 0.9
-  const boxH = shop ? 0.42 : look.slatM > 0.045 ? 0.25 : 0.2
-  const h = sill + look.heightM + boxH + 0.9
-  const depth = shop ? 10 : 8
+function Mechanism({ look, isOpen, drive }: { look: GateLook; isOpen: boolean; drive?: Drive }) {
+  const material = usePanelMaterial(look)
+  if (look.kind === 'sliding') return <SlidingGate look={look} isOpen={isOpen} drive={drive} material={material} />
+  return <SwingGate look={look} isOpen={isOpen} drive={drive} material={material} posts={look.kind === 'pedestrian'} />
+}
+
+/** Metres in front of the product at which the 2D elevation cuts the ground; inside what the camera draws (framing.ts). */
+const SECTION = 3
+
+const LABEL_PX = 24
+
+/** Metres on screen per drawn label height, so the size lines stay readable at any zoom and screen. */
+function useLabelScale() {
+  const [scale, setScale] = useState(1)
+  useFrame(({ camera, size }) => {
+    const lens = camera as THREE.PerspectiveCamera
+    const perPixel = (2 * Math.tan((lens.fov * Math.PI) / 360) * camera.position.z) / size.height
+    const next = (LABEL_PX * perPixel) / LABEL_HEIGHT
+    if (Math.abs(next / scale - 1) > 0.15) setScale(next)
+  })
+  return scale
+}
+
+/** The plain sheet behind a 2D gate or fence, and its two dimensions. */
+function Elevation({ look }: { look: GateLook }) {
+  const { widthM: w, heightM: h, kind } = look
+  const scale = useLabelScale()
+  const paper = useMemo(() => new THREE.Color('#dfe9f0').multiplyScalar(2.6), [])
+  const step = LABEL_HEIGHT * scale
+  if (isShutterKind(kind)) {
+    const { sill, face, guideW } = shutterLayout(look)
+    const below = sill - (sill ? Math.max(0.16, step) : step * 1.3)
+    const x = w / 2 + guideW + step
+    return (
+      <group>
+        <Dimension from={[-w / 2, below]} to={[w / 2, below]} z={face} text={metres(w)} scale={scale} />
+        <Dimension from={[x, sill]} to={[x, sill + h]} z={face} text={metres(h)} scale={scale} />
+      </group>
+    )
+  }
+  const leaves = kind === 'swing' ? look.leaves : 1
+  const behind = look.opensOut ? w / leaves + 0.6 : 1.2
+  // Beside the opening, on the side nothing slides across.
+  const side = kind === 'sliding' && look.slidesLeft ? 1 : -1
+  const x = side * (w / 2 + (kind === 'fence' ? step * 1.3 : gateLayout(look).post / 2))
   return (
     <group>
-      <Slab size={[w, h, depth]} position={[0, h / 2, -depth / 2 - 0.125]} material={shop ? m.render : m.brick} />
-      <TileRoofBlock width={w} depth={depth + 0.25} cx={0} cz={-depth / 2} y={h} m={m} />
-      {/* Neighbours either side, softened by the depth of field, with
-          their own driveways, so the street does not feel empty. */}
-      {[-1, 1].map((side) => (
-        <group key={side} position={[side * (w / 2 + 9.5), 0, -3]}>
-          <NeighbourHouse position={[0, 0, 0]} width={11} depth={12} m={m} doorColor={side < 0 ? '#e7e4dc' : '#4a4e51'} />
-          <Slab size={[5.4, 0.06, 9]} position={[-5.5 + 0.8 + 2.4, -0.014, 4.5]} material={m.concrete} />
-        </group>
-      ))}
+      <mesh position={[0, 20, -behind]}>
+        <planeGeometry args={[400, 80]} />
+        <meshBasicMaterial color={paper} fog={false} />
+      </mesh>
+      <Dimension from={[-w / 2, -step * 1.5]} to={[w / 2, -step * 1.5]} z={0} text={metres(w)} scale={scale} />
+      <Dimension from={[x, 0]} to={[x, h]} z={0} text={metres(h)} scale={scale} />
     </group>
+  )
+}
+
+/** True once the camera has settled into the 2D view, so the street does not vanish during the flight there. */
+function useSettledFlat(flat: boolean) {
+  const [settled, setSettled] = useState(flat)
+  useEffect(() => {
+    if (!flat) {
+      setSettled(false)
+      return
+    }
+    const timer = setTimeout(() => setSettled(true), 700)
+    return () => clearTimeout(timer)
+  }, [flat])
+  useLayoutEffect(() => wakeFrames(1500), [settled])
+  return settled && flat
+}
+
+function Contents({ look, isOpen, drive, tier, flat }: { look: GateLook; isOpen: boolean; drive?: Drive; tier: Tier; flat: boolean }) {
+  const m = useHouseMaterials(usePbrTextures())
+  const drawing = useSettledFlat(flat)
+  const l = useMemo(() => gateLayout(look), [look.kind, look.widthM])
+  if (isShutterKind(look.kind)) {
+    return (
+      <>
+        <Shutter key={`s-${look.kind}`} look={look} isOpen={isOpen} drive={drive} />
+        <ShutterSurroundings key={`w-${look.kind}`} look={look} m={m} tier={tier} flat={drawing} section={SECTION} />
+        {drawing && <Elevation look={look} />}
+      </>
+    )
+  }
+  return (
+    <>
+      <group scale={[look.kind === 'sliding' && look.slidesLeft ? -1 : 1, 1, 1]}>
+        <Street kind={look.kind} openingW={look.widthM} keepClear={l.runBack} depth={l.depth} postW={l.post} m={m} tier={tier} section={SECTION} />
+      </group>
+      <GateLayoutView look={look} m={m} drawing={drawing}>
+        <Mechanism look={look} isOpen={isOpen} drive={drive} />
+      </GateLayoutView>
+      <group visible={!drawing}>
+        <FarSide m={m} edge={l.edge} />
+      </group>
+      {drawing && <Elevation look={look} />}
+    </>
   )
 }
 
@@ -1110,20 +732,7 @@ export function GateScene({
       focus={shutter ? [0, (look.kind === 'shop' ? 0 : 0.9) + look.heightM / 2, 0] : undefined}
     >
       <SceneMaterialsProvider>
-        <Ground
-          kind={look.kind}
-          tier={tier}
-          drivewayWidth={look.kind === 'fence' || shutter ? 0 : look.kind === 'pedestrian' ? 1.1 : look.widthM}
-        />
-        {shutter ? (
-          <>
-            <WindowShutter look={look} isOpen={isOpen} drive={drive} />
-            <ShutterBuilding look={look} />
-          </>
-        ) : (
-          <GateLayout look={look} isOpen={isOpen} drive={drive} />
-        )}
-        {!shutter && <Backdrop z={-11} />}
+        <Contents look={look} isOpen={isOpen} drive={drive} tier={tier} flat={flat} />
       </SceneMaterialsProvider>
     </Stage>
   )

@@ -2,8 +2,15 @@
 
 import { memo } from 'react'
 import * as THREE from 'three'
-import type { HouseMaterials } from './materials'
+import { reflect, type HouseMaterials } from './materials'
+import { MergeStatic } from './merge'
 import { WALL_T, type HouseLayout } from './House'
+
+// Things in the shade of the garage pick up little of the sky.
+const shaded = (settings: THREE.MeshStandardMaterialParameters) => reflect(new THREE.MeshStandardMaterial(settings), 0.14)
+const doorWhite = shaded({ color: '#f6f5f1', roughness: 0.6 })
+const tubs = ['#d9d7d2', '#4a6b8a', '#c7c4bd'].map((color) => shaded({ color, roughness: 0.55 }))
+const bikeRed = shaded({ color: '#b6362f', metalness: 0.5, roughness: 0.45 })
 
 /**
  * Inside the garage: lined walls and ceiling, a batten light, a shelving
@@ -17,29 +24,29 @@ export const Interior = memo(function Interior({ layout, m }: { layout: HouseLay
   const z = -garageD / 2
   return (
     <group>
+      <pointLight position={[0, ceiling - 0.35, z - 0.6]} intensity={5} distance={9} decay={2} color="#fff4e2" />
+      <MergeStatic bakeKey={`${garageW}:${garageD}:${ceiling}`}>
       {/* Linings */}
       <mesh position={[-innerW / 2 + 0.002, ceiling / 2, z]} rotation={[0, Math.PI / 2, 0]} material={m.plaster} receiveShadow>
-        <planeGeometry args={[innerD, ceiling]} />
+        <planeGeometry args={[innerD + 0.03, ceiling + 0.02]} />
       </mesh>
       <mesh position={[innerW / 2 - 0.002, ceiling / 2, z]} rotation={[0, -Math.PI / 2, 0]} material={m.plaster} receiveShadow>
-        <planeGeometry args={[innerD, ceiling]} />
+        <planeGeometry args={[innerD + 0.03, ceiling + 0.02]} />
       </mesh>
       <mesh position={[0, ceiling / 2, -garageD + WALL_T + 0.002]} material={m.plaster} receiveShadow>
-        <planeGeometry args={[innerW, ceiling]} />
+        <planeGeometry args={[innerW + 0.02, ceiling + 0.02]} />
       </mesh>
       <mesh position={[0, ceiling, z]} rotation={[Math.PI / 2, 0, 0]} material={m.plaster} receiveShadow>
-        <planeGeometry args={[innerW, innerD]} />
+        <planeGeometry args={[innerW + 0.02, innerD + 0.02]} />
       </mesh>
       {/* Batten light */}
       <mesh position={[0, ceiling - 0.03, z - 0.6]} material={m.lamp}>
         <boxGeometry args={[1.2, 0.04, 0.08]} />
       </mesh>
-      <pointLight position={[0, ceiling - 0.35, z - 0.6]} intensity={5} distance={9} decay={2} color="#fff4e2" />
       {/* Internal door to the house */}
       <group position={[-innerW / 2 + 1.1, 0, -garageD + WALL_T + 0.004]}>
-        <mesh position={[0, 1.02, 0.01]} castShadow>
+        <mesh position={[0, 1.02, 0.01]} material={doorWhite} castShadow>
           <boxGeometry args={[0.82, 2.04, 0.04]} />
-          <meshStandardMaterial color="#f6f5f1" roughness={0.6} />
         </mesh>
         <mesh position={[0.3, 1.0, 0.04]} material={m.steel}>
           <boxGeometry args={[0.12, 0.02, 0.02]} />
@@ -61,9 +68,8 @@ export const Interior = memo(function Interior({ layout, m }: { layout: HouseLay
         )}
         {[0.6, 1.15].flatMap((y, row) =>
           [-0.55, 0, 0.55].map((zz, i) => (
-            <mesh key={`${y}${zz}`} position={[0, y + 0.17, zz]} castShadow>
+            <mesh key={`${y}${zz}`} position={[0, y + 0.17, zz]} material={tubs[(i + row) % 3]} castShadow>
               <boxGeometry args={[0.4, 0.32, 0.48]} />
-              <meshStandardMaterial color={['#d9d7d2', '#4a6b8a', '#c7c4bd'][(i + row) % 3]} roughness={0.55} transparent opacity={0.95} />
             </mesh>
           ))
         )}
@@ -75,11 +81,11 @@ export const Interior = memo(function Interior({ layout, m }: { layout: HouseLay
             <torusGeometry args={[0.32, 0.025, 8, 28]} />
           </mesh>
         ))}
-        <mesh position={[0, 0.55, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <mesh position={[0, 0.55, 0]} rotation={[0, 0, Math.PI / 2]} material={bikeRed}>
           <cylinderGeometry args={[0.018, 0.018, 1.0, 6]} />
-          <meshStandardMaterial color="#b6362f" metalness={0.6} roughness={0.35} />
         </mesh>
       </group>
+      </MergeStatic>
     </group>
   )
 })

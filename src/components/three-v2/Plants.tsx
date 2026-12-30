@@ -1,10 +1,11 @@
 'use client'
 
-import { memo, useLayoutEffect, useMemo, useRef } from 'react'
+import { memo, useLayoutEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import type { HouseMaterials } from './materials'
 import { seeded } from './geometry'
+import { useGeometry } from './mesh'
 
 /**
  * Plants as instanced leaf cards (alpha-tested, wind in the shader), so a
@@ -132,9 +133,9 @@ export function addGumTree(set: PlantSet, at: THREE.Vector3, height: number, see
     )
     // Leaf clumps hang from the limb ends, the twigs and along the limb,
     // so the canopy is a full crown rather than leaves only at the top.
-    addGumClump(set, top.clone().add(new THREE.Vector3(0, -0.25 * scale, 0)), new THREE.Vector3(1.5, 1.0, 1.5).multiplyScalar(scale), 30, height / 7, rand)
-    addGumClump(set, twigEnd.clone().add(new THREE.Vector3(0, -0.25 * scale, 0)), new THREE.Vector3(1.1, 0.8, 1.1).multiplyScalar(scale), 18, height / 8, rand)
-    addGumClump(set, mid.clone().add(new THREE.Vector3(0, -0.2 * scale, 0)), new THREE.Vector3(0.9, 0.7, 0.9).multiplyScalar(scale), 12, height / 8.5, rand)
+    addGumClump(set, top.clone().add(new THREE.Vector3(0, -0.25 * scale, 0)), new THREE.Vector3(1.5, 1.0, 1.5).multiplyScalar(scale), 62, height / 12, rand)
+    addGumClump(set, twigEnd.clone().add(new THREE.Vector3(0, -0.25 * scale, 0)), new THREE.Vector3(1.1, 0.8, 1.1).multiplyScalar(scale), 38, height / 13, rand)
+    addGumClump(set, mid.clone().add(new THREE.Vector3(0, -0.2 * scale, 0)), new THREE.Vector3(0.9, 0.7, 0.9).multiplyScalar(scale), 26, height / 13, rand)
   }
 }
 
@@ -146,7 +147,7 @@ export function addDistantTree(set: PlantSet, at: THREE.Vector3, height: number,
   const clumps = 5 + Math.floor(rand() * 3)
   for (let i = 0; i < clumps; i++) {
     const c = at.clone().add(new THREE.Vector3((rand() - 0.5) * height * 0.4, height * (0.42 + rand() * 0.42), (rand() - 0.5) * height * 0.4))
-    addGumClump(set, c, new THREE.Vector3(height * 0.22, height * 0.16, height * 0.22), 11, height * 0.24, rand)
+    addGumClump(set, c, new THREE.Vector3(height * 0.22, height * 0.16, height * 0.22), 20, height * 0.17, rand)
   }
 }
 
@@ -181,17 +182,17 @@ function LeafInstances({ cards, material, depth, geometry, shadows }: { cards: C
   )
 }
 
+const coreGeometry = new THREE.IcosahedronGeometry(1, 2)
 const cardGeometry = new THREE.PlaneGeometry(1, 1)
 const tuftGeometry = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0)
 
 export const Plants = memo(function Plants({ set, m, shadows }: { set: PlantSet; m: HouseMaterials; shadows: boolean }) {
-  const branches = useMemo(() => (set.branches.length ? mergeGeometries(set.branches) : null), [set])
-  const core = useMemo(() => new THREE.IcosahedronGeometry(1, 2), [])
+  const branches = useGeometry(() => (set.branches.length ? mergeGeometries(set.branches) : null), [set])
   return (
     <group>
       {branches && <mesh geometry={branches} material={m.bark} castShadow receiveShadow />}
       {set.cores.map((c, i) => (
-        <mesh key={i} geometry={core} material={m.core} position={c.position} scale={[c.radius, c.radius * c.squash, c.radius]} castShadow={shadows} receiveShadow />
+        <mesh key={i} geometry={coreGeometry} material={m.core} position={c.position} scale={[c.radius, c.radius * c.squash, c.radius]} castShadow={shadows} receiveShadow />
       ))}
       <LeafInstances cards={set.cards.gum} material={m.leafGum} depth={m.leafDepth.gum} geometry={cardGeometry} shadows={shadows} />
       <LeafInstances cards={set.cards.shrub} material={m.leafShrub} depth={m.leafDepth.shrub} geometry={cardGeometry} shadows={shadows} />

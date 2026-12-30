@@ -36,6 +36,14 @@ export function doorSizeScales(widthMm: number, heightMm: number): { widthScale:
   }
 }
 
+/**
+ * How many sections suit a door this high: the fewest that keep each one at
+ * or under about 610 mm, so 4 at 2.1 m and 5 at 3 m.
+ */
+export function sectionsForHeight(heightMm: number): number {
+  return Math.min(6, Math.max(3, Math.ceil(heightMm / 610)))
+}
+
 export function lookFromSpec(spec: DoorSpec): DoorLook {
   const material = FINISH_MATERIAL[spec.finish] ?? FINISH_MATERIAL.satin
   const { widthScale, heightScale } = doorSizeScales(spec.widthMm, spec.heightMm)
@@ -43,7 +51,8 @@ export function lookFromSpec(spec: DoorSpec): DoorLook {
   // sectional here so the type stays honest for callers that ask anyway.
   const kind: DoorKind = familyOf(spec.productType) === 'garage' ? (spec.productType as DoorKind) : 'sectional'
 
-  const panelCount = kind === 'sectional' ? Number(spec.panelCount) || 4 : 1
+  // A count the customer chose is kept, whatever the height.
+  const panelCount = kind === 'sectional' ? Number(spec.panelCount) || sectionsForHeight(spec.heightMm) : 1
 
   return {
     kind,
