@@ -27,7 +27,7 @@ export default async function NotificationsPage() {
     if (!isDatabaseUnreachable(error)) throw error
     return (
       <div className="mx-auto max-w-shell px-4 py-10">
-        <NotConnected feature="Notifications" reason="Can't reach the database right now." />
+        <NotConnected feature="Notifications" />
       </div>
     )
   }

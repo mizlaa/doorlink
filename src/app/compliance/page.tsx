@@ -8,7 +8,6 @@ import { isDatabaseUnreachable } from '@/lib/db-errors'
 import {
   COMPLIANCE_DISCLAIMER,
   DOCUMENT_COUNT,
-  TOTAL_PAGES,
   documentsBySection,
 } from '@/lib/compliance/catalogue'
 import { currentCompliancePriceCents } from '@/lib/compliance/pricing-settings'
@@ -63,7 +62,7 @@ export default async function CompliancePage({ searchParams }: { searchParams: P
           <span className="text-3xl font-semibold text-graphite">
             {formatMoney(priceCents, COMPLIANCE_CURRENCY)}
           </span>
-          <span className="text-sm text-zinc-deep">One-off payment · {TOTAL_PAGES} pages · A4</span>
+          <span className="text-sm text-zinc-deep">One-off payment · Prints on A4</span>
         </div>
 
         {checkout === 'success' && canPay && session && access.known && !access.granted && (
@@ -91,8 +90,7 @@ export default async function CompliancePage({ searchParams }: { searchParams: P
           </div>
         ) : !access.known ? (
           <p className="text-sm text-caution">
-            Your purchase could not be confirmed right now because the database is unreachable. This is not a
-            statement that you have not bought it. Try again shortly.
+            We can’t check your purchases right now. If you’ve bought the pack, you still have it. Please try again in a few minutes.
           </p>
         ) : (
           !(checkout === 'success' && canPay && session) && <PurchaseButton signedIn={Boolean(session)} canPay={canPay} />
@@ -100,12 +98,9 @@ export default async function CompliancePage({ searchParams }: { searchParams: P
 
         {/* Someone deciding whether to spend money on documents should be
             able to read them first. Deliberately not called "the pack":
-            this is the unbranded master the documents were written from,
-            and it runs to a different page count than the {TOTAL_PAGES}
-            advertised above, which Doorlink generates from its own
-            catalogue. Calling two different artefacts by one name on a
-            compliance product is the kind of small inaccuracy this
-            page's own caution panel exists to avoid. */}
+            this is the current edition with no business's details,
+            printed with placeholders from /compliance/pack/all. Print it
+            again for each new edition: docs/LEGAL.md says how. */}
         <div className="flex flex-col gap-1">
           <a
             href="/downloads/doorlink-compliance-safety-pack.pdf"
@@ -116,6 +111,7 @@ export default async function CompliancePage({ searchParams }: { searchParams: P
             Preview the documents (PDF)
             <span aria-hidden="true"> →</span>
           </a>
+          <p className="text-micro text-zinc-deep">Shown for New South Wales. Yours prints with your own state’s laws.</p>
         </div>
       </header>
 

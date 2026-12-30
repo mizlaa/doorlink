@@ -10,7 +10,7 @@ import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { mediaUploadsAvailable, newMediaKey, readImageFile, saveMedia } from '@/lib/media'
 import { prisma } from '@/lib/prisma'
 import { ACCESSORIES } from '@/lib/pricing/accessories'
-import { businessKeyFor, encodeBusinessKey, pricingSession, type BusinessKey } from '@/lib/pricing/business'
+import { businessKeyFor, encodeBusinessKey, setupSession, type BusinessKey } from '@/lib/pricing/business'
 import { PRICED_PRODUCTS } from '@/lib/pricing/products'
 import { parseMoney } from '@/lib/pricing/validation'
 import { StorageUnavailableError } from '@/lib/storage'
@@ -20,8 +20,8 @@ export type ProfileFormState = { error?: string; ok?: boolean }
 
 /** The business behind the session, if this person may manage it. */
 async function manager(): Promise<{ session: Session; key: BusinessKey } | { error: string }> {
-  const session = await pricingSession(await getSession())
-  if (!session) return { error: 'Sign in with a subscribed business account.' }
+  const session = setupSession(await getSession())
+  if (!session) return { error: 'Sign in with your business account.' }
   const key = businessKeyFor(session)
   if (!(await canManageBusiness(session, key))) return { error: 'Only the business owner can change this.' }
   return { session, key }
@@ -98,7 +98,7 @@ export async function saveProfileAction(_prev: ProfileFormState, formData: FormD
     await audit(session, key, 'business.profile.update', { products, depositPercent: parsed.data.depositPercent })
   } catch (error) {
     if (error instanceof StorageUnavailableError) return { error: 'The logo couldn’t be stored. Try again later.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'Can’t save right now. Please try again in a few minutes.' }
     throw error
   }
   return done()
@@ -135,7 +135,7 @@ export async function saveCoverageAction(_prev: ProfileFormState, formData: Form
     ])
     await audit(session, key, 'business.coverage.update', { ranges: rows.length })
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'Can’t save right now. Please try again in a few minutes.' }
     throw error
   }
   return done()
@@ -159,13 +159,15 @@ export async function saveAccessoriesAction(_prev: ProfileFormState, formData: F
 
   try {
     const profile = await ensureBusinessProfile(key)
+    // Without GST registration, the price typed is the whole price.
+    const rows = priced.map((row) => ({ ...row, profileId: profile.id, ...(profile.gstRegistered ? {} : { gst: 'INCLUSIVE' as const }) }))
     await prisma.$transaction([
       prisma.businessAccessory.deleteMany({ where: { profileId: profile.id } }),
-      prisma.businessAccessory.createMany({ data: priced.map((row) => ({ ...row, profileId: profile.id })) }),
+      prisma.businessAccessory.createMany({ data: rows }),
     ])
     await audit(session, key, 'business.accessories.update', { priced: priced.length })
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'Can’t save right now. Please try again in a few minutes.' }
     throw error
   }
   return done()
@@ -192,7 +194,7 @@ export async function addPortfolioAction(_prev: ProfileFormState, formData: Form
     await audit(session, key, 'business.portfolio.add')
   } catch (error) {
     if (error instanceof StorageUnavailableError) return { error: 'The photo couldn’t be stored. Try again later.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'Can’t save right now. Please try again in a few minutes.' }
     throw error
   }
   return done()

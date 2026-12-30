@@ -82,7 +82,7 @@ export async function updateCommissionAction(
       })
     })
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -155,7 +155,7 @@ export async function updateCompliancePriceAction(
       })
     })
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 

@@ -1,16 +1,11 @@
+import { randomUUID } from 'node:crypto'
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { redirect } from 'next/navigation'
-import { getSession } from '@/lib/auth'
-import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
-import { NoOrganizationError, requireInspectionScope } from '@/lib/inspections/scope'
+import { inspectionPage } from '@/app/inspections/gate'
 import { templatesForAsset } from '@/lib/inspections/load'
-import { RbacError } from '@/lib/rbac'
-import { tradeSubscriptionAccess } from '@/lib/trade-subscription'
-import { TradeSubscriptionPaywall } from '@/components/subscription/TradeSubscriptionPaywall'
-import { SecondaryLink } from '@/components/business/ui'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Panel, PanelBody, PanelHeader } from '@/components/ui/Panel'
@@ -93,36 +88,9 @@ export default async function NewInspectionPage({
 }: {
   searchParams: Promise<{ clientId?: string; siteId?: string; assetId?: string }>
 }) {
-  const session = await getSession()
-  if (!session) return redirectToSignIn()
-
-  const tradeAccess = await tradeSubscriptionAccess(session)
-  if (!tradeAccess.allowed) {
-    return (
-      <div className="mx-auto max-w-shell px-4 py-10">
-        <TradeSubscriptionPaywall />
-      </div>
-    )
-  }
-
-  let scope
-  try {
-    scope = requireInspectionScope(session, 'inspection:write')
-  } catch (error) {
-    if (error instanceof NoOrganizationError) {
-      return (
-        <div className="mx-auto max-w-prose px-4 py-12">
-          <h1 className="text-xl font-semibold tracking-tight text-graphite">Inspections</h1>
-          <p className="mb-5 mt-2 text-sm text-graphite-soft">
-            Inspections are for company accounts, and yours isn’t one yet. Contact us to set one up.
-          </p>
-          <SecondaryLink href="/support/new">Contact us</SecondaryLink>
-        </div>
-      )
-    }
-    if (error instanceof RbacError) redirect('/inspections')
-    throw error
-  }
+  const gate = await inspectionPage('write')
+  if (!gate.ok) return gate.screen
+  const { scope, session } = gate
 
   const { clientId, siteId, assetId } = await searchParams
 
@@ -155,6 +123,7 @@ export default async function NewInspectionPage({
                 assetId={asset.id}
                 templates={templates}
                 technicianName={session.name}
+                submissionKey={randomUUID()}
               />
             </PanelBody>
           </Panel>
@@ -203,7 +172,7 @@ export default async function NewInspectionPage({
               <h2 className="font-medium text-graphite">Add an asset</h2>
             </PanelHeader>
             <PanelBody>
-              <NewAssetForm clientId={site.client.id} siteId={site.id} />
+              <NewAssetForm siteId={site.id} submissionKey={randomUUID()} />
             </PanelBody>
           </Panel>
         </div>
@@ -248,7 +217,7 @@ export default async function NewInspectionPage({
               <h2 className="font-medium text-graphite">Add a site</h2>
             </PanelHeader>
             <PanelBody>
-              <NewSiteForm clientId={client.id} />
+              <NewSiteForm clientId={client.id} submissionKey={randomUUID()} />
             </PanelBody>
           </Panel>
         </div>
@@ -288,7 +257,7 @@ export default async function NewInspectionPage({
             <h2 className="font-medium text-graphite">Add a customer</h2>
           </PanelHeader>
           <PanelBody>
-            <NewClientForm />
+            <NewClientForm submissionKey={randomUUID()} />
           </PanelBody>
         </Panel>
       </div>
@@ -297,7 +266,7 @@ export default async function NewInspectionPage({
     if (!isDatabaseUnreachable(error)) throw error
     return (
       <div className="mx-auto max-w-2xl px-4 py-10">
-        <NotConnected feature="Inspections" reason="Can't reach the database right now." />
+        <NotConnected feature="Inspections" />
       </div>
     )
   }

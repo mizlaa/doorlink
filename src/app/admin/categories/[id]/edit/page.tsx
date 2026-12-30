@@ -29,7 +29,7 @@ export default async function EditCategoryPage({ params }: PageProps) {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="The catalogue database" reason="Can't load this category right now." />
+    return <NotConnected feature="The catalogue" reason="Can't load this category right now." />
   }
 
   if (!category) notFound()

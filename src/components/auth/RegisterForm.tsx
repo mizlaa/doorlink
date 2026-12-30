@@ -6,6 +6,7 @@ import { registerAction } from '@/lib/auth-session'
 import type { RegisterState } from '@/lib/auth-state'
 import { AU_STATES } from '@/lib/australia'
 import { Field, Input, Select } from '@/components/ui/Field'
+import { CheckEmail } from './CheckEmail'
 import { Button } from '@/components/ui/Button'
 import { AcceptTerms } from '@/components/legal/AcceptTerms'
 import { cn } from '@/lib/utils'
@@ -23,11 +24,14 @@ export function RegisterForm({
   mode,
   initialRole = 'CUSTOMER',
   next,
+  planPrice,
 }: {
   mode: 'dev' | 'supabase'
   initialRole?: string
   /** The page to go back to once the account exists. */
   next?: string
+  /** "$9.99 a month", when the trade plan has a price. */
+  planPrice?: string | null
 }) {
   const [state, formAction, isPending] = useActionState(registerAction, initialState)
   const [role, setRole] = useState(initialRole)
@@ -35,6 +39,8 @@ export function RegisterForm({
   // The alert email follows the login email until the person changes it.
   const [alertEmail, setAlertEmail] = useState<string | null>(null)
   const isBusiness = role === 'TECHNICIAN' || role === 'SUPPLIER'
+
+  if (state.checkEmail) return <CheckEmail email={state.checkEmail} next={next} />
 
   return (
     <form action={formAction} onSubmit={keepValuesOnSubmit(formAction)} className="flex flex-col gap-5">
@@ -96,6 +102,10 @@ export function RegisterForm({
           <p className="-mt-2 text-micro text-zinc-deep">
             Customers see your business name when they choose who to get a quote from. Quote and booking alerts
             go to the email below.
+          </p>
+          <p className="rounded border border-line bg-paper px-3 py-2 text-sm text-graphite">
+            Signing up is free. You’ll need a trade plan{planPrice ? ` (${planPrice})` : ''} to quote, take
+            bookings and send invoices. You can set up your profile, postcodes and logo first.
           </p>
           <Field label="Business name" htmlFor="businessName">
             <Input id="businessName" name="businessName" required autoComplete="organization" />

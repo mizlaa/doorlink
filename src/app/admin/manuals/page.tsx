@@ -234,6 +234,6 @@ export default async function AdminManualsPage() {
     )
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="The manual library" reason="Can't reach the database right now." />
+    return <NotConnected feature="The manual library" />
   }
 }

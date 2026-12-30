@@ -5,6 +5,8 @@ import { JobStatus, VerificationStatus } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { formatWindow, groupByDay } from '@/lib/availability'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
+import { serviceAreaLabels } from '@/lib/business/service-areas'
+import { badgeIsCurrent } from '@/lib/technician'
 import { formatMoney } from '@/lib/money'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -24,7 +26,6 @@ async function loadTechnician(userId: string) {
             include: { category: { select: { id: true, name: true } } },
             orderBy: { createdAt: 'asc' },
           },
-          serviceAreas: { orderBy: { postcode: 'asc' } },
           availability: { orderBy: [{ dayOfWeek: 'asc' }, { startMinute: 'asc' }] },
           certifications: { orderBy: { createdAt: 'desc' } },
         },
@@ -56,12 +57,13 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
   let user
   let reviews
   let completedJobs
+  let areas
   try {
     user = await loadTechnician(id)
     if (!user?.technicianProfile) notFound()
-    ;[reviews, completedJobs] = await Promise.all([
+    ;[reviews, completedJobs, areas] = await Promise.all([
       prisma.workerReview.findMany({
-        where: { workerId: id },
+        where: { workerId: id, status: 'PUBLISHED' },
         orderBy: { createdAt: 'desc' },
         take: 20,
         include: {
@@ -70,6 +72,7 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
         },
       }),
       prisma.job.count({ where: { workerId: id, status: JobStatus.COMPLETED } }),
+      serviceAreaLabels(id),
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
@@ -84,7 +87,7 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
   const displayName = profile.businessName || user.name
   const location = [profile.baseSuburb, profile.baseState].filter(Boolean).join(' ')
   const availabilityDays = groupByDay(profile.availability)
-  const isVerified = profile.verificationStatus === VerificationStatus.VERIFIED
+  const isVerified = profile.verificationStatus === VerificationStatus.VERIFIED && badgeIsCurrent(profile)
 
   return (
     <div className="mx-auto w-full max-w-shell px-4 pb-14 pt-6 sm:pt-10">
@@ -242,18 +245,18 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
             <Row label="Taking work" value={profile.acceptingWork ? 'Yes' : 'Not at the moment'} />
           </dl>
 
-          {profile.serviceAreas.length > 0 && (
+          {areas.length > 0 && (
             <div className="mt-6">
               <h2 className="mb-2 text-base font-semibold text-graphite">
                 Areas covered
               </h2>
               <ul className="flex flex-wrap gap-1.5">
-                {profile.serviceAreas.map((area) => (
+                {areas.map((area) => (
                   <li
-                    key={area.id}
+                    key={area}
                     className="rounded border border-line bg-rail px-2 py-1 font-code text-micro text-graphite"
                   >
-                    {[area.suburb, area.postcode].filter(Boolean).join(' ')}
+                    {area}
                   </li>
                 ))}
               </ul>

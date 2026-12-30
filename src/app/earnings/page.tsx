@@ -53,7 +53,7 @@ export default async function EarningsPage() {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="Earnings" reason="Can't reach the database right now." />
+    return <NotConnected feature="Earnings" />
   }
 
   const live = paymentsAvailable()

@@ -96,6 +96,10 @@ describe('accepting', () => {
     for (const role of ['TECHNICIAN', 'SUPPLIER', 'MANUFACTURER']) expect(documentsFor('sign-up', role)).toContain('providers')
   })
 
+  it('asks a pack buyer for the terms that say what the pack is', () => {
+    expect(documentsFor('compliance-pack')).toEqual(['providers', 'refunds'])
+  })
+
   it('refuses an unticked box', () => {
     const result = readAcceptance(form({ [VERSIONS_FIELD]: versionStamp(documentsFor('booking')) }), 'booking')
     expect(result.ok).toBe(false)

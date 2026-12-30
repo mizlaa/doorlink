@@ -11,7 +11,7 @@ import { legalMeta, type LegalDocumentId } from './catalogue'
 export const ACCEPTANCE_FIELD = 'legalAccepted'
 export const VERSIONS_FIELD = 'legalVersions'
 
-export type AcceptanceContext = 'sign-up' | 'booking' | 'payment' | 'hire' | 'subscription'
+export type AcceptanceContext = 'sign-up' | 'booking' | 'payment' | 'hire' | 'subscription' | 'compliance-pack'
 
 const TRADE_ROLES = ['TECHNICIAN', 'SUPPLIER', 'MANUFACTURER']
 
@@ -19,6 +19,8 @@ export function documentsFor(context: AcceptanceContext, role?: string): LegalDo
   if (context === 'sign-up')
     return ['terms', 'acceptable-use', ...(role && TRADE_ROLES.includes(role) ? (['providers'] as const) : []), 'privacy']
   if (context === 'subscription') return ['providers']
+  // The provider terms say what the pack is and isn't; refunds covers what Doorlink sells.
+  if (context === 'compliance-pack') return ['providers', 'refunds']
   return ['booking', 'refunds']
 }
 

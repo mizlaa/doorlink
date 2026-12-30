@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { parseSpec } from '@/lib/configurator/options'
+import { parseDesign } from '@/lib/configurator/design'
 import { businessPage } from '@/lib/business/guard'
 import { prisma } from '@/lib/prisma'
 import { preferredTimesLabel } from '@/lib/requests/measure'
@@ -50,7 +50,7 @@ export default async function RequestsPage() {
                       {request.reference} · received {formatInZone(request.createdAt, business.timezone, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}
                     </p>
                   </div>
-                  <DesignSummary spec={parseSpec(request.spec)} compact />
+                  <DesignSummary spec={parseDesign(request.spec)} compact />
                   <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
                     <div className="flex gap-2">
                       <dt className="text-zinc-deep">Customer</dt>

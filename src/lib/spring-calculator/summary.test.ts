@@ -16,7 +16,8 @@ describe('buildSummary', () => {
     const text = buildSummary(torsion, { system: 'metric', springType: 'torsion' })!
     expect(text).toContain('DOORLINK')
     expect(text).toContain('81.6 kg')
-    expect(text).toContain('24.2 in-lb/turn')
+    // N·m first, with the figure springs are ordered by beside it.
+    expect(text).toContain('Strength needed, each spring: 2.74 N·m per turn (24.2 in-lb per turn)')
     expect(text).toContain('7.43')
     expect(text).toContain('Springs: 2')
   })
@@ -24,6 +25,8 @@ describe('buildSummary', () => {
   it('reports the same door in imperial', () => {
     const text = buildSummary(torsion, { system: 'imperial', springType: 'torsion' })!
     expect(text).toContain('180 lb')
+    expect(text).toContain('Strength needed, each spring: 24.2 in-lb per turn')
+    expect(text).not.toContain('N·m')
   })
 
   // Every summary carries the caveat. A figure pasted into a quote

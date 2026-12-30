@@ -178,7 +178,9 @@ export default async function VisitPage({ params }: { params: Promise<{ id: stri
 
           {movable && (
             <Card>
-              <SectionTitle>Move or reassign</SectionTitle>
+              <div id="move" className="scroll-mt-24">
+                <SectionTitle>Move or reassign</SectionTitle>
+              </div>
               <RescheduleForm
                 id={visit.id}
                 version={visit.version}

@@ -4,10 +4,11 @@ import { useActionState, useState } from 'react'
 import { replyCustomQuoteAction, type CustomReplyState } from './actions'
 import { Button } from '@/components/ui/Button'
 import { Input, Select, Textarea } from '@/components/ui/Field'
+import { cn } from '@/lib/utils'
 
 const initialState: CustomReplyState = {}
 
-export function CustomReplyForm({ quoteId }: { quoteId: string }) {
+export function CustomReplyForm({ quoteId, gstRegistered }: { quoteId: string; gstRegistered: boolean }) {
   const [state, formAction, isPending] = useActionState(replyCustomQuoteAction, initialState)
   const [declining, setDeclining] = useState(false)
   if (state.ok) return <p className="text-sm font-medium text-good">Sent to the customer.</p>
@@ -26,12 +27,14 @@ export function CustomReplyForm({ quoteId }: { quoteId: string }) {
           />
         </>
       ) : (
-        <div className="grid gap-2 sm:grid-cols-[8rem_8rem_1fr_1fr]">
-          <Input name="price" inputMode="decimal" placeholder="Price $" required aria-label="Price" />
-          <Select name="gst" defaultValue="EXCLUSIVE" aria-label="GST">
-            <option value="EXCLUSIVE">+ GST</option>
-            <option value="INCLUSIVE">inc GST</option>
-          </Select>
+        <div className={cn('grid gap-2', gstRegistered ? 'sm:grid-cols-[8rem_8rem_1fr_1fr]' : 'sm:grid-cols-[9rem_1fr_1fr]')}>
+          <Input name="price" inputMode="decimal" placeholder={gstRegistered ? 'Price $' : 'Full price $'} required aria-label={gstRegistered ? 'Price' : 'Full price'} />
+          {gstRegistered && (
+            <Select name="gst" defaultValue="EXCLUSIVE" aria-label="GST">
+              <option value="EXCLUSIVE">+ GST</option>
+              <option value="INCLUSIVE">inc GST</option>
+            </Select>
+          )}
           <Select name="priceType" defaultValue="FIXED" aria-label="Price type">
             <option value="FIXED">Fixed price</option>
             <option value="ESTIMATE">Estimate, confirmed on inspection</option>
@@ -43,7 +46,7 @@ export function CustomReplyForm({ quoteId }: { quoteId: string }) {
           <Textarea
             name="note"
             maxLength={500}
-            className="min-h-16 sm:col-span-4"
+            className="min-h-16 sm:col-span-full"
             placeholder="What’s included (optional)"
             aria-label="Note"
           />

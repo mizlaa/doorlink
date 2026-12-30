@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import { describeSpec, parseSpec } from '@/lib/configurator/options'
+import { describeDesign, parseDesign } from '@/lib/configurator/design'
 import { formatMoney } from '@/lib/money'
 import { businessCard } from '@/lib/pricing/business'
 import { motorLabel, productLabel, styleLabel } from '@/lib/pricing/products'
@@ -15,7 +15,9 @@ import { Page } from '@/components/customer/Page'
 import { QUOTE_STEPS, Steps } from '@/components/customer/Steps'
 import { Badge } from '@/components/ui/Badge'
 import { accessoryLabel } from '@/lib/pricing/accessories'
-import type { QuoteLine } from '@/lib/pricing/engine'
+import { gstBreakdown, type QuoteLine } from '@/lib/pricing/engine'
+import { showsGst } from '@/lib/pricing/gst'
+import { BUSINESS_FEE_LINE, PAYMENT_LINE } from '@/lib/pricing/payment-wording'
 
 // Per-account data: always rendered for the signed-in visitor, never cached.
 export const dynamic = 'force-dynamic'
@@ -73,8 +75,8 @@ export default async function QuoteViewPage({ params }: { params: Promise<{ refe
   const quote = await quoteForViewer(reference, session)
   if (!quote) notFound()
 
-  const spec = parseSpec(quote.spec)
-  const rows = describeSpec(spec)
+  const spec = parseDesign(quote.spec)
+  const rows = describeDesign(spec)
   const checks = await Promise.all(quote.options.map((option) => motorCheck(quote, option)))
   const card = await businessCard(
     quote.businessOrganizationId
@@ -150,7 +152,9 @@ export default async function QuoteViewPage({ params }: { params: Promise<{ refe
           </h2>
         )}
         <ul className="mt-3 flex flex-col gap-4">
-          {quote.options.map((option, index) => (
+          {quote.options.map((option, index) => {
+            const gst = showsGst(quote, option, card?.gstRegistered ?? false)
+            return (
             <li
               key={option.id}
               className={`rounded-lg border bg-rail p-5 shadow-panel ${quote.acceptedOptionId === option.id ? 'border-good ring-1 ring-good' : 'border-line'}`}
@@ -163,7 +167,7 @@ export default async function QuoteViewPage({ params }: { params: Promise<{ refe
                 <p className="text-sm text-zinc-deep">
                   {quote.acceptedOptionId === option.id ? (
                     <span className="font-semibold text-good">Booked</span>
-                  ) : option.gst === 'EXCLUSIVE' ? (
+                  ) : !gst ? null : option.gst === 'EXCLUSIVE' ? (
                     'Priced plus GST'
                   ) : (
                     'Priced including GST'
@@ -189,13 +193,17 @@ export default async function QuoteViewPage({ params }: { params: Promise<{ refe
                             : 'Supply'
                           : line.label
                       }
-                      value={`${formatMoney(line.amountCents, option.currency)}${line.gst === 'EXCLUSIVE' ? ' + GST' : ''}`}
+                      value={
+                        gst
+                          ? `${formatMoney(line.amountCents, option.currency)}${line.gst === 'EXCLUSIVE' ? ' + GST' : ''}`
+                          : formatMoney(gstBreakdown(line.amountCents, line.gst).totalIncGstCents, option.currency)
+                      }
                     />
                   ))
                 ) : (
                   <Row
                     label={option.installation === 'INCLUDED' ? 'Supply and installation' : 'Supply'}
-                    value={formatMoney(option.priceCents, option.currency)}
+                    value={formatMoney(gst ? option.priceCents : gstBreakdown(option.priceCents, option.gst).totalIncGstCents, option.currency)}
                   />
                 )}
                 <Row
@@ -216,13 +224,14 @@ export default async function QuoteViewPage({ params }: { params: Promise<{ refe
                       : 'Not included'
                   }
                 />
+                {gst && (
+                  <>
+                    <Row label="Subtotal (ex GST)" value={formatMoney(option.subtotalExGstCents, option.currency)} />
+                    <Row label="GST (10%)" value={formatMoney(option.gstCents, option.currency)} />
+                  </>
+                )}
                 <Row
-                  label="Subtotal (ex GST)"
-                  value={formatMoney(option.subtotalExGstCents, option.currency)}
-                />
-                <Row label="GST (10%)" value={formatMoney(option.gstCents, option.currency)} />
-                <Row
-                  label="Total (inc GST)"
+                  label={gst ? 'Total (inc GST)' : 'Total'}
                   value={formatMoney(option.totalIncGstCents, option.currency)}
                   strong
                 />
@@ -237,7 +246,8 @@ export default async function QuoteViewPage({ params }: { params: Promise<{ refe
                 {option.note && <p className="text-sm text-graphite-soft">“{option.note}”</p>}
               </div>
             </li>
-          ))}
+            )
+          })}
         </ul>
       </section>
 
@@ -269,9 +279,9 @@ export default async function QuoteViewPage({ params }: { params: Promise<{ refe
               Choose {quote.businessName}
             </h2>
             <p className="mb-4 mt-1 text-sm text-graphite-soft">
-              Free to request. {quote.businessName} gets your address and number and confirms the booking
-              {quote.options.some((o) => o.priceType === 'ESTIMATE') ? ' and final price' : ''}. You only pay once
-              you’ve accepted the final price and terms.
+              {quote.businessName} gets your address and number, then confirms the booking
+              {quote.options.some((o) => o.priceType === 'ESTIMATE') ? ' and final price' : ''}. {PAYMENT_LINE}{' '}
+              {BUSINESS_FEE_LINE}
             </p>
             <BookingForm
               reference={quote.reference}

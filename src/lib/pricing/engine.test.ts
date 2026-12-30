@@ -3,6 +3,9 @@ import {
   gstBreakdown,
   matchRules,
   normaliseBrand,
+  optionFromRule,
+  quotableRules,
+  withoutGst,
   rulesConflict,
   type QuoteRequest,
   type RuleTerms,
@@ -312,5 +315,15 @@ describe('motor brand lists', () => {
     expect(motorBrandsFor('GARAGE_DOOR')).toEqual([])
     expect(motorBrandsFor('SHOP_SHUTTER')).toEqual([])
     expect(motorBrandsFor('FENCE')).toEqual([])
+  })
+})
+
+describe('a business not registered for GST', () => {
+  it('quotes one full price with no GST, and never a “plus GST” price', () => {
+    const rules = [rule({ id: 'plus', gst: 'EXCLUSIVE' }), rule({ id: 'full', gst: 'INCLUSIVE' })]
+    expect(quotableRules(rules, true)).toHaveLength(2)
+    expect(quotableRules(rules, false).map((r) => r.id)).toEqual(['full'])
+    const option = withoutGst(optionFromRule(rules[1], true))
+    expect(option).toMatchObject({ totalIncGstCents: 300000, subtotalExGstCents: 300000, gstCents: 0 })
   })
 })

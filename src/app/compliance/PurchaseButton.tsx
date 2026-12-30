@@ -3,6 +3,8 @@
 import { useActionState } from 'react'
 import Link from 'next/link'
 import { startCompliancePurchaseAction, type ComplianceActionState } from './actions'
+import { AcceptTerms } from '@/components/legal/AcceptTerms'
+import { keepValuesOnSubmit } from '@/lib/keep-form-values'
 import { Button } from '@/components/ui/Button'
 
 const initial: ComplianceActionState = {}
@@ -31,7 +33,8 @@ export function PurchaseButton({ signedIn, canPay }: { signedIn: boolean; canPay
   }
 
   return (
-    <form action={formAction} className="flex flex-col gap-2">
+    <form action={formAction} onSubmit={keepValuesOnSubmit(formAction)} className="flex max-w-prose flex-col gap-2">
+      <AcceptTerms context="compliance-pack">I know the pack is templates to adapt, not legal advice.</AcceptTerms>
       <div>
         <Button type="submit" disabled={isPending}>
           {isPending ? 'Opening payment…' : 'Buy the pack'}

@@ -7,6 +7,7 @@ import { can } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import {
+  badgeIsCurrent,
   canSubmitForVerification,
   canWithdrawVerification,
   ensureTechnicianProfile,
@@ -20,8 +21,8 @@ import { formatRange } from '@/lib/business/coverage'
 import { canManageBusiness, ensureBusinessProfile } from '@/lib/business/profile'
 import { businessKeyFor, loadBusinessDetails } from '@/lib/pricing/business'
 import { Badge } from '@/components/ui/Badge'
-import { tradeSubscriptionAccess } from '@/lib/trade-subscription'
-import { TradeSubscriptionPaywall } from '@/components/subscription/TradeSubscriptionPaywall'
+import { InsuranceNotice } from '@/components/business/InsuranceNotice'
+import { PlanReminder } from '@/components/subscription/PlanReminder'
 import { VERIFICATION_LABELS, VERIFICATION_TONE } from '@/lib/labels'
 import {
   AvailabilityEditor,
@@ -59,9 +60,6 @@ export default async function MyProfilePage() {
       </NotForYou>
     )
 
-  const tradeAccess = await tradeSubscriptionAccess(session)
-  if (!tradeAccess.allowed) return <TradeSubscriptionPaywall />
-
   let profile
   let categories
   let details
@@ -94,7 +92,7 @@ export default async function MyProfilePage() {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="Your trade profile" reason="Can't reach the database right now." />
+    return <NotConnected feature="Your trade profile" />
   }
 
   // The business's own details are the one place these are kept. A company
@@ -108,16 +106,6 @@ export default async function MyProfilePage() {
     baseState: details?.state || profile.baseState,
     basePostcode: details?.postcode || profile.basePostcode,
   }
-  // Carried by the forms below: what is stored stays, and only blanks are filled from the business.
-  const carried = {
-    ...profile,
-    businessName: profile.businessName || facts.businessName,
-    businessPhone: profile.businessPhone || facts.businessPhone,
-    abn: profile.abn || facts.abn,
-    baseSuburb: profile.baseSuburb || facts.baseSuburb,
-    baseState: profile.baseState || facts.baseState,
-    basePostcode: profile.basePostcode || facts.basePostcode,
-  }
   const ranges = business.serviceAreas
   const gaps = profileGaps({
     businessName: facts.businessName,
@@ -130,8 +118,7 @@ export default async function MyProfilePage() {
     areaCount: ranges.length + profile.serviceAreas.length,
   })
   const missing = missingForVerification({ ...profile, ...facts })
-  // Checked on what is saved here, so blanks filled from the business need one save first.
-  const needsSave = missing.length === 0 && missingForVerification(profile).length > 0
+  const insuranceOut = profile.verified && !badgeIsCurrent(profile)
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -140,6 +127,9 @@ export default async function MyProfilePage() {
         subtitle="Customers see this when they compare your quote on the job board."
         action={<SecondaryLink href={`/technicians/${session.userId}`}>View as a customer</SecondaryLink>}
       />
+
+      <PlanReminder session={session} />
+      <InsuranceNotice userId={session.userId} />
 
       {gaps.length > 0 && (
         <div className="mb-6">
@@ -179,7 +169,7 @@ export default async function MyProfilePage() {
       </Section>
 
       <Section id="about" title="About you">
-        <DetailsForm profile={carried} />
+        <DetailsForm profile={profile} />
       </Section>
 
       <Section id="areas" title="Postcodes you cover">
@@ -201,7 +191,7 @@ export default async function MyProfilePage() {
           </div>
         )}
         <div className="mt-5 border-t border-line pt-5">
-          <BaseForm profile={carried} />
+          <BaseForm profile={profile} />
         </div>
       </Section>
 
@@ -209,7 +199,7 @@ export default async function MyProfilePage() {
         <ServiceEditor services={profile.services} categories={categories} />
       </Section>
 
-      <Section title="Licence and insurance">
+      <Section id="insurance" title="Licence and insurance">
         <CredentialsForm profile={profile} />
       </Section>
 
@@ -224,13 +214,15 @@ export default async function MyProfilePage() {
       <Section id="verification" title="Verification">
         <div className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3">
-            <Badge tone={VERIFICATION_TONE[profile.verificationStatus]}>
-              {VERIFICATION_LABELS[profile.verificationStatus]}
+            <Badge tone={insuranceOut ? 'caution' : VERIFICATION_TONE[profile.verificationStatus]}>
+              {insuranceOut ? 'Badge hidden: insurance expired' : VERIFICATION_LABELS[profile.verificationStatus]}
             </Badge>
           </div>
 
           <p className="max-w-prose text-sm text-graphite-soft">
-            {VERIFICATION_EXPLANATION[profile.verificationStatus]}
+            {insuranceOut
+              ? 'Customers see “not verified” until you add your new insurance and Doorlink checks it.'
+              : VERIFICATION_EXPLANATION[profile.verificationStatus]}
           </p>
 
           {profile.verificationNote && (
@@ -243,10 +235,6 @@ export default async function MyProfilePage() {
           {canSubmitForVerification(profile.verificationStatus) &&
             (missing.length > 0 ? (
               <p className="text-sm text-graphite-soft">Before you can submit, add {missing.join(', ')}.</p>
-            ) : needsSave ? (
-              <p className="text-sm text-graphite-soft">
-                Save “About you” and “How far you travel” once, then you can submit.
-              </p>
             ) : (
               <VerificationControls mode="submit" />
             ))}

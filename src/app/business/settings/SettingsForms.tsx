@@ -63,7 +63,7 @@ export function SettingsForm({
           <input type="radio" name="gstRegistered" value="no" defaultChecked={!values.gstRegistered} className="mt-0.5" />
           <span>
             <span className="font-medium text-graphite">No</span>
-            <span className="block text-micro text-zinc-deep">Invoices are titled “Invoice” and charge no GST, as the ATO requires.</span>
+            <span className="block text-micro text-zinc-deep">Invoices are titled “Invoice” and charge no GST, as the ATO requires. Customers see your full price only. Any price you saved as “plus GST” is hidden until you check it on your Prices page.</span>
           </span>
         </label>
       </fieldset>

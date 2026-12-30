@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import { parseSpec, type DoorSpec } from '@/lib/configurator/options'
+import { parseDesign, type Design } from '@/lib/configurator/design'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { LOCATION_COOKIE, parseLocationCookie, startingLocation } from '@/lib/location'
 import { localCompanies } from '@/lib/pricing/local'
@@ -29,9 +29,9 @@ type PageProps = { searchParams: Promise<{ spec?: string; postcode?: string; sub
 export default async function MeasurePage({ searchParams }: PageProps) {
   const params = await searchParams
   if (!params.spec) redirect('/configure')
-  let spec: DoorSpec
+  let spec: Design
   try {
-    spec = parseSpec(JSON.parse(params.spec))
+    spec = parseDesign(JSON.parse(params.spec))
   } catch {
     redirect('/configure')
   }

@@ -1,12 +1,13 @@
 import Link from 'next/link'
-import { AppointmentStatus, InvoiceStatus } from '@prisma/client'
+import { AppointmentStatus, InvoiceStatus, JobStatus } from '@prisma/client'
 import { KIND_LABELS } from '@/lib/appointments/rules'
-import { parseSpec } from '@/lib/configurator/options'
+import { parseDesign } from '@/lib/configurator/design'
 import { DesignSummary } from '@/components/designer/DesignSummary'
 import { invoiceNumberLabel, PAYMENT_STATE_LABELS, paymentState } from '@/lib/invoices/money'
+import { invoiceProblem } from '@/lib/invoices/readiness'
 import { formatMoney } from '@/lib/money'
 import { prisma } from '@/lib/prisma'
-import { formatInZone, formatTimeRange } from '@/lib/timezone'
+import { formatInZone, formatTimeRange, formatWhen } from '@/lib/timezone'
 
 const VISIT_LABELS: Record<AppointmentStatus, string> = {
   BOOKED: 'Booked',
@@ -15,6 +16,30 @@ const VISIT_LABELS: Record<AppointmentStatus, string> = {
   COMPLETED: 'Done',
   CANCELLED: 'Cancelled',
   NO_SHOW: 'Missed',
+}
+
+/** Stages a visit can be booked in. */
+const BOOKABLE: JobStatus[] = [JobStatus.ACCEPTED, JobStatus.PAYMENT_CONFIRMED, JobStatus.SCHEDULED, JobStatus.IN_PROGRESS]
+const MOVABLE: AppointmentStatus[] = [AppointmentStatus.BOOKED, AppointmentStatus.EN_ROUTE]
+
+/** What to say when a job has no visits, for the stage it is at. */
+function noVisits(status: JobStatus, bookedFor: string | null, customer: boolean): string {
+  // Older jobs were given a time without a visit in the calendar.
+  if (status === JobStatus.SCHEDULED && bookedFor) return customer ? `Booked for ${bookedFor}.` : `Set for ${bookedFor}, but not in your calendar yet.`
+  if (!customer) return 'None booked.'
+  switch (status) {
+    case JobStatus.IN_PROGRESS:
+      return 'The work is under way.'
+    case JobStatus.BUSINESS_COMPLETED:
+    case JobStatus.COMPLETED:
+      return 'The work is finished.'
+    case JobStatus.DECLINED:
+    case JobStatus.CANCELLED:
+    case JobStatus.DISPUTED:
+      return 'No visits are booked.'
+    default:
+      return 'The business will book a time with you.'
+  }
 }
 
 /**
@@ -34,6 +59,8 @@ export async function JobWorkPanel({
     select: {
       id: true,
       businessId: true,
+      status: true,
+      scheduledAt: true,
       business: { select: { timezone: true } },
       design: { select: { id: true, name: true, spec: true } },
       appointments: {
@@ -69,15 +96,18 @@ export async function JobWorkPanel({
   )
   const invoices = viewer === 'technician' ? [] : job.invoices
   const manager = viewer === 'manager'
+  const billingProblem = invoiceProblem(job.status)
+  const hasDraft = invoices.some((i) => i.status === InvoiceStatus.DRAFT)
+  const hasIssued = invoices.some((i) => i.status === InvoiceStatus.ISSUED)
 
   return (
     <div className="flex flex-col gap-5 rounded-lg border border-line bg-rail p-4 shadow-panel sm:p-5">
       {job.design && (
         <div className="text-sm">
           <h2 className="mb-2 text-base font-semibold text-graphite">Design</h2>
-          <DesignSummary spec={parseSpec(job.design.spec)} title={job.design.name || undefined} compact />
+          <DesignSummary spec={parseDesign(job.design.spec)} title={job.design.name || undefined} compact />
           <Link
-            href={`/configure?spec=${encodeURIComponent(JSON.stringify(parseSpec(job.design.spec)))}`}
+            href={`/configure?spec=${encodeURIComponent(JSON.stringify(parseDesign(job.design.spec)))}`}
             className="inline-flex min-h-11 items-center font-medium text-signal hover:text-signal-hover"
           >
             Open in 3D
@@ -88,7 +118,7 @@ export async function JobWorkPanel({
       <div className="text-sm">
         <h2 className="mb-1 flex items-center justify-between text-base font-semibold text-graphite">
           Visits
-          {manager && (
+          {manager && BOOKABLE.includes(job.status) && (
             <Link
               href={`/business/calendar/new?job=${job.id}`}
               className="-my-2 inline-flex min-h-11 items-center text-sm font-medium text-signal hover:text-signal-hover"
@@ -99,7 +129,7 @@ export async function JobWorkPanel({
         </h2>
         {visits.length === 0 ? (
           <p className="text-graphite-soft">
-            {viewer === 'customer' ? 'The business will book a time with you.' : 'None booked yet.'}
+            {noVisits(job.status, job.scheduledAt && formatWhen(job.scheduledAt, tz), viewer === 'customer')}
           </p>
         ) : (
           <ul className="flex flex-col gap-1.5">
@@ -122,7 +152,7 @@ export async function JobWorkPanel({
                 </>
               )
               return (
-                <li key={visit.id}>
+                <li key={visit.id} className="flex items-center justify-between gap-3">
                   {viewer === 'customer' ? (
                     <div>{body}</div>
                   ) : (
@@ -131,6 +161,14 @@ export async function JobWorkPanel({
                       className="block py-1.5 hover:text-signal"
                     >
                       {body}
+                    </Link>
+                  )}
+                  {manager && MOVABLE.includes(visit.status) && (
+                    <Link
+                      href={`/business/calendar/${visit.id}#move`}
+                      className="inline-flex min-h-11 shrink-0 items-center font-medium text-signal hover:text-signal-hover"
+                    >
+                      Reschedule
                     </Link>
                   )}
                 </li>
@@ -144,17 +182,17 @@ export async function JobWorkPanel({
         <div className="text-sm">
           <h2 className="mb-1 flex items-center justify-between text-base font-semibold text-graphite">
             Invoices
-            {manager && (
+            {manager && !billingProblem && (
               <Link
                 href={`/business/invoices/new?job=${job.id}`}
                 className="-my-2 inline-flex min-h-11 items-center text-sm font-medium text-signal hover:text-signal-hover"
               >
-                {invoices.some((i) => i.status === InvoiceStatus.DRAFT) ? 'Continue draft' : 'Create invoice'}
+                {hasDraft ? 'Continue draft' : hasIssued ? 'Add another' : 'Create invoice'}
               </Link>
             )}
           </h2>
           {invoices.length === 0 ? (
-            <p className="text-graphite-soft">{viewer === 'customer' ? 'None yet.' : 'Not invoiced yet.'}</p>
+            <p className="text-graphite-soft">{viewer === 'customer' ? 'None yet.' : (billingProblem ?? 'Not invoiced yet.')}</p>
           ) : (
             <ul className="flex flex-col gap-1.5">
               {invoices.map((invoice) => (

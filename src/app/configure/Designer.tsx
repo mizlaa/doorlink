@@ -22,6 +22,7 @@ import {
   type ProductType,
 } from '@/lib/configurator/options'
 import { checkDesign, whyNot, type Check, type SiteRoom } from '@/lib/configurator/checks'
+import { parseDesign, withRoom, type Design } from '@/lib/configurator/design'
 import type { OpenerCandidate } from '@/lib/configurator/openers'
 import { isStepId, metres, STEP_GROUPS, STEP_LABELS, stepsFor, switchProduct, type StepId } from '@/lib/configurator/steps'
 import { previewFromSpec } from '@/lib/configurator/look-v2'
@@ -118,6 +119,7 @@ export function Designer({
   motors = [],
   openers = [],
   initialSpec,
+  savedDesign = null,
   initialLocation,
   previewAvailable,
 }: {
@@ -125,7 +127,9 @@ export function Designer({
   role: string | null
   motors?: MotorCandidate[]
   openers?: OpenerCandidate[]
-  initialSpec?: DoorSpec
+  initialSpec?: Design
+  /** The design in My designs this one was opened from. */
+  savedDesign?: { id: string; name: string } | null
   initialLocation: CustomerLocation | null
   previewAvailable: boolean
 }) {
@@ -133,7 +137,8 @@ export function Designer({
   const [mode, setMode] = useState<ViewMode>('3d')
   const [expanded, setExpanded] = useState(false)
   const [stepChoice, setStep] = useState<StepId>('product')
-  const [room, setRoom] = useState<SiteRoom>({})
+  const [room, setRoom] = useState<SiteRoom>(initialSpec?.room ?? {})
+  const [saved, setSaved] = useState(savedDesign)
   const [sheet, setSheet] = useState<null | 'menu' | 'location' | 'save'>(null)
   const [location, setLocation] = useState<CustomerLocation | null>(initialLocation)
   const [quotes, setQuotes] = useState<QuotesState>({ status: initialLocation ? 'loading' : 'idle' })
@@ -163,6 +168,8 @@ export function Designer({
   const drive = useDrive(motion)
   const addMotor = motion?.addMotor
   const specJson = useMemo(() => JSON.stringify(effective), [effective])
+  // What is saved, shared and sent: the design and the clear space they measured for it.
+  const designJson = useMemo(() => JSON.stringify(withRoom(effective, room)), [effective, room])
 
   // A design in progress survives a refresh, a sign-in round trip and the
   // back button. The address bar holds the latest edit (see below), so it
@@ -176,39 +183,48 @@ export function Designer({
     try {
       const extras = JSON.parse(window.sessionStorage.getItem(EXTRAS_KEY) ?? '{}')
       seen.current = Object.fromEntries(Object.entries(extras.seen ?? {}).map(([type, value]) => [type, parseSpec(value)]))
-      setRoom(Object.fromEntries(Object.entries(extras.room ?? {}).filter((entry): entry is [string, number] => typeof entry[1] === 'number')))
+      // The space belongs to the design it was measured for, not to another one opened from a link.
+      const opened = params.get('spec')
+      const same = opened ? opened === window.sessionStorage.getItem(STORAGE_KEY) : !initialSpec
+      if (same) setRoom(Object.fromEntries(Object.entries(extras.room ?? {}).filter((entry): entry is [string, number] => typeof entry[1] === 'number')))
     } catch {
       // Private mode, or old values that no longer parse: start fresh.
     }
     try {
       const url = params.get('spec')
       const stored = url ?? (initialSpec ? null : window.sessionStorage.getItem(STORAGE_KEY))
-      if (stored) setSpec(parseSpec(JSON.parse(stored)))
+      if (stored) {
+        const { room: measured, ...design } = parseDesign(JSON.parse(stored))
+        setSpec(design)
+        if (measured) setRoom((current) => ({ ...current, ...measured }))
+      }
     } catch {
       // As above.
     }
   }, [initialSpec])
-  const first = useRef(specJson)
+  const first = useRef(designJson)
   useEffect(() => {
     if (!restored.current) return
     try {
-      window.sessionStorage.setItem(STORAGE_KEY, specJson)
+      window.sessionStorage.setItem(STORAGE_KEY, designJson)
       window.sessionStorage.setItem(EXTRAS_KEY, JSON.stringify({ seen: seen.current, room }))
     } catch {
       // Nothing to do: the design still lives in memory.
     }
     // Keep the address in step, so leaving for a quote and coming back lands
     // on this design and step. Waits a moment: browsers limit how often.
-    if (specJson === first.current && step === 'product' && !window.location.search) return
+    if (designJson === first.current && step === 'product' && !window.location.search) return
     const timer = window.setTimeout(() => {
       const params = new URLSearchParams(window.location.search)
       params.delete('product')
-      params.set('spec', specJson)
+      params.set('spec', designJson)
       params.set('step', step)
+      if (saved) params.set('saved', saved.id)
+      else params.delete('saved')
       window.history.replaceState(null, '', `${window.location.pathname}?${params}`)
     }, 350)
     return () => window.clearTimeout(timer)
-  }, [specJson, step, room])
+  }, [designJson, step, room, saved])
 
   const set = useCallback(<K extends keyof DoorSpec>(key: K, value: DoorSpec[K]) => {
     setSpec((current) => ({ ...current, [key]: value }))
@@ -314,13 +330,13 @@ export function Designer({
   }, [pricingKey, location])
 
   const query = useMemo(() => {
-    const params = new URLSearchParams({ spec: specJson })
+    const params = new URLSearchParams({ spec: designJson })
     if (location) {
       params.set('postcode', location.postcode)
       if (location.suburb) params.set('suburb', location.suburb)
     }
     return params.toString()
-  }, [specJson, location])
+  }, [designJson, location])
 
   const style = doorStyleOf(effective)
     const colourGroup = groups.find((g) => g.id === 'colour')
@@ -580,7 +596,7 @@ export function Designer({
         spec={effective}
         room={room}
         location={location}
-        shareUrl={() => `${window.location.origin}/configure?spec=${encodeURIComponent(specJson)}`}
+        shareUrl={() => `${window.location.origin}/configure?spec=${encodeURIComponent(designJson)}`}
         onStep={goTo}
         onSave={() => setSheet('save')}
       />
@@ -745,8 +761,7 @@ export function Designer({
             {quotes.status === 'ready' && quotes.companies.length === 0 && (
               <p className="dz-empty">
                 <b>No local companies available yet</b>
-                {location ? `Nobody has registered to cover ${locationLabel(location)} so far. ` : ''}You can still request a measure and we’ll
-                keep it for the first company that does.
+                {location ? `Nobody has registered to cover ${locationLabel(location)} so far. ` : ''}You can still save your design and look again later.
               </p>
             )}
             {quotes.status === 'ready' && quotes.companies.length > 0 && (
@@ -802,7 +817,8 @@ export function Designer({
                               </b>
                               <small>
                                 {company.price.estimate ? 'Estimate, ' : ''}
-                                {company.price.installed ? 'installed' : 'supply only'}, inc GST
+                                {company.price.installed ? 'installed' : 'supply only'}
+                                {company.price.gst ? ', inc GST' : ''}
                               </small>
                             </>
                           ) : (
@@ -850,7 +866,7 @@ export function Designer({
               <button type="button" className="dz-link" onClick={() => setSheet('save')}>
                 Save design
               </button>
-              <Link className="dz-link" href={`/request-technician?spec=${encodeURIComponent(specJson)}`}>
+              <Link className="dz-link" href={`/request-technician?${query}`}>
                 Post as a job
               </Link>
             </div>
@@ -920,7 +936,7 @@ export function Designer({
               />
             )}
 
-            {sheet === 'save' && <SaveSheet signedIn={signedIn} specJson={specJson} defaultName={words.saveAs} />}
+            {sheet === 'save' && <SaveSheet signedIn={signedIn} specJson={designJson} defaultName={words.saveAs} saved={saved} onSaved={setSaved} />}
 
             {sheet === 'menu' && (
               <>
@@ -1080,8 +1096,24 @@ function LocationSheet({ location, onApply }: { location: CustomerLocation | nul
 
 const initialSave: ConfigurationActionState = {}
 
-function SaveSheet({ signedIn, specJson, defaultName }: { signedIn: boolean; specJson: string; defaultName: string }) {
+function SaveSheet({
+  signedIn,
+  specJson,
+  defaultName,
+  saved,
+  onSaved,
+}: {
+  signedIn: boolean
+  specJson: string
+  defaultName: string
+  /** The saved design being edited, if this is one. */
+  saved: { id: string; name: string } | null
+  onSaved: (saved: { id: string; name: string }) => void
+}) {
   const [state, formAction, pending] = useActionState(saveConfigurationAction, initialSave)
+  useEffect(() => {
+    if (state.saved) onSaved({ id: state.saved.id, name: state.saved.name })
+  }, [state, onSaved])
   if (!signedIn) {
     return (
       <>
@@ -1092,29 +1124,39 @@ function SaveSheet({ signedIn, specJson, defaultName }: { signedIn: boolean; spe
       </>
     )
   }
+  if (state.saved?.spec === specJson) {
+    return (
+      <>
+        <p className="dz-ok" role="status">
+          Saved as {state.saved.name}.
+        </p>
+        <Link className="dz-primary" href="/saved">
+          See my designs
+        </Link>
+      </>
+    )
+  }
   return (
-    <form action={formAction}>
+    <form action={formAction} onSubmit={keepValuesOnSubmit(formAction)}>
       <input type="hidden" name="spec" value={specJson} />
+      {saved && <input type="hidden" name="savedId" value={saved.id} />}
       <label className="dz-field">
         <span>Name</span>
-        <input className="dz-input" name="name" maxLength={120} required defaultValue={defaultName} />
+        <input className="dz-input" name="name" maxLength={120} required defaultValue={saved?.name ?? defaultName} />
       </label>
       {state.error && (
         <p className="dz-error" role="alert">
           {state.error}
         </p>
       )}
-      {state.savedId && (
-        <p className="dz-ok">
-          Saved.{' '}
-          <Link className="dz-link" href="/saved">
-            See my designs
-          </Link>
-        </p>
-      )}
-      <button type="submit" className="dz-primary" disabled={pending}>
-        {pending ? 'Saving…' : 'Save design'}
+      <button type="submit" className="dz-primary" name="how" value={saved ? 'update' : 'new'} disabled={pending}>
+        {pending ? 'Saving…' : saved ? 'Update this design' : 'Save design'}
       </button>
+      {saved && (
+        <button type="submit" className="dz-secondary" name="how" value="new" disabled={pending} style={{ marginTop: 10, width: '100%' }}>
+          Save as new
+        </button>
+      )}
     </form>
   )
 }

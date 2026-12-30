@@ -17,7 +17,8 @@ import { createSupabaseAdminClient } from './supabase/admin'
 import { withSupabaseServerClient } from './supabase/server'
 import { AUTH_UNAVAILABLE_MESSAGE, AuthServiceUnavailableError } from './supabase/auth-service'
 import { devRegisterAction, devSignInAction, devSignOutAction } from './dev-session'
-import type { RegisterState, SignInState } from './auth-state'
+import { AFTER_CONFIRM_COOKIE, signUpOutcome } from './sign-up-outcome'
+import type { RegisterState, ResendState, SignInState } from './auth-state'
 
 const REGISTRABLE_ROLES = ['CUSTOMER', 'TECHNICIAN', 'SUPPLIER', 'MANUFACTURER'] as const
 
@@ -68,6 +69,8 @@ async function supabaseSignInAction(_prevState: SignInState, formData: FormData)
   }
   const { error } = result
   if (error) {
+    // Signed up, but the emailed link hasn't been opened yet.
+    if (error.code === 'email_not_confirmed' || error.message === 'Email not confirmed') return { checkEmail: parsed.data.email }
     return { error: error.message === 'Invalid login credentials' ? 'Email or password is incorrect.' : error.message }
   }
 
@@ -77,13 +80,13 @@ async function supabaseSignInAction(_prevState: SignInState, formData: FormData)
       await withSupabaseServerClient((supabase) => supabase.auth.signOut())
       return {
         error:
-          'This sign-in is valid in Supabase but there is no matching Doorlink account. Register first or contact support.',
+          'There’s no Doorlink account for this email yet. Register with it, or contact us.',
       }
     }
   } catch (err) {
     if (isDatabaseUnreachable(err)) {
       await withSupabaseServerClient((supabase) => supabase.auth.signOut())
-      return { error: 'The account database is not reachable right now.' }
+      return { error: 'We can’t reach your account right now. Please try again in a few minutes.' }
     }
     throw err
   }
@@ -115,14 +118,16 @@ async function supabaseRegisterAction(_prevState: RegisterState, formData: FormD
     if (existing) return { error: 'An account with that email already exists.' }
   } catch (err) {
     if (isDatabaseUnreachable(err)) {
-      return { error: 'The account database is not reachable right now.' }
+      return { error: 'We can’t reach your account right now. Please try again in a few minutes.' }
     }
     throw err
   }
 
+  // Back to what they were doing, or the short list of what to set up first.
+  const next = safeNextPath(formData.get('next'), '/welcome')
   let result
   try {
-    result = await withSupabaseServerClient((supabase) => supabase.auth.signUp({ email, password }))
+    result = await withSupabaseServerClient((supabase) => supabase.auth.signUp({ email, password, options: { emailRedirectTo: confirmLink(next) } }))
   } catch (error) {
     if (error instanceof AuthServiceUnavailableError) return { error: AUTH_UNAVAILABLE_MESSAGE }
     throw error
@@ -132,9 +137,10 @@ async function supabaseRegisterAction(_prevState: RegisterState, formData: FormD
     return { error: signUpError.message }
   }
 
+  const outcome = signUpOutcome(signUpData)
   const authUserId = signUpData.user?.id
-  if (!authUserId) {
-    return { error: 'Registration did not complete. Try again or check your email if confirmation is required.' }
+  if (outcome === 'failed' || !authUserId) {
+    return { error: 'We couldn’t create your account. Please try again.' }
   }
 
   try {
@@ -147,13 +153,52 @@ async function supabaseRegisterAction(_prevState: RegisterState, formData: FormD
       // Best-effort rollback; surface the primary failure.
     }
     if (isDatabaseUnreachable(err)) {
-      return { error: 'The account database is not reachable right now. Your auth user was removed — try again.' }
+      return { error: 'We couldn’t finish creating your account. Please try again in a few minutes.' }
     }
     throw err
   }
 
-  // Back to what they were doing, or the short list of what to set up first.
-  redirect(safeNextPath(formData.get('next'), '/welcome'))
+  if (outcome === 'check-email') {
+    // The link opens on whatever page the email was set up with; this brings them back to what they were doing.
+    ;(await cookies()).set(AFTER_CONFIRM_COOKIE, next, { httpOnly: true, sameSite: 'lax', path: '/auth/confirm', maxAge: 24 * 60 * 60, secure: process.env.NODE_ENV === 'production' })
+    return { checkEmail: email }
+  }
+  if (outcome === 'has-login') redirect('/sign-in?registered=1')
+  redirect(next)
+}
+
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'
+
+function confirmLink(next: string): string {
+  return `${SITE_URL}/auth/confirm?next=${encodeURIComponent(next)}`
+}
+
+/**
+ * Sends the "confirm your email" link again. The answer is the same whether
+ * or not the address is waiting on one, so it can't be used to look people up.
+ */
+export async function resendConfirmationAction(_prev: ResendState, formData: FormData): Promise<ResendState> {
+  if (!isConnected('auth')) return { error: 'Emails aren’t switched on for this site yet.' }
+  const parsed = z.string().trim().toLowerCase().email().safeParse(formData.get('email'))
+  if (!parsed.success) return { error: 'Enter the email you signed up with.' }
+  const byClient = await limitFor('confirmEmail')
+  if (!byClient.ok) return { error: tooManyMessage(byClient) }
+  const byAccount = await limitFor('confirmEmail', parsed.data)
+  if (!byAccount.ok) return { error: tooManyMessage(byAccount) }
+  const next = safeNextPath(formData.get('next'), '/welcome')
+  try {
+    const { error } = await withSupabaseServerClient((supabase) =>
+      supabase.auth.resend({ type: 'signup', email: parsed.data, options: { emailRedirectTo: confirmLink(next) } })
+    )
+    if (error) {
+      console.error('Confirmation email could not be sent again', error.code ?? error.message)
+      if (error.status === 429) return { error: 'We just sent one. Wait a minute, then try again.' }
+    }
+  } catch (error) {
+    if (error instanceof AuthServiceUnavailableError) return { error: AUTH_UNAVAILABLE_MESSAGE }
+    throw error
+  }
+  return { sent: true }
 }
 
 async function supabaseSignOutAction(_formData: FormData): Promise<void> {

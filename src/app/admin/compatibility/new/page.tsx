@@ -21,7 +21,7 @@ export default async function NewCompatibilityPage() {
     })
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="The catalogue database" reason="Can't load models right now." />
+    return <NotConnected feature="The catalogue" reason="Can't load models right now." />
   }
 
   if (models.length < 2) {

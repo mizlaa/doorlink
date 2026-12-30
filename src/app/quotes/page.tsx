@@ -4,6 +4,8 @@ import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { formatMoney } from '@/lib/money'
 import { prisma } from '@/lib/prisma'
+import { encodeBusinessKey } from '@/lib/pricing/business'
+import { showsGst } from '@/lib/pricing/gst'
 import { productLabel } from '@/lib/pricing/products'
 import { PageHeader, PrimaryLink } from '@/components/business/ui'
 import { Page } from '@/components/customer/Page'
@@ -26,6 +28,12 @@ export default async function MyQuotesPage() {
     include: { options: { orderBy: { sortOrder: 'asc' }, take: 1 } },
     take: 100,
   })
+
+  const businessKey = (quote: (typeof quotes)[number]) =>
+    encodeBusinessKey(quote.businessOrganizationId ? { kind: 'organization', id: quote.businessOrganizationId } : { kind: 'user', id: quote.businessUserId! })
+  const registered = new Set(
+    (await prisma.businessProfile.findMany({ where: { businessKey: { in: quotes.map(businessKey) }, gstRegistered: true }, select: { businessKey: true } })).map((p) => p.businessKey)
+  )
 
   return (
     <Page width="reading">
@@ -63,7 +71,9 @@ export default async function MyQuotesPage() {
                 {quote.options[0] && (
                   <span className="text-right font-semibold text-graphite">
                     {formatMoney(quote.options[0].totalIncGstCents, quote.options[0].currency)}
-                    <span className="block text-micro font-normal text-zinc-deep">inc GST</span>
+                    {showsGst(quote, quote.options[0], registered.has(businessKey(quote))) && (
+                      <span className="block text-micro font-normal text-zinc-deep">inc GST</span>
+                    )}
                   </span>
                 )}
               </Link>

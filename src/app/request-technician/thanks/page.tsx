@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { prisma } from '@/lib/prisma'
@@ -34,19 +35,19 @@ async function jobFor(ref: string | undefined) {
 
 export default async function RequestTechnicianThanksPage({ searchParams }: { searchParams: SearchParams }) {
   const { ref } = await searchParams
+  // Nothing was posted if there is no reference, so don't say it was.
+  if (!ref) redirect('/request-technician')
   const job = await jobFor(ref)
-  const here = `/request-technician/thanks${ref ? `?ref=${encodeURIComponent(ref)}` : ''}`
+  const here = `/request-technician/thanks?ref=${encodeURIComponent(ref)}`
 
   return (
     <Page width="reading">
       <PageHeader title="Your job is posted" subtitle="Technicians who cover your area can now see it and send you a quote." />
 
-      {ref && (
-        <div className="rounded-lg border border-line bg-rail p-4 shadow-panel">
-          <p className="text-sm text-zinc-deep">Your reference</p>
-          <p className="mt-1 font-code text-lg text-graphite">{ref}</p>
-        </div>
-      )}
+      <div className="rounded-lg border border-line bg-rail p-4 shadow-panel">
+        <p className="text-sm text-zinc-deep">Your reference</p>
+        <p className="mt-1 font-code text-lg text-graphite">{ref}</p>
+      </div>
 
       {job.id ? (
         <p className="mt-5 text-graphite-soft">New quotes show up in your notifications and on the job itself.</p>

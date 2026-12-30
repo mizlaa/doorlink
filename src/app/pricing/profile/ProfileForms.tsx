@@ -33,10 +33,40 @@ function Status({ state, saved = 'Saved.' }: { state: ProfileFormState; saved?: 
 const chip =
   'inline-flex min-h-11 cursor-pointer items-center rounded-full border border-edge/60 bg-rail px-4 text-sm text-graphite has-[:checked]:border-signal has-[:checked]:bg-signal has-[:checked]:text-paper has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-signal'
 
+/** A deposit rule from the register, for the business to check. Never a ruling, never a block. */
+export interface DepositRuleNote {
+  title: string
+  requirement: string
+  state: string
+  checkedOn: string
+}
+
+function DepositNote({ rule, percent }: { rule: DepositRuleNote; percent: number }) {
+  return (
+    <div role="note" className="rounded-lg border border-caution/30 bg-caution-tint px-4 py-3 text-sm text-graphite">
+      <p className="font-semibold">Check this: {rule.title}</p>
+      <p className="mt-1">
+        You’ve chosen {percent === 100 ? 'full payment up front' : `a ${percent}% deposit`}. {rule.requirement}
+      </p>
+      <p className="mt-1 text-micro text-zinc-deep">
+        A guide only, last checked {rule.checkedOn.split('-').reverse().join('/')}. It may not cover every job.
+      </p>
+      <Link
+        href={`/rules?state=${rule.state}&topic=consumer`}
+        className="inline-flex min-h-11 items-center font-medium text-signal hover:text-signal-hover"
+      >
+        See the rules and their sources
+      </Link>
+    </div>
+  )
+}
+
 export function ProfileForm({
   initial,
   logoUrl,
+  depositRule,
 }: {
+  depositRule: DepositRuleNote | null
   initial: {
     description: string
     warranty: string
@@ -47,6 +77,7 @@ export function ProfileForm({
   logoUrl: string | null
 }) {
   const [state, formAction, isPending] = useActionState(saveProfileAction, initialState)
+  const [deposit, setDeposit] = useState(String(initial.depositPercent))
   return (
     <form action={formAction} onSubmit={keepValuesOnSubmit(formAction)} className="flex flex-col gap-4">
       <div className="flex items-center gap-4">
@@ -124,7 +155,7 @@ export function ProfileForm({
         htmlFor="depositPercent"
         hint="With a deposit, the customer pays the balance through Doorlink when you finish."
       >
-        <Select id="depositPercent" name="depositPercent" defaultValue={String(initial.depositPercent)}>
+        <Select id="depositPercent" name="depositPercent" value={deposit} onChange={(event) => setDeposit(event.target.value)}>
           {DEPOSIT_CHOICES.map((percent) => (
             <option key={percent} value={percent}>
               {percent === 100 ? 'Full payment up front' : `${percent}% deposit`}
@@ -132,6 +163,7 @@ export function ProfileForm({
           ))}
         </Select>
       </Field>
+      {depositRule && <DepositNote rule={depositRule} percent={Number(deposit)} />}
       <Status state={state} />
       <div>
         <Button type="submit" disabled={isPending}>
@@ -159,7 +191,7 @@ export function CoverageForm({
       </p>
       {initial.length === 0 && suggested && (
         <p className="rounded border border-caution/30 bg-caution-tint px-3 py-2 text-sm text-graphite">
-          We filled in the postcodes from your trade profile. Check them and save.
+          We started with the postcode you gave us. Add the others you cover, then save.
         </p>
       )}
       <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-2 text-micro text-zinc-deep" aria-hidden="true">
@@ -202,11 +234,25 @@ export function CoverageForm({
   )
 }
 
-export function AccessoriesForm({ initial }: { initial: Record<string, { price: string; gst: string }> }) {
+export function AccessoriesForm({
+  initial,
+  gstRegistered,
+  waiting,
+}: {
+  initial: Record<string, { price: string; gst: string }>
+  gstRegistered: boolean
+  /** Some were saved as "plus GST" by a business that isn't registered. */
+  waiting: boolean
+}) {
   const [state, formAction, isPending] = useActionState(saveAccessoriesAction, initialState)
   return (
     <form action={formAction} onSubmit={keepValuesOnSubmit(formAction)} className="flex flex-col gap-3">
       <p className="text-sm text-graphite-soft">Leave it blank if you don’t supply it.</p>
+      {waiting && (
+        <p className="rounded border border-caution/30 bg-caution-tint px-3 py-2 text-sm text-graphite">
+          Some of these were saved as “plus GST”, so customers can’t see them. Check each is the full price the customer pays, then save.
+        </p>
+      )}
       {ACCESSORIES.map((accessory) => (
         <div
           key={accessory.id}
@@ -222,14 +268,16 @@ export function AccessoriesForm({ initial }: { initial: Record<string, { price: 
             placeholder="$"
             defaultValue={initial[accessory.id]?.price ?? ''}
           />
-          <Select
-            name={`gst_${accessory.id}`}
-            aria-label={`${accessory.label} GST`}
-            defaultValue={initial[accessory.id]?.gst ?? 'INCLUSIVE'}
-          >
-            <option value="INCLUSIVE">inc GST</option>
-            <option value="EXCLUSIVE">+ GST</option>
-          </Select>
+          {gstRegistered && (
+            <Select
+              name={`gst_${accessory.id}`}
+              aria-label={`${accessory.label} GST`}
+              defaultValue={initial[accessory.id]?.gst ?? 'INCLUSIVE'}
+            >
+              <option value="INCLUSIVE">inc GST</option>
+              <option value="EXCLUSIVE">+ GST</option>
+            </Select>
+          )}
         </div>
       ))}
       <Status state={state} />

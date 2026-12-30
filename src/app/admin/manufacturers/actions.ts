@@ -85,7 +85,7 @@ export async function createManufacturerAction(
     })
   } catch (error) {
     if (isNameClash(error)) return { error: 'There’s already a manufacturer with that name.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The catalogue database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -142,7 +142,7 @@ export async function updateManufacturerAction(
   } catch (error) {
     if (isRecordNotFound(error)) return { error: 'This manufacturer no longer exists.' }
     if (isNameClash(error)) return { error: 'There’s already a manufacturer with that name.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The catalogue database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -172,7 +172,7 @@ export async function deleteManufacturerAction(
       return { error: 'Cannot delete: this manufacturer still has product lines or models linked to it.' }
     }
     if (isRecordNotFound(error)) return { error: 'This manufacturer no longer exists.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The catalogue database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 

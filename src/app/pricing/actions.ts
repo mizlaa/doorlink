@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { Prisma } from '@prisma/client'
 import { getSession } from '@/lib/auth'
+import { ensureBusinessProfile } from '@/lib/business/profile'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { prisma } from '@/lib/prisma'
 import { RbacError } from '@/lib/rbac'
@@ -17,6 +18,7 @@ import {
   type BusinessKey,
 } from '@/lib/pricing/business'
 import { describeRule } from '@/lib/pricing/describe'
+import { gstAnswered } from '@/lib/pricing/gst'
 import { rulesConflict, type RuleTerms } from '@/lib/pricing/engine'
 import { readRuleForm } from '@/lib/pricing/validation'
 
@@ -55,9 +57,12 @@ export async function saveRuleAction(_prev: RuleFormState, formData: FormData): 
   if ('error' in access) return access
   const { key } = access
 
+  const profile = await ensureBusinessProfile(key)
+  if (!(await gstAnswered(profile))) return { error: 'First tell us if you’re registered for GST. The question is on your Prices page.' }
   const validation = readRuleForm(formData)
   if (!validation.ok) return { error: validation.error }
-  const input = validation.data
+  // Without GST registration, the price typed is the whole price.
+  const input = profile.gstRegistered ? validation.data : { ...validation.data, gst: 'INCLUSIVE' as const }
   const id = typeof formData.get('id') === 'string' && formData.get('id') ? String(formData.get('id')) : null
 
   try {
@@ -94,7 +99,7 @@ export async function saveRuleAction(_prev: RuleFormState, formData: FormData): 
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
       return { error: 'Another change was saved at the same moment. Please try again.' }
     }
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 

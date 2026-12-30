@@ -8,6 +8,7 @@ import { prisma } from '@/lib/prisma'
 import { localDateString } from '@/lib/timezone'
 import { InvoiceDocument } from '@/components/invoices/InvoiceDocument'
 import { Card, Notice, PageHeader, PrimaryLink, SectionTitle } from '@/components/business/ui'
+import { PlanReminder } from '@/components/subscription/PlanReminder'
 import { LogoUploadForm, SettingsForm } from './SettingsForms'
 
 export const dynamic = 'force-dynamic'
@@ -18,7 +19,7 @@ export const metadata: Metadata = { title: 'Logo and invoices' }
  * invoices, receipts and the customer portal.
  */
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ logo?: string }> }) {
-  const gate = await businessPage('OWNER', '/business/settings')
+  const gate = await businessPage('OWNER', '/business/settings', { withoutPlan: true })
   if (!gate.ok) return gate.screen
   const { business } = gate
   const brand = await loadBrand(business)
@@ -30,6 +31,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
   return (
     <>
       <PageHeader title="Logo and invoices" subtitle="Your logo and details go on your profile, quotes and invoices." />
+      <PlanReminder session={gate.session} />
       {saved && (
         <div className="mb-5">
           <Notice tone="ok">Logo saved. Invoices you issue from now on carry it.</Notice>

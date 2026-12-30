@@ -17,7 +17,7 @@ export default async function NewCategoryPage() {
     parentOptions = await prisma.category.findMany({ orderBy: { name: 'asc' }, select: { id: true, name: true } })
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="The catalogue database" reason="Can't load categories right now." />
+    return <NotConnected feature="The catalogue" reason="Can't load categories right now." />
   }
 
   return (

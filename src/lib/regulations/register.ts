@@ -73,6 +73,24 @@ export interface Register {
 
 export const REGISTER = data as Register
 
+/** Where each state's deposit rule is recorded. The words shown always come from the record. */
+export const DEPOSIT_RULE_IDS: Record<AuState, string> = {
+  ACT: 'act-deposit',
+  NSW: 'nsw-contract-deposit',
+  NT: 'nt-contract-deposit',
+  QLD: 'qld-deposit-caps',
+  SA: 'sa-deposit-cap',
+  TAS: 'tas-contracts-deposit',
+  VIC: 'vic-deposit-current',
+  WA: 'wa-home-building-contracts',
+}
+
+/** The register's deposit rule for a state, or null when the state or the record isn't known. */
+export function depositRule(state: string | null | undefined): Rule | null {
+  const id = state ? DEPOSIT_RULE_IDS[state as AuState] : undefined
+  return (id && REGISTER.records.find((rule) => rule.id === id)) || null
+}
+
 /** The rules that call for a decision before ordering come first. */
 const TOPIC_ORDER = Object.keys(RULE_TOPICS) as RuleTopic[]
 

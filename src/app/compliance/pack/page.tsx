@@ -27,7 +27,7 @@ export default async function CompliancePackPage() {
       <div className="mx-auto max-w-3xl px-4 py-10">
         <NotConnected
           feature="Your pack"
-          reason="Your purchase could not be confirmed because the database is unreachable. This is not a statement that you have not bought it."
+          reason="If you’ve bought the pack, you still have it. Please try again in a few minutes."
         />
       </div>
     )
@@ -52,7 +52,7 @@ export default async function CompliancePackPage() {
     if (!isDatabaseUnreachable(error)) throw error
     return (
       <div className="mx-auto max-w-3xl px-4 py-10">
-        <NotConnected feature="Your pack" reason="Can't reach the database right now." />
+        <NotConnected feature="Your pack" />
       </div>
     )
   }

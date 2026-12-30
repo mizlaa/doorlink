@@ -13,14 +13,18 @@ import {
   toRuleTerms,
 } from '@/lib/pricing/business'
 import { sizeRangeLabel } from '@/lib/pricing/describe'
+import { gstAnswered, waitingPrices } from '@/lib/pricing/gst'
 import { gstBreakdown } from '@/lib/pricing/engine'
 import { INSTALLATION_LABELS, motorLabel, PRICED_PRODUCTS, styleLabel } from '@/lib/pricing/products'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { ConfirmButton } from '@/components/ui/ConfirmButton'
 import { Card, Empty, Notice, PageHeader } from '@/components/business/ui'
+import { canManageBusiness, ensureBusinessProfile } from '@/lib/business/profile'
 import { AddPrice } from './AddPrice'
+import { GstQuestion } from './GstQuestion'
 import { deleteRuleAction, toggleRuleAction } from './actions'
+import { TradeSubscriptionPaywall } from '@/components/subscription/TradeSubscriptionPaywall'
 
 // Per-account data: always rendered for the signed-in visitor, never cached.
 export const dynamic = 'force-dynamic'
@@ -34,14 +38,19 @@ export default async function PricingPage({ searchParams }: PageProps) {
   // The layout has already gated; this re-derives the business from the
   // session so the query can only ever return this business's rules.
   const session = await pricingSession(await getSession())
-  if (!session) return null
+  if (!session) return <TradeSubscriptionPaywall />
   const key = businessKeyFor(session)
-  const [rules, feeBps] = await Promise.all([
+  const profile = await ensureBusinessProfile(key)
+  const registered = profile.gstRegistered
+  const [rules, feeBps, answered, waiting, owner] = await Promise.all([
     prisma.pricingRule.findMany({
       where: ruleOwnerWhere(key),
       orderBy: [{ product: 'asc' }, { productBrand: 'asc' }, { minWidthMm: 'asc' }, { minHeightMm: 'asc' }],
     }),
     commissionBpsForBusiness(encodeBusinessKey(key)),
+    gstAnswered(profile),
+    registered ? 0 : waitingPrices(key, profile.id),
+    canManageBusiness(session, key),
   ])
   const feeExample = calculateSplit(500_000, feeBps)
 
@@ -70,8 +79,9 @@ export default async function PricingPage({ searchParams }: PageProps) {
       </div>
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_26rem] lg:items-start">
         {/* First on a phone, beside the list on a wider screen. */}
-        <Card className="scroll-mt-6 lg:sticky lg:top-6 lg:order-2">
-          <AddPrice startOpen={rules.length === 0} />
+        <Card className="flex scroll-mt-6 flex-col gap-6 lg:sticky lg:top-6 lg:order-2">
+          {(!answered || waiting > 0) && <GstQuestion waiting={waiting} answered={answered} canAnswer={owner} />}
+          {answered && <AddPrice startOpen={rules.length === 0} gstRegistered={registered} />}
         </Card>
 
         <section aria-label="Your prices" className="min-w-0 lg:order-1">
@@ -119,17 +129,24 @@ export default async function PricingPage({ searchParams }: PageProps) {
                                   <Badge>Motor add-on {formatMoney(rule.motorAddOnCents)}</Badge>
                                 )}
                                 {!rule.active && <Badge tone="caution">Off</Badge>}
+                                {rule.active && !registered && rule.gst === 'EXCLUSIVE' && (
+                                  <Badge tone="caution">Waiting: saved as plus GST</Badge>
+                                )}
                               </div>
                             </div>
                             <div className="sm:text-right">
                               <p className="text-lg font-semibold text-graphite">
                                 {formatMoney(rule.priceCents)}
-                                <span className="ml-1 text-sm font-normal text-zinc-deep">
-                                  {rule.gst === 'EXCLUSIVE' ? '+ GST' : 'inc GST'}
-                                </span>
+                                {registered && (
+                                  <span className="ml-1 text-sm font-normal text-zinc-deep">
+                                    {rule.gst === 'EXCLUSIVE' ? '+ GST' : 'inc GST'}
+                                  </span>
+                                )}
                               </p>
                               <p className="text-micro text-zinc-deep">
-                                {rule.gst === 'EXCLUSIVE'
+                                {!registered
+                                  ? 'Full price'
+                                  : rule.gst === 'EXCLUSIVE'
                                   ? `${formatMoney(breakdown.totalIncGstCents)} inc GST`
                                   : `${formatMoney(breakdown.subtotalExGstCents)} ex GST`}
                                 {rule.installation === 'SEPARATE' && rule.installPriceCents

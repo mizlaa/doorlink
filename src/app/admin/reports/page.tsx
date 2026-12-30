@@ -53,7 +53,7 @@ export default async function AdminReportsPage() {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="Reports" reason="Can't reach the database right now." />
+    return <NotConnected feature="Reports" />
   }
   const reviewIds = open.filter((r) => r.targetType === 'WORKER_REVIEW').map((r) => r.targetId)
   const reviews = new Map(

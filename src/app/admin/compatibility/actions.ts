@@ -74,7 +74,7 @@ export async function createCompatibilityAction(
       },
     })
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'The catalogue database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -119,7 +119,7 @@ export async function updateCompatibilityAction(
     })
   } catch (error) {
     if (isRecordNotFound(error)) return { error: 'This compatibility link no longer exists.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The catalogue database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -147,7 +147,7 @@ export async function deleteCompatibilityAction(
     await prisma.compatibility.delete({ where: { id } })
   } catch (error) {
     if (isRecordNotFound(error)) return { error: 'This compatibility link no longer exists.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The catalogue database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 

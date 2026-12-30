@@ -11,10 +11,10 @@ export const metadata: Metadata = {
   title: 'Sign in',
 }
 
-export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string; confirm?: string; registered?: string }> }) {
   // Back to where the person was — a quote they were about to request,
   // say — but only ever to a page on this site.
-  const { next: rawNext } = await searchParams
+  const { next: rawNext, confirm, registered } = await searchParams
   const next = safeNextPath(rawNext, '')
   // Password done, code still owed: straight to the code screen.
   if (await getPendingMfaSession()) redirect(`/account/mfa?next=${encodeURIComponent(next || '/')}`)
@@ -40,6 +40,22 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
             Continue
           </PrimaryLink>
           <p className="mt-3 text-graphite-soft">Or sign in below with a different account.</p>
+        </div>
+      )}
+
+      {!session && confirm === 'expired' && (
+        <div className="mt-6">
+          <Notice tone="warn">
+            That link has expired or was already used. Try signing in. If your email still needs confirming, we
+            can send you a new link.
+          </Notice>
+        </div>
+      )}
+      {!session && registered === '1' && (
+        <div className="mt-6">
+          <Notice>
+            You already have a password for this email. Sign in with it, or use “Forgot your password?” below.
+          </Notice>
         </div>
       )}
 

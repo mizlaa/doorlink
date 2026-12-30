@@ -4,12 +4,14 @@ import { getSession } from '@/lib/auth'
 import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
-import { describeSpec, parseSpec } from '@/lib/configurator/options'
+import { parseDesign } from '@/lib/configurator/design'
+import { describeSpec } from '@/lib/configurator/options'
 import { formatFileSize } from '@/lib/manuals'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { PageHeader } from '@/components/business/ui'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Badge } from '@/components/ui/Badge'
+import { DesignControls } from './DesignControls'
 import { DOCUMENT_KIND_LABELS, DOCUMENT_ORIGIN_LABELS, DOCUMENT_ORIGIN_TONE } from '@/lib/labels'
 
 export const metadata: Metadata = { title: 'Saved' }
@@ -43,7 +45,7 @@ export default async function SavedPage() {
     if (!isDatabaseUnreachable(error)) throw error
     return (
       <div className="mx-auto max-w-shell px-4 py-10">
-        <NotConnected feature="Your saved items" reason="Can't reach the database right now." />
+        <NotConnected feature="Your saved items" />
       </div>
     )
   }
@@ -70,7 +72,7 @@ export default async function SavedPage() {
         ) : (
           <ul className="flex flex-col gap-3">
             {configurations.map((configuration) => {
-              const spec = parseSpec(configuration.spec)
+              const spec = parseDesign(configuration.spec)
               const rows = describeSpec(spec)
               return (
                 <li key={configuration.id} className="rounded-lg border border-line bg-rail shadow-panel p-5">
@@ -88,19 +90,20 @@ export default async function SavedPage() {
                       .join(' · ')}
                   </p>
 
-                  <div className="mt-2 flex flex-wrap gap-x-6 text-sm">
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 text-sm">
                     <Link
-                      href={`/configure?spec=${encodeURIComponent(JSON.stringify(spec))}`}
+                      href={`/configure?saved=${configuration.id}&spec=${encodeURIComponent(JSON.stringify(spec))}`}
                       className="inline-flex min-h-11 items-center font-medium text-signal hover:text-signal-hover"
                     >
                       Edit design
                     </Link>
                     <Link
-                      href={`/request-technician?spec=${encodeURIComponent(JSON.stringify(spec))}`}
+                      href={`/quote?spec=${encodeURIComponent(JSON.stringify(spec))}`}
                       className="inline-flex min-h-11 items-center font-medium text-signal hover:text-signal-hover"
                     >
                       Get prices
                     </Link>
+                    <DesignControls id={configuration.id} name={configuration.name} />
                   </div>
                 </li>
               )

@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import { parseSpec } from '@/lib/configurator/options'
-import { JOB_STATUS_LABELS } from '@/lib/labels'
+import { parseDesign } from '@/lib/configurator/design'
+import { jobStatus } from '@/lib/labels'
 import { prisma } from '@/lib/prisma'
 import { preferredTimesLabel } from '@/lib/requests/measure'
 import { formatInZone, formatTimeRange } from '@/lib/timezone'
@@ -53,7 +53,7 @@ export default async function MeasureRequestPage({ params, searchParams }: { par
         ? visit
           ? { title: `Visit booked with ${businessName ?? 'your installer'}`, body: `${formatInZone(visit.startsAt, tz, { weekday: 'long', day: 'numeric', month: 'long' })}, ${formatTimeRange(visit.startsAt, visit.endsAt, tz)}${visit.technician ? ` · ${visit.technician.name}` : ''}` }
           : request.job && request.job.status !== 'ACCEPTED'
-            ? { title: `${businessName ?? 'Your installer'} is on it`, body: `Your job is ${JOB_STATUS_LABELS[request.job.status].toLowerCase()}. Open it for visits, updates and invoices.` }
+            ? { title: `${businessName ?? 'Your installer'} is on it`, body: `Your job is ${jobStatus(request.job.status, 'customer').label.toLowerCase()}. Open it for visits, updates and invoices.` }
             : { title: `${businessName ?? 'An installer'} took your request`, body: 'They’ll contact you to book a time to measure.' }
         : request.recipients.length === 0
           ? { title: 'No local companies yet', body: 'No company on Doorlink covers your postcode yet, so this request wasn’t sent to anyone. You can cancel it and try again later.' }
@@ -71,7 +71,7 @@ export default async function MeasureRequestPage({ params, searchParams }: { par
       </p>
 
       <div className="flex flex-col gap-4">
-        <DesignSummary spec={parseSpec(request.spec)} />
+        <DesignSummary spec={parseDesign(request.spec)} />
         <dl className="grid grid-cols-[7rem_1fr] gap-y-1.5 rounded-lg border border-line bg-rail p-4 text-sm">
           <dt className="text-zinc-deep">Address</dt>
           <dd className="text-graphite">

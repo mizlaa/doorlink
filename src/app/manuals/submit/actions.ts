@@ -166,7 +166,7 @@ export async function submitManual(_prev: SubmitState, formData: FormData): Prom
     return { ok: true, reference: result.reference }
   } catch (error) {
     if (isDatabaseUnreachable(error)) {
-      return { keepUpload: true, error: "Can't reach the database right now. Nothing was saved. Try again shortly." }
+      return { keepUpload: true, error: 'We couldn’t save that just now. Please try again in a few minutes.' }
     }
     throw error
   }

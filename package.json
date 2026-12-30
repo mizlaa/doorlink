@@ -14,7 +14,8 @@
     "db:check": "prisma migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma --exit-code",
     "db:push": "prisma db push && npm run db:constraints",
     "db:migrate": "prisma migrate dev",
-    "db:deploy": "prisma migrate deploy && npm run db:rls",
+    "db:deploy": "prisma migrate deploy && npm run db:rls && npm run db:reference",
+    "db:reference": "tsx scripts/ops/reference-data.ts",
     "db:seed": "tsx prisma/seed.ts",
     "mfa:reset": "tsx scripts/reset-mfa.ts",
     "db:studio": "prisma studio",
@@ -27,6 +28,7 @@
     "manuals:verify": "tsx scripts/manuals/verify.ts",
     "manuals:report": "tsx scripts/manuals/report.ts",
     "manuals:harvest": "tsx scripts/manuals/harvest.ts",
+    "notes:build": "tsx scripts/build-notes.ts",
     "rules:check": "tsx scripts/check-rules.ts",
     "db:constraints": "prisma db execute --file prisma/constraints.sql --schema prisma/schema.prisma",
     "db:rls": "prisma db execute --file prisma/rls.sql --schema prisma/schema.prisma"

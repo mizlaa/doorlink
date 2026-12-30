@@ -61,7 +61,7 @@ export default async function ManualSubmissionsPage() {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="Manual submissions" reason="Can't reach the database right now." />
+    return <NotConnected feature="Manual submissions" />
   }
 
   // Signed, short-lived, and minted per render. An unapproved upload has

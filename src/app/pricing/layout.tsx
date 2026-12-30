@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { can } from '@/lib/rbac'
 import { tradeSubscriptionAccess } from '@/lib/trade-subscription'
-import { TradeSubscriptionPaywall } from '@/components/subscription/TradeSubscriptionPaywall'
 import { ApprovalNotice } from '@/components/business/ApprovalNotice'
 import { BusinessShell } from '@/components/business/BusinessShell'
 import { NotForYou } from '@/components/business/NotForYou'
@@ -12,9 +11,9 @@ import { ensureBusinessProfile, profileChecklist } from '@/lib/business/profile'
 import { businessKeyFor, loadBusinessDetails, ruleOwnerWhere } from '@/lib/pricing/business'
 
 /**
- * The business pricing area. Technician and supplier accounts with an
- * active trade subscription only; the same checks run again in every
- * action, so this layout is the friendly front, not the lock.
+ * The business pricing area, for technician and supplier accounts. The same
+ * checks run again in every page and action, so this layout is the friendly
+ * front, not the lock.
  */
 export default async function PricingLayout({ children }: { children: ReactNode }) {
   const session = await getSession()
@@ -29,15 +28,8 @@ export default async function PricingLayout({ children }: { children: ReactNode 
     )
   }
 
+  // Each screen asks for the plan itself: details, profile and postcodes can be filled in first.
   const access = await tradeSubscriptionAccess(session)
-  if (!access.allowed) {
-    return (
-      <div className="mx-auto max-w-shell px-4 py-10">
-        <TradeSubscriptionPaywall />
-      </div>
-    )
-  }
-
   const key = businessKeyFor(session)
   const [profile, details, priceCount] = await Promise.all([
     ensureBusinessProfile(key),
@@ -47,12 +39,12 @@ export default async function PricingLayout({ children }: { children: ReactNode 
   const checklist = profileChecklist(profile, {
     hasDetails: !!details?.businessName && !!details.phone && !!details.email,
     hasPrices: priceCount > 0,
-    subscribed: true,
+    subscribed: access.allowed,
   })
 
   return (
     <BusinessShell own>
-      {profile.status !== 'APPROVED' && (
+      {access.allowed && profile.status !== 'APPROVED' && (
         <div className="mb-6">
           <ApprovalNotice status={profile.status} note={profile.statusNote} checklist={checklist} />
         </div>

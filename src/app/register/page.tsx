@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { RegisterForm } from '@/components/auth/RegisterForm'
 import { Notice } from '@/components/business/ui'
 import { isConnected } from '@/lib/integrations'
+import { tradePlanOffer } from '@/lib/trade-plan'
 import { safeNextPath, signInPath } from '@/lib/safe-next'
 
 export const metadata: Metadata = {
@@ -16,6 +17,7 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
   const next = safeNextPath(rawNext, '')
   const initialRole = as === 'business' ? 'TECHNICIAN' : 'CUSTOMER'
   const supabaseAuth = isConnected('auth')
+  const { price: planPrice } = await tradePlanOffer()
   const devModeAvailable = !supabaseAuth && process.env.NODE_ENV !== 'production'
 
   return (
@@ -29,9 +31,9 @@ export default async function RegisterPage({ searchParams }: { searchParams: Pro
 
       <div className="mt-8">
         {supabaseAuth ? (
-          <RegisterForm mode="supabase" initialRole={initialRole} next={next || undefined} />
+          <RegisterForm mode="supabase" initialRole={initialRole} next={next || undefined} planPrice={planPrice} />
         ) : devModeAvailable ? (
-          <RegisterForm mode="dev" initialRole={initialRole} next={next || undefined} />
+          <RegisterForm mode="dev" initialRole={initialRole} next={next || undefined} planPrice={planPrice} />
         ) : (
           <Notice tone="warn">New accounts aren’t available right now. Please try again later.</Notice>
         )}

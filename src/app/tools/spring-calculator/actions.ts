@@ -1,8 +1,10 @@
 'use server'
 
+import { revalidatePath } from 'next/cache'
 import { z } from 'zod'
 import { SpringCalcMethod, SpringSystemType } from '@prisma/client'
 import { getSession } from '@/lib/auth'
+import { readableRegister } from '@/lib/inspections/scope'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { makeReference } from '@/lib/reference'
@@ -57,13 +59,10 @@ export async function saveCalculation(input: unknown): Promise<SaveState> {
     // else's door.
     let assetId: string | null = null
     if (data.assetId) {
-      const asset = await prisma.asset.findFirst({
-        where: {
-          id: data.assetId,
-          organization: { members: { some: { userId: session.userId } } },
-        },
-        select: { id: true },
-      })
+      const register = await readableRegister(session)
+      const asset = register
+        ? await prisma.asset.findFirst({ where: { id: data.assetId, organizationId: register }, select: { id: true } })
+        : null
       if (!asset) {
         return { error: 'That door is not one you can save against.' }
       }
@@ -96,11 +95,20 @@ export async function saveCalculation(input: unknown): Promise<SaveState> {
       select: { reference: true },
     })
 
+    revalidatePath('/tools/spring-calculator')
     return { reference: saved.reference }
   } catch (error) {
     if (isDatabaseUnreachable(error)) {
-      return { error: "Can't reach the database right now. Your result is still on screen." }
+      return { error: 'We couldn’t save that just now. Your result is still on screen.' }
     }
     throw error
   }
+}
+
+/** Their own only: the id comes from the page. */
+export async function deleteCalculation(formData: FormData): Promise<void> {
+  const session = await getSession()
+  if (!session) return
+  await prisma.springCalculation.deleteMany({ where: { id: String(formData.get('id') ?? ''), performedById: session.userId } })
+  revalidatePath('/tools/spring-calculator')
 }

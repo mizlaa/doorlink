@@ -7,8 +7,7 @@ import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { isThreadOpen, markConversationRead } from '@/lib/messaging'
 import { NotConnected } from '@/components/ui/NotConnected'
-import { Badge } from '@/components/ui/Badge'
-import { JOB_STATUS_LABELS, JOB_STATUS_TONE } from '@/lib/labels'
+import { JobStatusBadge } from '@/components/jobs/JobStatusBadge'
 import { MessageForm } from './MessageForm'
 
 export const metadata: Metadata = { title: 'Conversation' }
@@ -25,7 +24,7 @@ export default async function ConversationPage({ params }: PageProps) {
     conversation = await prisma.conversation.findUnique({
       where: { id },
       include: {
-        job: { select: { id: true, reference: true, status: true } },
+        job: { select: { id: true, reference: true, status: true, customerId: true } },
         lead: { select: { id: true, reference: true, title: true, customerId: true } },
         participants: {
           select: {
@@ -49,7 +48,7 @@ export default async function ConversationPage({ params }: PageProps) {
     if (!isDatabaseUnreachable(error)) throw error
     return (
       <div className="mx-auto max-w-shell px-4 py-10">
-        <NotConnected feature="This conversation" reason="Can't reach the database right now." />
+        <NotConnected feature="This conversation" />
       </div>
     )
   }
@@ -100,9 +99,10 @@ export default async function ConversationPage({ params }: PageProps) {
           </p>
         </div>
         {conversation.job && (
-          <Badge tone={JOB_STATUS_TONE[conversation.job.status]}>
-            {JOB_STATUS_LABELS[conversation.job.status]}
-          </Badge>
+          <JobStatusBadge
+            status={conversation.job.status}
+            viewer={conversation.job.customerId === session.userId ? 'customer' : 'business'}
+          />
         )}
       </header>
 

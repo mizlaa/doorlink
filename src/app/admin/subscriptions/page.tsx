@@ -40,7 +40,7 @@ export default async function AdminSubscriptionsPage() {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="Subscriptions" reason="Can't reach the database right now." />
+    return <NotConnected feature="Subscriptions" />
   }
 
   const live = paymentsAvailable()
@@ -90,7 +90,7 @@ export default async function AdminSubscriptionsPage() {
           <div className="mt-5 max-w-prose">
             <NotConnected
               feature="Selling subscriptions"
-              reason="No payment provider is connected, so nobody can subscribe yet and this list will stay empty. Plan definitions, billing states and the feature gate are all built. What is missing is the Stripe keys and a price id on each plan."
+              reason="Nobody can subscribe online yet. Connect Stripe, then add a Stripe price to each plan."
             />
           </div>
         )}

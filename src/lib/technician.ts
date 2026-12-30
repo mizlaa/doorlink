@@ -2,6 +2,7 @@ import 'server-only'
 
 import { VerificationStatus } from '@prisma/client'
 import { prisma } from './prisma'
+import { localDateString } from './timezone'
 
 /**
  * A technician's profile row is created lazily rather than at
@@ -31,6 +32,16 @@ export function canSubmitForVerification(status: VerificationStatus): boolean {
 
 export function canWithdrawVerification(status: VerificationStatus): boolean {
   return status === VerificationStatus.SUBMITTED
+}
+
+/**
+ * Whether the insurance Doorlink checked is still running. The badge says
+ * licence and insurance were checked, so it can't stay up after the policy's
+ * last day. Expiry dates are stored as midnight UTC of the day itself.
+ */
+export function badgeIsCurrent(profile: { insuranceExpiresAt: Date | null }, now = new Date()): boolean {
+  if (!profile.insuranceExpiresAt) return true
+  return profile.insuranceExpiresAt.toISOString().slice(0, 10) >= localDateString(now, 'Australia/Sydney')
 }
 
 /** What an admin checked before giving the badge. */

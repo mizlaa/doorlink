@@ -165,7 +165,6 @@ Checked on 30 December 2026, from search results of official sites. The pages th
 - **Electrical law** is still one general line for every state.
 - **South Australia.** One page showed the Return to Work Regulations 2015 expiring on 1 September 2026, but they were still on the state's list of current titles in November 2026. Confirm.
 - **Two standards** could not be confirmed as current: AS/NZS 1801 (helmets) and AS 1841 (fire extinguishers).
-- **The preview PDF** on the pack's sales page (`public/downloads/doorlink-compliance-safety-pack.pdf`) is the original edition and still names the repealed regulation. It needs to be made again.
 
 ### Release a new edition
 
@@ -173,3 +172,4 @@ Checked on 30 December 2026, from search results of official sites. The pages th
 2. For wording, add entries to `CORRECTIONS` with the new edition's id.
 3. For a law list, first keep the old one for the old edition, as `firstEditionLegislation` does, then change `STATE_LAW` and its sources. Use only the state's legislation site or regulator.
 4. Run `npx vitest run src/lib/compliance`.
+5. Print the preview again. On a local copy, give a test account a paid pack and details that are plain placeholders ("[ Your business name ]"), open `/compliance/pack/all`, save it as a PDF with backgrounds on, check every page, and replace `public/downloads/doorlink-compliance-safety-pack.pdf`.

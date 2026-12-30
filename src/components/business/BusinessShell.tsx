@@ -50,7 +50,7 @@ const loadNav = cache(async () => {
         // The pricing screens ask for this person's own plan, which office staff on a company account may not have.
         canPrice: canPrice && (await tradeSubscriptionAccess(session)).allowed,
         canQuote: can(session.role, 'marketplace:quote'),
-        hasInspections: can(session.role, 'inspection:read') && !!session.organizationId,
+        hasInspections: true,
         pendingRequests,
         overdueInvoices,
       }),

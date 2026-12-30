@@ -101,7 +101,7 @@ export async function createModelAction(_prevState: ModelFormState, formData: Fo
       },
     })
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'The catalogue database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -167,7 +167,7 @@ export async function updateModelAction(
     })
   } catch (error) {
     if (isRecordNotFound(error)) return { error: 'This model no longer exists.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The catalogue database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -194,7 +194,7 @@ export async function deleteModelAction(_prevState: ModelFormState, formData: Fo
       return { error: 'Cannot delete: this model still has active listings. Remove or reassign them first.' }
     }
     if (isRecordNotFound(error)) return { error: 'This model no longer exists.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The catalogue database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 

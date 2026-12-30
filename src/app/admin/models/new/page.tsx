@@ -23,7 +23,7 @@ export default async function NewModelPage() {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="The catalogue database" reason="Can't load the form data right now." />
+    return <NotConnected feature="The catalogue" reason="Can't load the form data right now." />
   }
 
   if (manufacturers.length === 0 || categories.length === 0) {

@@ -20,7 +20,7 @@ export default async function MessagesPage() {
     if (!isDatabaseUnreachable(error)) throw error
     return (
       <div className="mx-auto max-w-shell px-4 py-10">
-        <NotConnected feature="Messages" reason="Can't reach the database right now." />
+        <NotConnected feature="Messages" />
       </div>
     )
   }

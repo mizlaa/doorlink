@@ -18,7 +18,7 @@ Changes are kept in `prisma/migrations`, in order, and each is applied once.
 
 ```bash
 # A new, empty database:
-npm run db:deploy        # all migrations, then row security
+npm run db:deploy        # all migrations, row security, then the rows the app needs
 
 # A database first made with `prisma db push` (production today), once only.
 # Back up first (section 6), and try it on a copy.
@@ -32,6 +32,13 @@ npm run db:check
 
 `migrate resolve` runs nothing. It records that the first migration is already
 there. Skipping it makes `db:deploy` stop safely with error P3005.
+
+The last part of `db:deploy` is `npm run db:reference`. It adds the rows the
+app can't do without: the services installers and customers choose from, the
+trade plan, the fee rate and the inspection checklists. They are listed in
+`src/lib/reference-data.ts`. It only adds what is missing, so it is safe to run
+again on the live database and never undoes a change made in Admin. The demo
+seed (`db:seed`, never on the live database) uses the same list.
 
 To change the database: edit `prisma/schema.prisma`, run `npm run db:migrate`
 on a local database, and commit the new folder. `npm run db:push` is still
@@ -69,9 +76,14 @@ it, invoice emails show as "Sent" (accepted by Resend), never "Delivered".
 **Supabase Auth.** Keep Authentication → Providers → Email → **Confirm email**
 on. Accounts are matched by email address, so an unproved address must never
 get in: the app refuses a login whose address isn't confirmed, but with the
-setting off Supabase marks every address as confirmed. `@demo.doorlink`
+setting off Supabase marks every address as confirmed. After signing up,
+people see "Check your email to finish signing up", with a button to send it
+again. Signing in too early shows the same thing. `@demo.doorlink`
 accounts are always refused in production. URL configuration: add
-`https://<site>/auth/confirm` to the redirect URLs, and set the "Reset
+`https://<site>/auth/confirm` to the redirect URLs. Set the "Confirm signup"
+email template's link to
+`{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/welcome`
+so it works on any phone or computer, and set the "Reset
 password" email template's link to
 `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password`.
 

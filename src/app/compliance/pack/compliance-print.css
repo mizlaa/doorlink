@@ -90,7 +90,7 @@
 .cp-subhead { font-size: 7.5pt; text-transform: uppercase; letter-spacing: 0.07em; color: var(--cp-accent); font-weight: 700; margin: 14px 0 4px; }
 
 .cp-para { margin: 0 0 8px; font-size: 9.5pt; }
-.cp-bullets { margin: 0 0 10px; padding-left: 18px; }
+.cp-bullets { margin: 0 0 10px; padding-left: 18px; list-style: disc; }
 .cp-bullets li { margin-bottom: 3px; font-size: 9.5pt; }
 .cp-bullets li::marker { color: var(--cp-accent); }
 
@@ -188,6 +188,8 @@
 
   .cp-table, .cp-fields { break-inside: auto; }
   .cp-table tr, .cp-fields tr { break-inside: avoid; page-break-inside: avoid; }
+  /* The closing note and footer never print alone on a page. */
+  .cp-disclaimer, .cp-foot { break-before: avoid; page-break-before: avoid; break-inside: avoid; page-break-inside: avoid; }
   .cp-title-band, .cp-identity { break-inside: avoid; page-break-inside: avoid; }
 
   /* Backgrounds are the document's identity here, not decoration. */

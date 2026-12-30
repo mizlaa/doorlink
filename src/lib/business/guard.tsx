@@ -14,12 +14,13 @@ import { BusinessAccessError, requireBusinessRole, type BusinessContext, type Bu
  */
 export async function businessPage(
   min: BusinessRole,
-  next: string
+  next: string,
+  options: { withoutPlan?: boolean } = {}
 ): Promise<{ ok: true; session: Session; business: BusinessContext } | { ok: false; screen: ReactNode }> {
   const session = await getSession()
   if (!session) redirect(`/sign-in?next=${encodeURIComponent(next)}`)
   try {
-    return { ok: true, session, business: await requireBusinessRole(session, min) }
+    return { ok: true, session, business: await requireBusinessRole(session, min, options) }
   } catch (error) {
     if (!(error instanceof BusinessAccessError)) throw error
     if (error.reason === 'subscription')
@@ -53,11 +54,12 @@ export async function businessPage(
 
 /** The same gate for server actions: the business, or an error message. */
 export async function businessAction(
-  min: BusinessRole
+  min: BusinessRole,
+  options: { withoutPlan?: boolean } = {}
 ): Promise<{ ok: true; session: Session; business: BusinessContext } | { ok: false; error: string }> {
   const session = await getSession()
   try {
-    const business = await requireBusinessRole(session, min)
+    const business = await requireBusinessRole(session, min, options)
     return { ok: true, session: session!, business }
   } catch (error) {
     if (error instanceof BusinessAccessError) return { ok: false, error: error.message }

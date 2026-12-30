@@ -81,18 +81,19 @@ export async function confirmBookingAction(_prev: FlowState, formData: FormData)
   if (job.status !== JobStatus.REQUESTED) return { error: 'This booking has already been answered.' }
 
   const note = String(formData.get('note') ?? '').trim().slice(0, 1000) || null
+  const profile = await businessProfileFor(job)
   let price = job.agreedPriceCents ?? 0
   let exGst = job.agreedExGstCents ?? price
   if (job.priceType === 'ESTIMATE') {
     const final = parseMoney(String(formData.get('finalPrice') ?? ''))
-    if (final === null || final <= 0 || final > 100_000_000) return { error: 'Enter the final price in dollars, including GST.' }
+    if (final === null || final <= 0 || final > 100_000_000) return { error: 'Enter the final price in dollars.' }
     // Keep the quote's GST proportion: an estimate changes the amount, not the tax treatment.
-    exGst = price > 0 ? Math.round((final * exGst) / price) : final
+    // A business that isn't registered has none in it.
+    exGst = price > 0 && profile?.gstRegistered ? Math.round((final * exGst) / price) : final
     price = final
   }
   if (price <= 0) return { error: 'This job has no price to confirm.' }
 
-  const profile = await businessProfileFor(job)
   const online = !!profile && canTakeOnlinePayment(profile) && connectConfigured()
   const ok = await prisma.$transaction(async (tx) => {
     const moved = await tx.job.updateMany({

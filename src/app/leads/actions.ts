@@ -113,7 +113,7 @@ export async function submitQuoteAction(
     }
   } catch (error) {
     if (isRecordNotFound(error)) return { error: 'Request not found.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -151,7 +151,7 @@ export async function withdrawQuoteAction(
     })
   } catch (error) {
     if (isRecordNotFound(error)) return { error: 'Quote not found.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 

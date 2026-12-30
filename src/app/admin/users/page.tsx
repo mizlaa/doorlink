@@ -58,7 +58,7 @@ export default async function AdminUsersPage({ searchParams }: PageProps) {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="Users" reason="Can't reach the database right now." />
+    return <NotConnected feature="Users" />
   }
 
   const pages = Math.ceil(total / PAGE_SIZE)

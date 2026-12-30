@@ -82,13 +82,17 @@ export function BookingForm({
   customers,
   technicians,
   defaults,
+  submissionKey,
 }: {
   jobs: Array<Option & { customerId: string | null; hint: string }>
   customers: Option[]
   technicians: Option[]
   defaults: { jobId: string; customerId: string; date: string; time: string; technicianId: string; kind: string }
+  /** Sent with the form, so sending it twice books one visit. */
+  submissionKey: string
 }) {
   const [state, formAction, pending] = useActionState(bookAction, initial)
+  const [key] = useState(submissionKey)
   const [jobId, setJobId] = useState(defaults.jobId)
   const [kind, setKind] = useState(defaults.kind)
   const [duration, setDuration] = useState(APPOINTMENT_KINDS.find((k) => k.id === defaults.kind)?.minutes ?? 60)
@@ -103,6 +107,7 @@ export function BookingForm({
 
   return (
     <form action={formAction} onSubmit={keepValuesOnSubmit(formAction)} className="flex flex-col gap-5">
+      <input type="hidden" name="submissionKey" value={key} />
       <Field label="Job" htmlFor="jobId" hint={job?.hint ?? 'Linking a job carries its customer, address and design to the visit.'}>
         <Select id="jobId" name="jobId" value={jobId} onChange={(event) => setJobId(event.target.value)}>
           <option value="">No job (a one-off visit)</option>

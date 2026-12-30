@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AU_STATES } from '../australia'
-import { daysToReview, findRules, REGISTER, registerProblems, type Rule } from './register'
+import { daysToReview, findRules, REGISTER, registerProblems, type Rule, DEPOSIT_RULE_IDS, depositRule } from './register'
 
 describe('the rules register', () => {
   it('is complete enough to publish', () => {
@@ -36,5 +36,21 @@ describe('the rules register', () => {
   it('reports what is wrong with a bad record', () => {
     const bad = { ...REGISTER.records[0], source: { name: '', url: '' }, checkedOn: 'soon' }
     expect(registerProblems({ ...REGISTER, records: [bad, bad] }).length).toBeGreaterThanOrEqual(4)
+  })
+})
+
+describe('deposit rules', () => {
+  it('points every state at its own record about deposits', () => {
+    for (const [state, id] of Object.entries(DEPOSIT_RULE_IDS)) {
+      const rule = depositRule(state)
+      expect(rule?.id).toBe(id)
+      expect(rule?.jurisdiction).toBe(state)
+      expect(rule?.topic).toBe('consumer')
+      expect(rule?.requirement.toLowerCase()).toContain('deposit')
+    }
+  })
+  it('says nothing when the state isn’t known', () => {
+    expect(depositRule(null)).toBeNull()
+    expect(depositRule('XYZ')).toBeNull()
   })
 })

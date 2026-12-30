@@ -6,7 +6,7 @@ import { businessContexts, roleAtLeast } from '@/lib/business/access'
 import { formatAddress } from '@/lib/business/crm'
 import { APPOINTMENT_INCLUDE, type AppointmentWithRelations } from '@/lib/appointments'
 import { isLive, KIND_LABELS, STATUS_LABELS } from '@/lib/appointments/rules'
-import { parseSpec } from '@/lib/configurator/options'
+import { parseDesign } from '@/lib/configurator/design'
 import { mediaUploadsAvailable } from '@/lib/media'
 import { prisma } from '@/lib/prisma'
 import { dayRange, formatInZone, formatTimeRange, localDateString } from '@/lib/timezone'
@@ -160,7 +160,7 @@ export default async function TodayPage() {
             )}
             {next.design ? (
               <div className="mt-3">
-                <DesignSummary spec={parseSpec(next.design)} compact />
+                <DesignSummary spec={parseDesign(next.design)} compact />
               </div>
             ) : null}
 
@@ -236,6 +236,10 @@ export default async function TodayPage() {
           </Empty>
         </div>
       )}
+
+      <div className="mb-8 flex flex-wrap gap-3">
+        <SecondaryLink href="/inspections">Inspections</SecondaryLink>
+      </div>
 
       {upcoming.length > 0 && (
         <section>

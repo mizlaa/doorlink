@@ -42,7 +42,7 @@ export default async function SubscriptionPage({ searchParams }: PageProps) {
     if (!isDatabaseUnreachable(error)) throw error
     return (
       <div className="mx-auto max-w-shell px-4 py-10">
-        <NotConnected feature="Your subscription" reason="Can't reach the database right now." />
+        <NotConnected feature="Your subscription" />
       </div>
     )
   }
@@ -67,7 +67,7 @@ export default async function SubscriptionPage({ searchParams }: PageProps) {
   const subscribed = access.allowed && !!current
   const past = history.filter((row) => row !== current)
   const canManage = checkoutReady && Boolean(current?.providerCustomerId)
-  const includes = tradePlanIncludes(session.role, !!session.organizationId)
+  const includes = tradePlanIncludes(session.role)
   const day = (date: Date) =>
     date.toLocaleDateString('en-AU', { timeZone: 'Australia/Sydney', dateStyle: 'long' })
 

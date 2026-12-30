@@ -52,7 +52,7 @@ export default async function AdminSettingsPage() {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="Platform settings" reason="Can't reach the database right now." />
+    return <NotConnected feature="Platform settings" />
   }
 
   return (

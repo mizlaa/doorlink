@@ -2,6 +2,7 @@ import 'server-only'
 
 import type Stripe from 'stripe'
 import { CompliancePurchaseStatus, type CompliancePackPurchase } from '@prisma/client'
+import { recordAcceptance, type AcceptedDocument } from '../legal/acceptance'
 import type { PaymentProvider } from '../payments/types'
 import { prisma } from '../prisma'
 import { complianceAccess } from './entitlement'
@@ -34,7 +35,8 @@ export async function startCompliancePurchase(
   buyer: { userId: string; email: string },
   priceCents: number,
   provider: Checkout,
-  siteUrl: string
+  siteUrl: string,
+  accepted: AcceptedDocument[]
 ): Promise<StartPurchaseResult> {
   const access = await complianceAccess(buyer.userId)
   if (access.granted) return { kind: 'owned' }
@@ -53,7 +55,10 @@ export async function startCompliancePurchase(
         if ((await complianceAccess(buyer.userId)).granted) return { kind: 'owned' }
         return { kind: 'error', message: 'Your payment is still going through. Check back in a few minutes.' }
       }
-      if (checkout.status === 'open' && purchase.priceCents === priceCents && checkout.url) return { kind: 'checkout', url: checkout.url }
+      if (checkout.status === 'open' && purchase.priceCents === priceCents && checkout.url) {
+        await recordAcceptance(prisma, buyer.userId, accepted, purchase.id)
+        return { kind: 'checkout', url: checkout.url }
+      }
       if (checkout.status === 'open') await provider.expireCheckout(previous)
     }
 
@@ -67,6 +72,7 @@ export async function startCompliancePurchase(
       if (purchase.priceCents !== priceCents) return { kind: 'error', message: CHECKOUT_MESSAGE }
     }
 
+    await recordAcceptance(prisma, buyer.userId, accepted, purchase.id)
     const checkout = await provider.createCompliancePackCheckout({
       purchaseId: purchase.id,
       reference: purchase.reference,

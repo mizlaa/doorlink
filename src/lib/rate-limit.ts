@@ -76,6 +76,7 @@ export const LIMITS = {
   signIn: { limit: 10, window: 15 * 60 },
   signInPerAccount: { limit: 8, window: 15 * 60 },
   register: { limit: 6, window: 60 * 60 },
+  confirmEmail: { limit: 5, window: 60 * 60 },
   passwordReset: { limit: 5, window: 60 * 60 },
   mfaVerify: { limit: 8, window: 10 * 60 },
   publicForm: { limit: 12, window: 60 * 60 },

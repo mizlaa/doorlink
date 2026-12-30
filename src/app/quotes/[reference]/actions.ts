@@ -5,10 +5,12 @@ import { revalidatePath } from 'next/cache'
 import { JobStatus, NotificationType, Prisma } from '@prisma/client'
 import { getSession, type Session } from '@/lib/auth'
 import { linkJob } from '@/lib/business/links'
-import { describeSpec, parseSpec } from '@/lib/configurator/options'
+import { clearSpaceRow, parseDesign } from '@/lib/configurator/design'
+import { describeSpec } from '@/lib/configurator/options'
 import { readAcceptance, recordAcceptance } from '@/lib/legal/acceptance'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { formatMoney } from '@/lib/money'
+import { gstBreakdown, type QuoteLine } from '@/lib/pricing/engine'
 import { prisma } from '@/lib/prisma'
 import { makeReference } from '@/lib/reference'
 import { RbacError, requirePermission } from '@/lib/rbac'
@@ -76,7 +78,8 @@ export async function bookQuoteAction(_prev: BookingState, formData: FormData): 
     const worker = await businessWorker(key)
     if (!worker) return { error: 'This company isn’t taking bookings right now.' }
 
-    const spec = parseSpec(quote.spec)
+    const spec = parseDesign(quote.spec)
+    const clear = clearSpaceRow(spec)
     const product = `${productLabel(quote.product)} ${quote.widthMm} × ${quote.heightMm} mm`
     const description = [
       `${product}, booked from automated quote ${quote.reference}.`,
@@ -86,13 +89,14 @@ export async function bookQuoteAction(_prev: BookingState, formData: FormData): 
           ? `motor included${option.motorBrand ? ` (${motorLabel(quote.product, option.motorBrand)})` : ''}`
           : 'no motor'
       } · ${INSTALLATION_LABELS[option.installation].toLowerCase()}`,
-      `Total ${formatMoney(option.totalIncGstCents, option.currency)} inc GST`,
+      `Total ${formatMoney(option.totalIncGstCents, option.currency)}${profile.gstRegistered && option.gstCents > 0 ? ' inc GST' : ''}`,
       // The full design stays on the quote; the job carries what the
       // business needs at a glance.
       describeSpec(spec)
         .slice(2, 4)
         .map((row) => `${row.label}: ${row.value}`)
         .join(' · '),
+      ...(clear ? [`${clear.label}: ${clear.value}`] : []),
       ...(b.notes ? ['', `Notes: ${b.notes}`] : []),
     ].join('\n')
 
@@ -112,7 +116,7 @@ export async function bookQuoteAction(_prev: BookingState, formData: FormData): 
             customerId: session.userId,
             description,
             agreedPriceCents: option.totalIncGstCents,
-            agreedExGstCents: option.subtotalExGstCents,
+            agreedExGstCents: profile.gstRegistered ? option.subtotalExGstCents : option.totalIncGstCents,
             priceType: option.priceType,
             depositPercent: profile.depositPercent,
             currency: option.currency,
@@ -146,6 +150,27 @@ export async function bookQuoteAction(_prev: BookingState, formData: FormData): 
             bookingNotes: b.notes,
           },
         })
+        // The customer saw one full price with no GST, so that is what the accepted quote records.
+        if (!profile.gstRegistered && option.gstCents > 0)
+          await tx.automatedQuoteOption.update({
+            where: { id: option.id },
+            data: {
+              subtotalExGstCents: option.totalIncGstCents,
+              gstCents: 0,
+              gst: 'INCLUSIVE',
+              priceCents: gstBreakdown(option.priceCents, option.gst).totalIncGstCents,
+              ...(option.installPriceCents !== null ? { installPriceCents: gstBreakdown(option.installPriceCents, option.gst).totalIncGstCents } : {}),
+              ...(Array.isArray(option.lines)
+                ? {
+                    lines: (option.lines as unknown as QuoteLine[]).map((line) => ({
+                      ...line,
+                      amountCents: gstBreakdown(line.amountCents, line.gst).totalIncGstCents,
+                      gst: 'INCLUSIVE',
+                    })) as unknown as Prisma.InputJsonValue,
+                  }
+                : {}),
+            },
+          })
         // The company's customer and property records, from what was just typed.
         await linkJob(tx, job.id)
         return job.id
@@ -158,7 +183,7 @@ export async function bookQuoteAction(_prev: BookingState, formData: FormData): 
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
       return { error: 'This quote has already been booked.' }
     }
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 

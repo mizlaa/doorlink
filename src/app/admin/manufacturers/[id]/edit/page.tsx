@@ -20,7 +20,7 @@ export default async function EditManufacturerPage({ params }: PageProps) {
     manufacturer = await prisma.manufacturer.findUnique({ where: { id } })
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="The catalogue database" reason="Can't load this manufacturer right now." />
+    return <NotConnected feature="The catalogue" reason="Can't load this manufacturer right now." />
   }
 
   if (!manufacturer || !mayEditBrand(scope, manufacturer.id)) notFound()

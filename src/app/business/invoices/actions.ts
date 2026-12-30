@@ -5,12 +5,12 @@ import { revalidatePath } from 'next/cache'
 import { InvoicePaymentMethod, Prisma } from '@prisma/client'
 import { AU_STATES, isAuPostcode } from '@/lib/australia'
 import { isAuPhone } from '@/lib/business-details'
-import { upsertBusinessCustomer, upsertProperty } from '@/lib/business/crm'
 import { businessAction } from '@/lib/business/guard'
 import { parseDollars, readLines } from '@/lib/invoices/money'
 import { sendInvoice } from '@/lib/invoices/delivery'
 import { createDraft, InvoiceError, issueInvoice, recordPayment, reversePayment, revokeShareLink, saveDraft, shareLink, voidInvoice } from '@/lib/invoices/service'
 import { prisma } from '@/lib/prisma'
+import { formParts, submissionId } from '@/lib/submission'
 import { limitFor, tooManyMessage } from '@/lib/rate-limit'
 
 export type InvoiceState = { error?: string; ok?: boolean; message?: string; link?: string }
@@ -28,14 +28,16 @@ export async function startInvoiceAction(_prev: InvoiceState, formData: FormData
   if (!gate.ok) return { error: gate.error }
   const { business, session } = gate
   const source = text(formData, 'source')
+  // The same form sent twice makes one draft (and one customer).
+  const draftId = submissionId(formData.get('submissionKey'), business.businessId, ...formParts(formData))
   let id: string
   try {
     if (source.startsWith('job:')) {
-      id = await createDraft(business, session.userId, { jobId: source.slice(4) })
+      id = await createDraft(business, session.userId, { jobId: source.slice(4) }, draftId)
     } else if (source.startsWith('customer:')) {
       const customerId = source.slice(9)
       const property = await prisma.property.findFirst({ where: { businessId: business.businessId, customerId }, orderBy: { createdAt: 'desc' }, select: { id: true } })
-      id = await createDraft(business, session.userId, { customerId, propertyId: property?.id ?? null })
+      id = await createDraft(business, session.userId, { customerId, propertyId: property?.id ?? null }, draftId)
     } else if (source === 'new') {
       const name = text(formData, 'name')
       const email = text(formData, 'email').toLowerCase()
@@ -53,12 +55,12 @@ export async function startInvoiceAction(_prev: InvoiceState, formData: FormData
         if (!(AU_STATES as readonly string[]).includes(state)) return { error: 'Choose a state.' }
         if (!isAuPostcode(postcode)) return { error: 'Postcodes are 4 digits.' }
       }
-      const created = await prisma.$transaction(async (tx) => {
-        const customer = await upsertBusinessCustomer(tx, business.businessId, { userId: null, name, email: email || null, phone: phone || null })
-        const property = hasAddress ? await upsertProperty(tx, business.businessId, customer.id, { addressLine, suburb, state, postcode }) : null
-        return { customerId: customer.id, propertyId: property?.id ?? null }
-      })
-      id = await createDraft(business, session.userId, created)
+      id = await createDraft(
+        business,
+        session.userId,
+        { newCustomer: { name, email: email || null, phone: phone || null }, address: hasAddress ? { addressLine, suburb, state, postcode } : null },
+        draftId
+      )
     } else {
       return { error: 'Choose a job or a customer.' }
     }

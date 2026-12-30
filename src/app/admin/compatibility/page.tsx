@@ -45,7 +45,7 @@ export default async function CompatibilityPage() {
     })
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="The catalogue database" reason="Can't load compatibility links right now." />
+    return <NotConnected feature="The catalogue" reason="Can't load compatibility links right now." />
   }
 
   return (

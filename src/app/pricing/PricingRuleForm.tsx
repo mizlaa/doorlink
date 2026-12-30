@@ -109,10 +109,17 @@ function Segmented<T extends string>({
 }
 
 /** What the customer will be shown for this price, worked out as the business types. */
-function PricePreview({ values }: { values: RuleFormValues }) {
+function PricePreview({ values, gstRegistered }: { values: RuleFormValues; gstRegistered: boolean }) {
   const price = parseMoney(values.price)
   const install = values.installation === 'SEPARATE' ? parseMoney(values.installPrice) : 0
   if (price === null || install === null) return null
+  if (!gstRegistered)
+    return (
+      <p className="rounded border border-line bg-paper px-3 py-2 text-sm text-graphite">
+        Customer pays <span className="font-semibold">{formatMoney(price + install)}</span>
+        {values.installation === 'SEPARATE' && ' (with installation)'}
+      </p>
+    )
   const breakdown = gstBreakdown(price + install, values.gst)
   return (
     <p className="rounded border border-line bg-paper px-3 py-2 text-sm text-graphite">
@@ -123,7 +130,7 @@ function PricePreview({ values }: { values: RuleFormValues }) {
   )
 }
 
-export function PricingRuleForm({ initial = EMPTY_RULE }: { initial?: RuleFormValues }) {
+export function PricingRuleForm({ initial = EMPTY_RULE, gstRegistered }: { initial?: RuleFormValues; gstRegistered: boolean }) {
   const [state, formAction, isPending] = useActionState(saveRuleAction, initialState)
   const [values, setValues] = useState<RuleFormValues>(initial)
   const set = <K extends keyof RuleFormValues>(key: K, value: RuleFormValues[K]) =>
@@ -235,7 +242,11 @@ export function PricingRuleForm({ initial = EMPTY_RULE }: { initial?: RuleFormVa
       </fieldset>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Price ($)" htmlFor="price">
+        <Field
+          label={gstRegistered ? 'Price ($)' : 'Full price ($)'}
+          htmlFor="price"
+          hint={gstRegistered ? undefined : 'What the customer pays. You’re not registered for GST, so none is added.'}
+        >
           <Input
             id="price"
             name="price"
@@ -246,20 +257,24 @@ export function PricingRuleForm({ initial = EMPTY_RULE }: { initial?: RuleFormVa
             onChange={(e) => set('price', e.target.value)}
           />
         </Field>
-        <Field label="GST" htmlFor="gst">
-          <Select
-            id="gst"
-            name="gst"
-            value={values.gst}
-            onChange={(e) => set('gst', e.target.value as GstTreatmentId)}
-          >
-            <option value="EXCLUSIVE">Price plus GST</option>
-            <option value="INCLUSIVE">Price includes GST</option>
-          </Select>
-        </Field>
+        {gstRegistered ? (
+          <Field label="GST" htmlFor="gst">
+            <Select
+              id="gst"
+              name="gst"
+              value={values.gst}
+              onChange={(e) => set('gst', e.target.value as GstTreatmentId)}
+            >
+              <option value="EXCLUSIVE">Price plus GST</option>
+              <option value="INCLUSIVE">Price includes GST</option>
+            </Select>
+          </Field>
+        ) : (
+          <input type="hidden" name="gst" value="INCLUSIVE" />
+        )}
       </div>
 
-      <PricePreview values={values} />
+      <PricePreview values={values} gstRegistered={gstRegistered} />
 
       {hasMotor ? (
         <fieldset>
@@ -295,7 +310,7 @@ export function PricingRuleForm({ initial = EMPTY_RULE }: { initial?: RuleFormVa
             <Field
               label="Installation price ($)"
               htmlFor="installPrice"
-              hint="Same GST treatment as the main price."
+              hint={gstRegistered ? 'Same GST treatment as the main price.' : undefined}
             >
               <Input
                 id="installPrice"

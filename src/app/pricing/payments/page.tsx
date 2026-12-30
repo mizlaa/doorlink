@@ -13,6 +13,7 @@ import { Card, Notice, PageHeader } from '@/components/business/ui'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { connectStripeAction, refreshStripeAction } from './actions'
+import { TradeSubscriptionPaywall } from '@/components/subscription/TradeSubscriptionPaywall'
 
 export const dynamic = 'force-dynamic'
 export const metadata: Metadata = { title: 'Online payments' }
@@ -30,7 +31,7 @@ export default async function PaymentsPage({
 }) {
   const params = await searchParams
   const session = await pricingSession(await getSession())
-  if (!session) return null
+  if (!session) return <TradeSubscriptionPaywall />
   const key = businessKeyFor(session)
   const [profile, manage, feeBps, userIds] = await Promise.all([
     ensureBusinessProfile(key),

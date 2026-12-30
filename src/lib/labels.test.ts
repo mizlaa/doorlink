@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { JobStatus } from '@prisma/client'
-import { JOB_STATUS_LABELS, JOB_STATUS_TONE, jobStatus } from './labels'
+import { jobStatus } from './labels'
 
 const ALL = Object.values(JobStatus)
 
@@ -21,13 +21,6 @@ describe('jobStatus', () => {
     for (const status of ALL) {
       const turns = (['business', 'customer'] as const).filter((v) => jobStatus(status, v).tone === 'caution')
       expect(turns.length).toBeLessThan(2)
-    }
-  })
-
-  it('keeps the neutral words and colours in step with the shared table', () => {
-    for (const status of ALL) {
-      expect(JOB_STATUS_LABELS[status]).toBe(jobStatus(status, 'admin').label)
-      expect(JOB_STATUS_TONE[status]).toBe(jobStatus(status, 'admin').tone)
     }
   })
 })

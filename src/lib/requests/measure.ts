@@ -4,7 +4,8 @@ import { JobStatus, NotificationType, Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { AU_STATES, isAuPostcode } from '@/lib/australia'
 import { isAuPhone } from '@/lib/business-details'
-import { describeSpec, familyOf, parseSpec, specAsBrief, type DoorSpec } from '@/lib/configurator/options'
+import { designAsBrief, parseDesign, type Design } from '@/lib/configurator/design'
+import { describeSpec, familyOf, type DoorSpec } from '@/lib/configurator/options'
 import { upsertBusinessCustomer, upsertProperty } from '@/lib/business/crm'
 import { profileKey } from '@/lib/business/profile'
 import type { BusinessContext } from '@/lib/business/access'
@@ -60,7 +61,7 @@ const schema = z.object({
   idempotencyKey: z.string().trim().regex(/^[A-Za-z0-9_-]{16,64}$/, 'Reload the page and try again.'),
 })
 
-export type MeasureInput = z.infer<typeof schema> & { preferredTimes: string | null; businessKeys: string[]; spec: DoorSpec }
+export type MeasureInput = z.infer<typeof schema> & { preferredTimes: string | null; businessKeys: string[]; spec: Design }
 
 export function readMeasureForm(formData: FormData): { ok: true; data: MeasureInput } | { ok: false; error: string } {
   const get = (key: string) => String(formData.get(key) ?? '')
@@ -76,9 +77,9 @@ export function readMeasureForm(formData: FormData): { ok: true; data: MeasureIn
     idempotencyKey: get('idempotencyKey'),
   })
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Check the form.' }
-  let spec: DoorSpec
+  let spec: Design
   try {
-    spec = parseSpec(JSON.parse(get('spec')))
+    spec = parseDesign(JSON.parse(get('spec')))
   } catch {
     return { ok: false, error: 'The design could not be read. Go back to the designer and try again.' }
   }
@@ -224,7 +225,7 @@ export async function acceptMeasureRequest(context: BusinessContext, requestId: 
         phone: request.contactPhone,
       })
       const property = await upsertProperty(tx, context.businessId, customer.id, request)
-      const spec = parseSpec(request.spec)
+      const spec = parseDesign(request.spec)
       const title = designTitle(spec)
       const job = await tx.job.create({
         data: {
@@ -233,7 +234,7 @@ export async function acceptMeasureRequest(context: BusinessContext, requestId: 
           description: [
             `${title}, from measure request ${request.reference}.`,
             '',
-            specAsBrief(spec),
+            designAsBrief(spec),
             ...(request.notes ? ['', `Customer notes: ${request.notes}`] : []),
           ].join('\n'),
           status: JobStatus.ACCEPTED,

@@ -36,7 +36,7 @@ export default async function PlansPage() {
     if (!isDatabaseUnreachable(error)) throw error
     return (
       <div className="mx-auto max-w-shell px-4 py-10">
-        <NotConnected feature="Plans" reason="Can't reach the database right now." />
+        <NotConnected feature="Plans" />
       </div>
     )
   }
@@ -107,7 +107,7 @@ export default async function PlansPage() {
         <Card>
           <h2 className="mb-3 text-base font-semibold text-graphite">What’s included</h2>
           <PlanIncludes
-            items={tradePlanIncludes(session?.role ?? null, session ? !!session.organizationId : true)}
+            items={tradePlanIncludes(session?.role ?? null)}
           />
         </Card>
 

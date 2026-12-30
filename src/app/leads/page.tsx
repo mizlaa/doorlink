@@ -102,7 +102,7 @@ export default async function JobBoardPage() {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="The job board" reason="Can't reach the database right now." />
+    return <NotConnected feature="The job board" />
   }
 
   // Matching is set membership against what this technician typed into

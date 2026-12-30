@@ -141,16 +141,6 @@ export function jobStatus(status: JobStatus, viewer: JobStatusViewer): { label: 
   return JOB_STATUS[viewer][status]
 }
 
-const jobStatusColumn = <K extends 'label' | 'tone'>(key: K) =>
-  Object.fromEntries(Object.entries(JOB_STATUS.admin).map(([status, value]) => [status, value[key]])) as Record<
-    JobStatus,
-    (typeof JOB_STATUS)['admin'][JobStatus][K]
-  >
-
-/** For text no single side owns. A screen that knows who is reading uses jobStatus(). */
-export const JOB_STATUS_LABELS: Record<JobStatus, string> = jobStatusColumn('label')
-export const JOB_STATUS_TONE: Record<JobStatus, Tone> = jobStatusColumn('tone')
-
 export const QUOTE_STATUS_LABELS: Record<QuoteStatus, string> = {
   PENDING: 'Pending',
   ACCEPTED: 'Accepted',

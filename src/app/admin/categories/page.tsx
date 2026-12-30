@@ -24,7 +24,7 @@ export default async function CategoriesPage() {
     })
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="The catalogue database" reason="Can't load categories right now." />
+    return <NotConnected feature="The catalogue" reason="Can't load categories right now." />
   }
 
   return (

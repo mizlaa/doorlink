@@ -13,6 +13,7 @@ import { checkLogoDataUri } from '@/lib/compliance/logo'
 import { isValidAbn, isValidAcn, normaliseAbn } from '@/lib/compliance/profile'
 import { currentCompliancePriceCents } from '@/lib/compliance/pricing-settings'
 import { startCompliancePurchase, type StartPurchaseResult } from '@/lib/compliance/purchase'
+import { readAcceptance } from '@/lib/legal/acceptance'
 import { limitFor, tooManyMessage } from '@/lib/rate-limit'
 
 export type ComplianceActionState = { error?: string; ok?: boolean; notice?: string }
@@ -117,7 +118,7 @@ export async function saveComplianceProfileAction(
     })
   } catch (error) {
     if (isDatabaseUnreachable(error)) {
-      return { error: "Couldn't save that. The database is not reachable right now." }
+      return { error: 'We couldn’t save that just now. Please try again in a few minutes.' }
     }
     throw error
   }
@@ -158,7 +159,7 @@ export async function saveComplianceLogoAction(
     })
   } catch (error) {
     if (isDatabaseUnreachable(error)) {
-      return { error: "Couldn't save that. The database is not reachable right now." }
+      return { error: 'We couldn’t save that just now. Please try again in a few minutes.' }
     }
     throw error
   }
@@ -184,7 +185,7 @@ export async function removeComplianceLogoAction(
     await prisma.complianceProfile.updateMany({ where: { userId }, data: { logoDataUri: null } })
   } catch (error) {
     if (isDatabaseUnreachable(error)) {
-      return { error: "Couldn't remove it. The database is not reachable right now." }
+      return { error: 'We couldn’t remove it just now. Please try again in a few minutes.' }
     }
     throw error
   }
@@ -197,7 +198,7 @@ export async function removeComplianceLogoAction(
 /** Buying the pack: sends the buyer to Stripe. lib/compliance/purchase.ts records what happens there. */
 export async function startCompliancePurchaseAction(
   _prevState: ComplianceActionState,
-  _formData: FormData
+  formData: FormData
 ): Promise<ComplianceActionState> {
   const session = await getSession()
   if (!session) return { error: 'Please sign in again.' }
@@ -207,16 +208,19 @@ export async function startCompliancePurchaseAction(
   const provider = subscriptionCheckoutAvailable() ? paymentProvider() : null
   if (!provider) return { error: 'The pack can’t be bought online yet. Nothing was charged.' }
 
+  const acceptance = readAcceptance(formData, 'compliance-pack')
+  if (!acceptance.ok) return { error: acceptance.error }
+
   const limited = await limitFor('checkoutStart', session.userId)
   if (!limited.ok) return { error: tooManyMessage(limited) }
 
   let result: StartPurchaseResult
   try {
     const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '')
-    result = await startCompliancePurchase(session, await currentCompliancePriceCents(), provider, siteUrl)
+    result = await startCompliancePurchase(session, await currentCompliancePriceCents(), provider, siteUrl, acceptance.accepted)
   } catch (error) {
     if (isDatabaseUnreachable(error)) {
-      return { error: 'The database is not reachable right now. Nothing was charged.' }
+      return { error: 'We couldn’t start your payment just now. Nothing was charged. Please try again in a few minutes.' }
     }
     throw error
   }

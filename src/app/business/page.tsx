@@ -11,6 +11,7 @@ import { formatMoney } from '@/lib/money'
 import { loadBusinessDetails, ruleOwnerWhere } from '@/lib/pricing/business'
 import { prisma } from '@/lib/prisma'
 import { formatTimeRange } from '@/lib/timezone'
+import { InsuranceNotice } from '@/components/business/InsuranceNotice'
 import { ApprovalNotice } from '@/components/business/ApprovalNotice'
 import {
   Card,
@@ -76,6 +77,8 @@ export default async function BusinessOverviewPage() {
         subtitle={business.name}
         action={<PrimaryLink href={next.href}>{next.label}</PrimaryLink>}
       />
+
+      {business.role === 'OWNER' && <InsuranceNotice userId={gate.session.userId} />}
 
       {business.profile.status !== 'APPROVED' && business.role === 'OWNER' && (
         <div className="mb-6">

@@ -1,19 +1,22 @@
 import 'server-only'
 
 import { createHash, createHmac } from 'node:crypto'
-import { InvoicePaymentMethod, InvoicePaymentStatus, InvoiceStatus, NotificationType, Prisma, TransactionStatus } from '@prisma/client'
+import { type InstallationTerms, InvoicePaymentMethod, InvoicePaymentStatus, InvoiceStatus, NotificationType, Prisma, TransactionStatus } from '@prisma/client'
 import { audit } from '@/lib/audit'
 import { loadBrand, logoSource, type Brand } from '@/lib/branding/brand'
 import type { BusinessContext } from '@/lib/business/access'
 import { isValidAbn } from '@/lib/business-details'
 import { formatMoney } from '@/lib/money'
 import { notify } from '@/lib/notifications'
+import { upsertBusinessCustomer, upsertProperty, type AddressInput } from '@/lib/business/crm'
 import { notifyBusiness, notifyCustomer } from '@/lib/pricing/notify'
 import { gstBreakdown, type QuoteLine } from '@/lib/pricing/engine'
 import { prisma } from '@/lib/prisma'
 import { addDays, localDateString, parseDateString, zonedToUtc } from '@/lib/timezone'
+import { describeQuoteLine, describeWholeQuote, MAX_DESCRIPTION, type QuotedWork } from './describe'
 import { balanceCents, invoiceNumberLabel, invoiceTotals, lineAmountCents, type LineInput, type LineKindId } from './money'
 import { renderInvoicePdf, renderReceiptPdf } from './pdf'
+import { invoiceProblem } from './readiness'
 import { parseSnapshot, termsText, type InvoiceSnapshot, type PaymentLine } from './snapshot'
 
 /**
@@ -63,14 +66,21 @@ const QUOTE_KIND: Record<QuoteLine['kind'], LineKindId> = { base: 'DOOR', instal
  * The lines a job already agreed to, so nobody types them again: the
  * itemised price the business set after a measure, or the option the
  * customer accepted on an automated quote, or failing both the agreed
- * total as one line.
+ * total as one line. However the lines are made, they add up to the price
+ * the customer accepted.
  */
-export async function linesFromJob(job: {
+export function linesFromJob(job: {
   title: string | null
+  lead?: { title: string | null } | null
   agreedPriceCents: number | null
   priceLines: Prisma.JsonValue | null
-  automatedQuote: { acceptedOptionId: string | null; options: Array<{ id: string; lines: Prisma.JsonValue | null; totalIncGstCents: number; productBrand: string | null }> } | null
-}): Promise<LineInput[]> {
+  automatedQuote:
+    | (QuotedWork & {
+        acceptedOptionId: string | null
+        options: Array<{ id: string; lines: Prisma.JsonValue | null; totalIncGstCents: number; productBrand: string | null; motorIncluded: boolean; motorBrand: string | null; installation: InstallationTerms }>
+      })
+    | null
+}): LineInput[] {
   if (Array.isArray(job.priceLines) && job.priceLines.length > 0) {
     return (job.priceLines as unknown as LineInput[]).map((l) => ({
       kind: l.kind,
@@ -80,49 +90,94 @@ export async function linesFromJob(job: {
       gstApplicable: l.gstApplicable !== false,
     }))
   }
-  const option = job.automatedQuote?.options.find((o) => o.id === job.automatedQuote?.acceptedOptionId)
-  if (option && Array.isArray(option.lines)) {
-    const lines = (option.lines as unknown as QuoteLine[]).map((line) => ({
+  const work = job.automatedQuote
+  const option = work?.options.find((o) => o.id === work.acceptedOptionId)
+  if (work && option) {
+    const quoted = Array.isArray(option.lines) ? (option.lines as unknown as QuoteLine[]) : []
+    const accepted = job.agreedPriceCents ?? option.totalIncGstCents
+    const lines: LineInput[] = quoted.map((line) => ({
       kind: QUOTE_KIND[line.kind] ?? 'OTHER',
-      description: line.kind === 'base' && option.productBrand ? `${line.label} (${option.productBrand})` : line.label,
+      description: describeQuoteLine(line, work, option, quoted),
       quantityX100: 100,
       // Invoices carry GST-inclusive prices; a quote line priced before GST is grossed up here.
       unitPriceCents: gstBreakdown(line.amountCents, line.gst).totalIncGstCents,
       gstApplicable: true,
     }))
     // Rounding line by line can leave a cent's difference from the quoted total; the first line absorbs it.
-    const drift = option.totalIncGstCents - lines.reduce((sum, l) => sum + l.unitPriceCents, 0)
-    if (lines.length > 0 && drift !== 0 && Math.abs(drift) <= lines.length) lines[0].unitPriceCents += drift
-    if (lines.length > 0) return lines
+    const drift = accepted - lines.reduce((sum, l) => sum + l.unitPriceCents, 0)
+    if (lines.length > 0 && Math.abs(drift) <= lines.length) {
+      lines[0].unitPriceCents += drift
+      return lines
+    }
+    // An estimate the business confirmed at another price: the parts don't add up to it, so it is one line.
+    return [{ kind: 'DOOR', description: describeWholeQuote(work, option, quoted), quantityX100: 100, unitPriceCents: accepted, gstApplicable: true }]
   }
   if (job.agreedPriceCents)
-    return [{ kind: 'OTHER', description: job.title ?? 'Supply and install, as agreed', quantityX100: 100, unitPriceCents: job.agreedPriceCents, gstApplicable: true }]
+    return [{ kind: 'OTHER', description: (job.title?.trim() || job.lead?.title?.trim() || 'Work as agreed').slice(0, MAX_DESCRIPTION), quantityX100: 100, unitPriceCents: job.agreedPriceCents, gstApplicable: true }]
   return []
 }
 
 /**
  * Step 1: a draft for a job (with its customer, site and agreed items
  * pulled in) or for a customer on their own. Asking twice for the same
- * job returns the same draft.
+ * job returns the same draft, and sending the same form twice (the same
+ * `id`, see lib/submission) returns the first one.
  */
 export async function createDraft(
   context: BusinessContext,
   actorId: string,
-  source: { jobId: string } | { customerId: string; propertyId: string | null }
+  source: { jobId: string } | { customerId: string; propertyId: string | null } | { newCustomer: { name: string; email: string | null; phone: string | null }; address: AddressInput | null },
+  id?: string | null
 ): Promise<string> {
+  try {
+    return await makeDraft(context, actorId, source, id)
+  } catch (error) {
+    // The same form landed twice at the same moment: the second finds the first.
+    if (id && error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      const first = await prisma.invoice.findFirst({ where: { id, businessId: context.businessId }, select: { id: true } })
+      if (first) return first.id
+    }
+    throw error
+  }
+}
+
+async function makeDraft(context: BusinessContext, actorId: string, source: Parameters<typeof createDraft>[2], id?: string | null): Promise<string> {
+  if (id) {
+    const sent = await prisma.invoice.findFirst({ where: { id, businessId: context.businessId }, select: { id: true } })
+    if (sent) return sent.id
+  }
+  const newId = id ? { id } : {}
   const brand = await loadBrand(context)
   if ('jobId' in source) {
     const job = await prisma.job.findFirst({
       where: { id: source.jobId, businessId: context.businessId },
-      include: { automatedQuote: { select: { acceptedOptionId: true, options: { select: { id: true, lines: true, totalIncGstCents: true, productBrand: true } } } } },
+      include: {
+        lead: { select: { title: true } },
+        invoices: { where: { status: InvoiceStatus.ISSUED }, select: { id: true } },
+        automatedQuote: {
+          select: {
+            product: true,
+            productStyle: true,
+            widthMm: true,
+            heightMm: true,
+            spec: true,
+            acceptedOptionId: true,
+            options: { select: { id: true, lines: true, totalIncGstCents: true, productBrand: true, motorIncluded: true, motorBrand: true, installation: true } },
+          },
+        },
+      },
     })
     if (!job) throw new InvoiceError('That job isn’t one of yours.')
+    const problem = invoiceProblem(job.status)
+    if (problem) throw new InvoiceError(problem)
     if (!job.businessCustomerId) throw new InvoiceError('This job has no customer record yet. Open the job once to link it, then try again.')
     const existing = await prisma.invoice.findFirst({ where: { businessId: context.businessId, jobId: job.id, status: InvoiceStatus.DRAFT }, select: { id: true } })
     if (existing) return existing.id
-    const lines = await linesFromJob(job)
+    // The agreed price has already been billed once; another invoice starts empty so it isn't billed twice.
+    const lines = job.invoices.length > 0 ? [] : linesFromJob(job)
     const invoice = await prisma.invoice.create({
       data: {
+        ...newId,
         businessId: context.businessId,
         customerId: job.businessCustomerId,
         propertyId: job.propertyId,
@@ -135,6 +190,17 @@ export async function createDraft(
     })
     return invoice.id
   }
+  if ('newCustomer' in source) {
+    // The customer and the draft are saved together, so a repeat can't leave a second customer behind.
+    return prisma.$transaction(async (tx) => {
+      const customer = await upsertBusinessCustomer(tx, context.businessId, { userId: null, ...source.newCustomer })
+      const property = source.address ? await upsertProperty(tx, context.businessId, customer.id, source.address) : null
+      const invoice = await tx.invoice.create({
+        data: { ...newId, businessId: context.businessId, customerId: customer.id, propertyId: property?.id ?? null, pricesIncludeGst: true, gstRegistered: brand.gstRegistered, createdById: actorId },
+      })
+      return invoice.id
+    })
+  }
   const customer = await prisma.businessCustomer.findFirst({ where: { id: source.customerId, businessId: context.businessId }, select: { id: true } })
   if (!customer) throw new InvoiceError('That customer isn’t one of yours.')
   if (source.propertyId) {
@@ -142,7 +208,7 @@ export async function createDraft(
     if (!property) throw new InvoiceError('That address doesn’t belong to this customer.')
   }
   const invoice = await prisma.invoice.create({
-    data: { businessId: context.businessId, customerId: customer.id, propertyId: source.propertyId, pricesIncludeGst: true, gstRegistered: brand.gstRegistered, createdById: actorId },
+    data: { ...newId, businessId: context.businessId, customerId: customer.id, propertyId: source.propertyId, pricesIncludeGst: true, gstRegistered: brand.gstRegistered, createdById: actorId },
   })
   return invoice.id
 }

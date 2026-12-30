@@ -4,6 +4,7 @@ import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { can } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
+import { showsGst } from '@/lib/pricing/gst'
 import { formatMoney } from '@/lib/money'
 import { accessoryLabel } from '@/lib/pricing/accessories'
 import { businessCard, encodeBusinessKey, type BusinessCard } from '@/lib/pricing/business'
@@ -197,9 +198,11 @@ export default async function ComparePage({
                 </div>
                 <div className="shrink-0 md:text-right">
                   <p className="text-2xl font-semibold text-graphite">{formatMoney(option.totalIncGstCents, option.currency)}</p>
-                  <p className="text-sm text-zinc-deep">
-                    {formatMoney(option.subtotalExGstCents, option.currency)} + GST {formatMoney(option.gstCents, option.currency)}
-                  </p>
+                  {showsGst(quote, option, card!.gstRegistered) && (
+                    <p className="text-sm text-zinc-deep">
+                      {formatMoney(option.subtotalExGstCents, option.currency)} + GST {formatMoney(option.gstCents, option.currency)}
+                    </p>
+                  )}
                   <p className="mt-1">
                     {option.priceType === 'ESTIMATE' ? (
                       <Badge tone="caution">Estimate · confirmed on inspection</Badge>

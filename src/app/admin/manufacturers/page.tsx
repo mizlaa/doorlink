@@ -25,7 +25,7 @@ export default async function ManufacturersPage() {
     })
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="The catalogue database" reason="Can't load manufacturers right now." />
+    return <NotConnected feature="The catalogue" reason="Can't load manufacturers right now." />
   }
 
   return (

@@ -28,7 +28,7 @@ export default async function EditModelPage({ params }: PageProps) {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="The catalogue database" reason="Can't load this model right now." />
+    return <NotConnected feature="The catalogue" reason="Can't load this model right now." />
   }
 
   if (!model || !mayEditBrand(scope, model.manufacturerId)) notFound()

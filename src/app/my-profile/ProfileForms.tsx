@@ -49,9 +49,6 @@ export function DetailsForm({
   profile,
 }: {
   profile: {
-    businessName: string | null
-    businessPhone: string | null
-    abn: string | null
     headline: string | null
     bio: string | null
     yearsExperience: number | null
@@ -62,11 +59,6 @@ export function DetailsForm({
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
-      {/* Changed under business details, and carried so saving this form keeps them. */}
-      <input type="hidden" name="businessName" value={profile.businessName ?? ''} />
-      <input type="hidden" name="businessPhone" value={profile.businessPhone ?? ''} />
-      <input type="hidden" name="abn" value={profile.abn ?? ''} />
-
       <Field label="Years in the trade" htmlFor="yearsExperience">
         <Input
           id="yearsExperience"
@@ -124,23 +116,11 @@ export function DetailsForm({
 
 // ---------------------------------------------------------------------
 
-export function BaseForm({
-  profile,
-}: {
-  profile: {
-    baseSuburb: string | null
-    baseState: string | null
-    basePostcode: string | null
-    serviceRadiusKm: number | null
-  }
-}) {
+export function BaseForm({ profile }: { profile: { serviceRadiusKm: number | null } }) {
   const [state, formAction, isPending] = useActionState(updateBaseAction, initial)
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
-      <input type="hidden" name="baseSuburb" value={profile.baseSuburb ?? ''} />
-      <input type="hidden" name="baseState" value={profile.baseState ?? ''} />
-      <input type="hidden" name="basePostcode" value={profile.basePostcode ?? ''} />
       <Field
         label="How far you travel"
         htmlFor="serviceRadiusKm"

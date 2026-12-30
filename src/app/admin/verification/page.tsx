@@ -44,7 +44,7 @@ export default async function AdminVerificationPage() {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="Verification" reason="Can't reach the database right now." />
+    return <NotConnected feature="Verification" />
   }
 
   return (

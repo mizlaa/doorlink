@@ -38,9 +38,11 @@ import { ensureBusinessProfile } from '@/lib/business/profile'
 import { businessContexts, mayRefundJob, resolveJobActor } from '@/lib/business/access'
 import { applyComplianceRefund, completeCompliancePurchase, startCompliancePurchase } from '@/lib/compliance/purchase'
 import { complianceAccess } from '@/lib/compliance/entitlement'
+import type { AcceptedDocument } from '@/lib/legal/acceptance'
 import { acceptQuote, QUOTE_CHANGED_MESSAGE } from '@/lib/marketplace'
 import { prisma } from '@/lib/prisma'
 
+const ACCEPTED: AcceptedDocument[] = [{ document: 'providers', version: 'test', context: 'compliance-pack' }]
 const run = process.env.DOORLINK_DB_TESTS === '1'
 const tag = `act${Date.now().toString(36)}`
 const who: Record<string, Session> = {}
@@ -234,7 +236,7 @@ describe.skipIf(!run)('server action rules', () => {
       const s = sessions.get(id)!
       return { id, payment_status: s.status === 'complete' ? 'paid' : 'unpaid', amount_total: s.amount, currency: 'aud', metadata: s.metadata, payment_intent: `pi_${id}`, ...change } as unknown as Session
     }
-    const buy = (cents: number) => startCompliancePurchase(who.customer, cents, provider, 'https://site.test')
+    const buy = (cents: number) => startCompliancePurchase(who.customer, cents, provider, 'https://site.test', ACCEPTED)
     const rows = () => prisma.compliancePackPurchase.findMany({ where: { userId: who.customer.userId }, orderBy: { createdAt: 'asc' } })
 
     it('reuses one pending purchase and opens the pack only for the right payment, once', async () => {
@@ -242,6 +244,9 @@ describe.skipIf(!run)('server action rules', () => {
       expect(a).toEqual(b)
       expect(await buy(2999)).toEqual(a)
       expect(await rows()).toHaveLength(1)
+      // What they agreed to is on record against the purchase before they pay.
+      const agreed = await prisma.legalAcceptance.findFirst({ where: { userId: who.customer.userId, context: 'compliance-pack' } })
+      expect(agreed).toMatchObject({ document: 'providers', contextRef: (await rows())[0].id })
       expect((await complianceAccess(who.customer.userId)).granted).toBe(false)
 
       // The price goes up: the old checkout is closed and a new one opened.
@@ -276,11 +281,11 @@ describe.skipIf(!run)('server action rules', () => {
 
     it('someone who already paid isn’t asked to pay again when the notice is late', async () => {
       const buyer = who.manager
-      const first = await startCompliancePurchase(buyer, 2999, provider, 'https://site.test')
+      const first = await startCompliancePurchase(buyer, 2999, provider, 'https://site.test', ACCEPTED)
       expect(first.kind).toBe('checkout')
       const row = await prisma.compliancePackPurchase.findFirstOrThrow({ where: { userId: buyer.userId } })
       sessions.get(row.providerIntentId!)!.status = 'complete'
-      expect(await startCompliancePurchase(buyer, 2999, provider, 'https://site.test')).toEqual({ kind: 'owned' })
+      expect(await startCompliancePurchase(buyer, 2999, provider, 'https://site.test', ACCEPTED)).toEqual({ kind: 'owned' })
     })
   })
 })

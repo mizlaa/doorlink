@@ -6,10 +6,9 @@ import { getSession } from '@/lib/auth'
 import { readBusinessDetails } from '@/lib/business-details'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { prisma } from '@/lib/prisma'
-import { RbacError } from '@/lib/rbac'
 import { recheckAfterChange } from '@/lib/technician'
-import { isTradeSubscriptionRequiredError } from '@/lib/trade-subscription'
-import { businessKeyFor, requirePricingAccess } from '@/lib/pricing/business'
+import { tradeSubscriptionAccess } from '@/lib/trade-subscription'
+import { businessKeyFor, setupSession } from '@/lib/pricing/business'
 
 export type BusinessDetailsState = { error?: string }
 
@@ -22,15 +21,8 @@ export async function saveBusinessDetailsAction(
   _prev: BusinessDetailsState,
   formData: FormData
 ): Promise<BusinessDetailsState> {
-  let session
-  try {
-    session = await requirePricingAccess(await getSession())
-  } catch (error) {
-    if (error instanceof RbacError)
-      return { error: 'Only installer and supplier accounts have business details.' }
-    if (isTradeSubscriptionRequiredError(error)) return { error: error.message }
-    throw error
-  }
+  const session = setupSession(await getSession())
+  if (!session) return { error: 'Only installer and supplier accounts have business details.' }
 
   const result = readBusinessDetails(formData)
   if (!result.ok) return { error: result.error }
@@ -74,10 +66,11 @@ export async function saveBusinessDetailsAction(
       })
     }
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'Can’t save right now. Please try again in a few minutes.' }
     throw error
   }
 
   revalidatePath('/pricing')
-  redirect('/pricing?details=saved')
+  // The price list needs a plan; before that, the list of what's left to set up is the place to go.
+  redirect((await tradeSubscriptionAccess(session)).allowed ? '/pricing?details=saved' : '/welcome')
 }

@@ -49,7 +49,7 @@ export async function decide(_prev: DecisionState, formData: FormData): Promise<
     return { notice: result.message }
   } catch (error) {
     if (isDatabaseUnreachable(error)) {
-      return { error: "Can't reach the database right now. Nothing changed." }
+      return { error: 'We couldn’t do that just now, so nothing changed. Please try again in a few minutes.' }
     }
     throw error
   }

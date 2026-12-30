@@ -8,6 +8,7 @@ import { APPOINTMENT_KINDS, type AppointmentKindId } from '@/lib/appointments/ru
 import { businessAction } from '@/lib/business/guard'
 import { mediaUploadsAvailable, readImageFiles, saveImages } from '@/lib/media'
 import { prisma } from '@/lib/prisma'
+import { formParts, submissionId } from '@/lib/submission'
 
 export type CalendarState = { error?: string; warnings?: string[]; ok?: boolean }
 
@@ -38,6 +39,7 @@ export async function bookAction(_prev: CalendarState, formData: FormData): Prom
     time: text(formData, 'time'),
     durationMinutes: Number(text(formData, 'duration')),
     confirmWarnings: formData.get('confirm') === '1',
+    id: submissionId(formData.get('submissionKey'), gate.business.businessId, ...formParts(formData)),
   })
   if (!result.ok) return result.code === 'warning' ? { warnings: result.warnings } : { error: result.error }
   refresh()

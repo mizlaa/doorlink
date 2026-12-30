@@ -3,14 +3,18 @@ import Link from 'next/link'
 import { getSession } from '@/lib/auth'
 import { formatMoney } from '@/lib/money'
 import { prisma } from '@/lib/prisma'
-import { describeSpec, parseSpec } from '@/lib/configurator/options'
+import { clearSpaceRow, parseDesign } from '@/lib/configurator/design'
+import { describeSpec } from '@/lib/configurator/options'
 import { accessoryLabel } from '@/lib/pricing/accessories'
 import { businessKeyFor, quoteBusinessWhere, pricingSession } from '@/lib/pricing/business'
+import { ensureBusinessProfile } from '@/lib/business/profile'
+import { showsGst } from '@/lib/pricing/gst'
 import { productLabel } from '@/lib/pricing/products'
 import { Badge } from '@/components/ui/Badge'
 import { Empty, PageHeader, SecondaryLink } from '@/components/business/ui'
 import { JobStatusBadge } from '@/components/jobs/JobStatusBadge'
 import { CustomReplyForm } from './CustomReplyForm'
+import { TradeSubscriptionPaywall } from '@/components/subscription/TradeSubscriptionPaywall'
 
 // Per-account data: always rendered for the signed-in visitor, never cached.
 export const dynamic = 'force-dynamic'
@@ -19,7 +23,8 @@ export const metadata: Metadata = { title: 'Quotes sent' }
 
 export default async function QuotesIssuedPage() {
   const session = await pricingSession(await getSession())
-  if (!session) return null
+  if (!session) return <TradeSubscriptionPaywall />
+  const { gstRegistered } = await ensureBusinessProfile(businessKeyFor(session))
   // Only this business's own quotes, requests and bookings.
   const quotes = await prisma.automatedQuote.findMany({
     where: quoteBusinessWhere(businessKeyFor(session)),
@@ -69,7 +74,9 @@ export default async function QuotesIssuedPage() {
               {requests.map((quote) => {
                 let rows: Array<{ label: string; value: string }> = []
                 try {
-                  rows = describeSpec(parseSpec(quote.spec)).slice(0, 8)
+                  const design = parseDesign(quote.spec)
+                  const clear = clearSpaceRow(design)
+                  rows = [...describeSpec(design).slice(0, 8), ...(clear ? [clear] : [])]
                 } catch {}
                 return (
                   <li key={quote.id} className="rounded-lg border border-caution/40 bg-rail p-4 shadow-panel">
@@ -91,7 +98,7 @@ export default async function QuotesIssuedPage() {
                         “{quote.customMessage}”
                       </p>
                     )}
-                    <CustomReplyForm quoteId={quote.id} />
+                    <CustomReplyForm quoteId={quote.id} gstRegistered={gstRegistered} />
                   </li>
                 )
               })}
@@ -167,7 +174,7 @@ export default async function QuotesIssuedPage() {
                     <span className="shrink-0 text-right font-semibold text-graphite">
                       {formatMoney(quote.options[0].totalIncGstCents, quote.options[0].currency)}
                       <span className="block text-micro font-normal text-zinc-deep">
-                        {quote._count.options > 1 ? 'from, inc GST' : 'inc GST'}
+                        {[quote._count.options > 1 && 'from', showsGst(quote, quote.options[0], gstRegistered) && 'inc GST'].filter(Boolean).join(', ')}
                       </span>
                     </span>
                   )}

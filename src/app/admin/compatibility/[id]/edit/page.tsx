@@ -24,7 +24,7 @@ export default async function EditCompatibilityPage({ params }: PageProps) {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="The catalogue database" reason="Can't load this link right now." />
+    return <NotConnected feature="The catalogue" reason="Can't load this link right now." />
   }
 
   if (!compatibility) notFound()

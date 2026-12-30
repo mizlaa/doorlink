@@ -25,7 +25,7 @@ export async function TradeSubscriptionPaywall() {
             You need a plan to use this part of Doorlink.{offer.price ? ` ${offer.price}.` : ''}
           </p>
           <div className="my-5">
-            <PlanIncludes items={tradePlanIncludes(session?.role ?? null, !!session?.organizationId)} />
+            <PlanIncludes items={tradePlanIncludes(session?.role ?? null)} />
           </div>
           {offer.canBuy ? (
             <PrimaryLink href="/plans">See the plan</PrimaryLink>
@@ -44,6 +44,17 @@ export async function TradeSubscriptionPaywall() {
             >
               Your subscription
             </Link>
+            {(session?.role === 'TECHNICIAN' || session?.role === 'SUPPLIER') && (
+              <span className="block text-graphite-soft">
+                You can fill in your profile, postcodes and logo first.{' '}
+                <Link
+                  href="/welcome"
+                  className="inline-flex min-h-11 items-center font-medium text-signal hover:text-signal-hover"
+                >
+                  Getting started
+                </Link>
+              </span>
+            )}
           </p>
         </>
       )}

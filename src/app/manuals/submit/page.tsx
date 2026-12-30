@@ -48,7 +48,7 @@ export default async function SubmitManualPage() {
     ])
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="Add a manual" reason="Can't reach the database right now." />
+    return <NotConnected feature="Add a manual" />
   }
 
   return (

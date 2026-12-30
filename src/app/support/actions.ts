@@ -55,7 +55,7 @@ export async function createTicketAction(
     })
     ticketId = ticket.id
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'The support database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -108,7 +108,7 @@ export async function addMessageAction(
       await prisma.supportTicket.update({ where: { id: ticket.id }, data: { status: SupportStatus.OPEN } })
     }
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'The support database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 
@@ -152,7 +152,7 @@ export async function updateTicketAction(
     })
   } catch (error) {
     if (isRecordNotFound(error)) return { error: 'This ticket no longer exists.' }
-    if (isDatabaseUnreachable(error)) return { error: 'The support database is not reachable right now.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     throw error
   }
 

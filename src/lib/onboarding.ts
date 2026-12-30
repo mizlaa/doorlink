@@ -4,6 +4,8 @@ import { ListingStatus, Role, VerificationStatus } from '@prisma/client'
 import type { Session } from './auth'
 import { prisma } from './prisma'
 import { isDatabaseUnreachable } from './db-errors'
+import { businessIsSubscribed, businessKeyFor, encodeBusinessKey, loadBusinessDetails } from './pricing/business'
+import { tradePlanOffer } from './trade-plan'
 
 /**
  * What a new account still has to do before Doorlink is any use to them.
@@ -90,8 +92,8 @@ const SUMMARY: Record<Role, string> = {
   CUSTOMER:
     'Describe the door or gate that needs work, and technicians who cover your postcode send you quotes.',
   TECHNICIAN:
-    'Fill in your trade profile and pick the postcodes you cover, and matching jobs show up in your leads.',
-  SUPPLIER: 'List the parts you have, and people searching for that model find them.',
+    'Do these in any order. With a trade plan and your postcodes added, customers near you can find you and ask for a price.',
+  SUPPLIER: 'Do these in any order. With a trade plan, you can sell parts and customers near you can ask for a price.',
   MANUFACTURER:
     'Your products and manuals live in the Doorlink catalogue. Getting your organization linked to a catalogue entry is an admin step, not a self-serve one.',
   ADMIN: 'Run the catalogue, the verification queue, disputes and the commission rate.',
@@ -164,96 +166,146 @@ async function customerSteps(session: Session): Promise<OnboardingStep[]> {
   ]
 }
 
+/** The trade plan every business account needs before it can work through Doorlink. */
+async function planStep(session: Session, whatFor: string): Promise<OnboardingStep> {
+  const [subscribed, offer] = await Promise.all([businessIsSubscribed(businessKeyFor(session)), tradePlanOffer()])
+  const buyable = subscribed || offer.canBuy
+  return {
+    key: 'plan',
+    title: 'Choose your trade plan',
+    description: subscribed
+      ? 'Your plan is active.'
+      : `${offer.price ? `It’s ${offer.price}. ` : ''}You need it ${whatFor}. ${
+          buyable
+            ? 'You can do the other steps first.'
+            : 'You can’t buy it online just yet, so contact us and we’ll help. You can do the other steps now.'
+        }`,
+    href: subscribed ? '/account/subscription' : buyable ? '/plans' : '/support/new',
+    cta: subscribed ? 'See your plan' : buyable ? 'See the plan' : 'Contact us',
+    done: subscribed,
+    // Nobody can finish this one while online payment is off.
+    waitingOnDoorlink: !buyable,
+  }
+}
+
+/** The business's own details. Sign-up asks for these, so this usually starts ticked. */
+async function businessDetailsStep(session: Session): Promise<OnboardingStep> {
+  const details = await loadBusinessDetails(businessKeyFor(session))
+  const done = Boolean(details?.businessName && details.phone)
+  return {
+    key: 'details',
+    title: 'Your business details',
+    description: done
+      ? `${details!.businessName}, ${details!.phone}. ${details!.abn ? '' : 'Add your ABN when you have it handy.'}`.trim()
+      : 'Your business name and phone number. They go on your profile, quotes and invoices.',
+    href: '/pricing/business',
+    cta: done ? 'Change these' : 'Add your details',
+    done,
+  }
+}
+
 /** Brand and invoicing: a logo and the GST/terms settings saved once. */
 async function brandStep(session: Session): Promise<OnboardingStep> {
-  const businessKey = session.organizationId ? `o_${session.organizationId}` : `u_${session.userId}`
+  const businessKey = encodeBusinessKey(businessKeyFor(session))
   const profile = await prisma.businessProfile.findUnique({ where: { businessKey }, select: { id: true, logoVersionId: true } })
   const settings = profile ? await prisma.auditLog.count({ where: { action: 'business.settings.update', entityId: profile.id } }) : 0
   return {
     key: 'brand',
-    title: 'Set up your brand and invoicing',
-    description: 'Your logo (upload one or create one free), GST status and payment terms. They go on your profile, quotes, invoices and receipts.',
+    title: 'Add your logo and invoice details',
+    description: 'Upload a logo or make one free. Then say if you charge GST and when invoices are due.',
     href: '/business/setup',
-    cta: 'Set up brand',
+    cta: 'Set up logo and invoices',
     done: !!profile?.logoVersionId && settings > 0,
   }
 }
 
-async function technicianSteps(session: Session): Promise<OnboardingStep[]> {
-  const profile = await prisma.technicianProfile.findUnique({
-    where: { userId: session.userId },
-    include: {
-      _count: { select: { services: true, serviceAreas: true, availability: true } },
-    },
-  })
+async function businessAreaCount(session: Session): Promise<number> {
+  return prisma.businessServiceArea.count({ where: { profile: { businessKey: encodeBusinessKey(businessKeyFor(session)) } } })
+}
 
-  const quoteCount = await prisma.quote.count({ where: { workerId: session.userId } })
-  // Postcodes now live with the business; older profiles may still carry their own.
-  const businessAreas = await prisma.businessServiceArea.count({
-    where: { profile: session.organizationId ? { organizationId: session.organizationId } : { userId: session.userId } },
-  })
+async function technicianSteps(session: Session): Promise<OnboardingStep[]> {
+  const [profile, quoteCount, areaCount, serviceCount, plan, details, brand] = await Promise.all([
+    prisma.technicianProfile.findUnique({
+      where: { userId: session.userId },
+      include: { _count: { select: { services: true, serviceAreas: true, availability: true } } },
+    }),
+    prisma.quote.count({ where: { workerId: session.userId } }),
+    businessAreaCount(session),
+    prisma.serviceCategory.count({ where: { isActive: true } }),
+    planStep(session, 'to see the job board, quote and send invoices'),
+    businessDetailsStep(session),
+    brandStep(session),
+  ])
 
   const verification = profile?.verificationStatus ?? VerificationStatus.UNVERIFIED
   const submitted =
     verification !== VerificationStatus.UNVERIFIED && verification !== VerificationStatus.REJECTED
+  const chosen = (profile?._count.services ?? 0) > 0
 
   return [
+    plan,
+    details,
     {
       key: 'profile',
-      title: 'Fill in your trade profile',
-      description:
-        'Your business name, a contact number and a line about what you do. This is what a customer reads when they are comparing three quotes.',
-      href: '/my-profile',
-      cta: 'Edit profile',
-      done: Boolean(profile?.businessName && profile?.businessPhone && profile?.headline),
+      title: 'Say what you do',
+      description: 'One line about your work. Customers read it when they compare quotes.',
+      href: '/my-profile#about',
+      cta: 'Write your line',
+      done: Boolean(profile?.headline),
     },
-    {
-      key: 'services',
-      title: 'Choose the services you offer',
-      description:
-        'Doorlink only shows you leads in the categories you pick. Leave this empty and you see nothing.',
-      href: '/my-profile#services',
-      cta: 'Pick services',
-      done: (profile?._count.services ?? 0) > 0,
-    },
+    // With no services set up on this site there is nothing to choose, so the step can't be asked for.
+    ...(serviceCount > 0 || chosen
+      ? [
+          {
+            key: 'services',
+            title: 'Choose the services you offer',
+            description: 'Jobs that match go to the top of your job board.',
+            href: '/my-profile#services',
+            cta: 'Pick services',
+            done: chosen,
+          },
+        ]
+      : []),
     {
       key: 'areas',
       title: 'Add the postcodes you cover',
-      description:
-        'Matching is by postcode. A job in a postcode you have not listed will not reach you, however close it is.',
-      href: '/my-profile#areas',
+      description: 'Used for quotes, measure requests and the job board. Customers outside them won’t be shown your business.',
+      href: '/pricing/profile#coverage',
       cta: 'Add postcodes',
-      done: businessAreas > 0 || (profile?._count.serviceAreas ?? 0) > 0,
+      done: areaCount > 0 || (profile?._count.serviceAreas ?? 0) > 0,
     },
-    await brandStep(session),
-    {
-      key: 'availability',
-      title: 'Set the hours you work',
-      description:
-        'Customers see when you are normally available before they ask you to book something. Optional, and you can change it any time.',
-      href: '/my-profile#availability',
-      cta: 'Set hours',
-      done: (profile?._count.availability ?? 0) > 0,
-      optional: true,
-    },
+    brand,
     {
       key: 'verification',
       title: 'Send your licence in for checking',
       description:
-        'A Doorlink admin matches the licence and ABN you supply to your account. Until one has, your profile says "not verified". You can still quote and win work.',
+        'Doorlink checks your licence and ABN, then customers see your Verified badge. You can quote and win work while you wait.',
       href: '/my-profile#verification',
-      cta: submitted ? 'See status' : 'Submit details',
+      cta: submitted ? 'See status' : 'Send details',
       done: verification === VerificationStatus.VERIFIED,
       waitingOnDoorlink: submitted && verification !== VerificationStatus.VERIFIED,
     },
+    // Quoting needs the plan, so it isn't something left undone until there is one.
+    ...(plan.done
+      ? [
+          {
+            key: 'quote',
+            title: 'Quote on your first job',
+            description: 'You see the job and the suburb. You get the customer’s address and number if they accept your quote.',
+            href: '/leads',
+            cta: 'See jobs',
+            done: quoteCount > 0,
+          },
+        ]
+      : []),
     {
-      key: 'quote',
-      title: 'Quote on your first job',
-      description:
-        'You see the job and the suburb. The customer’s address and number arrive if they accept your quote.',
-      href: '/leads',
-      cta: 'Browse leads',
-      done: quoteCount > 0,
+      key: 'availability',
+      title: 'Set the hours you work',
+      description: 'Customers see when you normally work.',
+      href: '/my-profile#availability',
+      cta: 'Set hours',
+      done: (profile?._count.availability ?? 0) > 0,
+      optional: true,
     },
   ]
 }
@@ -263,39 +315,48 @@ async function supplierSteps(session: Session): Promise<OnboardingStep[]> {
     ? { organizationId: session.organizationId }
     : { sellerId: session.userId }
 
-  const [user, listingCount, activeCount] = await Promise.all([
-    prisma.user.findUnique({ where: { id: session.userId }, select: { phone: true } }),
+  const [listingCount, activeCount, areaCount, plan, details, brand] = await Promise.all([
     prisma.listing.count({ where: listingWhere }),
     prisma.listing.count({ where: { ...listingWhere, status: ListingStatus.ACTIVE } }),
+    businessAreaCount(session),
+    planStep(session, 'to sell, quote and send invoices'),
+    businessDetailsStep(session),
+    brandStep(session),
   ])
 
   return [
+    plan,
+    details,
     {
-      key: 'contact',
-      title: 'Add a contact number',
-      description: 'Shown to a buyer once they ask about one of your listings, not before.',
-      href: '/account',
-      cta: 'Add your number',
-      done: Boolean(user?.phone),
+      key: 'areas',
+      title: 'Say what you supply and where',
+      description: 'The products you supply and the postcodes you cover. Customers there can ask you for a price.',
+      href: '/pricing/profile',
+      cta: 'Add products and postcodes',
+      done: areaCount > 0,
     },
-    {
-      key: 'listing',
-      title: 'List your first part',
-      description:
-        'Attach it to the model it fits and it turns up when somebody searches that model, not just when they search your shop.',
-      href: '/my-listings/new',
-      cta: 'Create a listing',
-      done: listingCount > 0,
-    },
-    {
-      key: 'active',
-      title: 'Publish a listing',
-      description:
-        'A draft is not searchable. Publishing is what puts it in front of people looking for that part.',
-      href: '/my-listings',
-      cta: 'Review listings',
-      done: activeCount > 0,
-    },
+    brand,
+    // Listing needs the plan, so these aren't left undone until there is one.
+    ...(plan.done
+      ? [
+          {
+            key: 'listing',
+            title: 'List your first part',
+            description: 'Choose the model it fits, and people looking for that model find it.',
+            href: '/my-listings/new',
+            cta: 'Create a listing',
+            done: listingCount > 0,
+          },
+          {
+            key: 'active',
+            title: 'Publish a listing',
+            description: 'Customers can’t find a draft. Publish it to put it on sale.',
+            href: '/my-listings',
+            cta: 'See your listings',
+            done: activeCount > 0,
+          },
+        ]
+      : []),
   ]
 }
 

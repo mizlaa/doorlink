@@ -32,13 +32,14 @@ export default async function JobsPage() {
         lead: { select: { title: true } },
         automatedQuote: { select: { product: true, widthMm: true, heightMm: true, businessName: true } },
         organization: { select: { name: true } },
+        business: { select: { timezone: true } },
       },
     })
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
     return (
       <div className="mx-auto max-w-shell px-4 py-10">
-        <NotConnected feature="Jobs" reason="Can't reach the database right now." />
+        <NotConnected feature="Jobs" />
       </div>
     )
   }
@@ -105,6 +106,7 @@ type JobRow = TitledJob & {
   customer: { id: string; name: string } | null
   worker: { id: string; name: string; technicianProfile: { businessName: string | null } | null } | null
   organization: { name: string } | null
+  business: { timezone: string } | null
   businessCustomer: { name: string } | null
   automatedQuote: { product: PricedProduct; widthMm: number; heightMm: number; businessName: string } | null
 }
@@ -164,7 +166,7 @@ function JobSection({
                     {viewingAsCustomer ? 'Business' : 'Customer'}: {counterparty}
                     {job.scheduledAt &&
                       ` · booked for ${job.scheduledAt.toLocaleDateString('en-AU', {
-                        timeZone: 'Australia/Sydney',
+                        timeZone: job.business?.timezone ?? 'Australia/Sydney',
                         day: 'numeric',
                         month: 'short',
                       })}`}

@@ -21,7 +21,7 @@ export default async function AdminMetricsPage() {
 
   const metrics = await platformMetrics()
   if (!metrics) {
-    return <NotConnected feature="Metrics" reason="Can't reach the database right now." />
+    return <NotConnected feature="Metrics" />
   }
 
   const live = paymentsAvailable()

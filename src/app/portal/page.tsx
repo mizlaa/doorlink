@@ -5,9 +5,10 @@ import { AppointmentStatus, InvoicePaymentStatus, InvoiceStatus } from '@prisma/
 import { getSession } from '@/lib/auth'
 import { KIND_LABELS } from '@/lib/appointments/rules'
 import { logoUrl } from '@/lib/branding/brand'
-import { describeSpec, parseSpec } from '@/lib/configurator/options'
+import { parseDesign } from '@/lib/configurator/design'
+import { describeSpec } from '@/lib/configurator/options'
 import { invoiceNumberLabel, PAYMENT_STATE_LABELS, paymentState, receiptNumberLabel } from '@/lib/invoices/money'
-import { JOB_STATUS_LABELS, LEAD_STATUS_LABELS } from '@/lib/labels'
+import { jobStatus, LEAD_STATUS_LABELS } from '@/lib/labels'
 import { formatMoney } from '@/lib/money'
 import { businessCard, decodeBusinessKey } from '@/lib/pricing/business'
 import { PageHeader, PrimaryLink, SecondaryLink } from '@/components/business/ui'
@@ -156,7 +157,7 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
 
       <Section title="Jobs" show={jobs.length > 0}>
         {jobs.map((j) => (
-          <Row key={j.id} href={`/jobs/${j.id}`} title={jobTitle(j)} detail={[j.business ? cards.get(j.business.businessKey)?.name : null, j.reference, JOB_STATUS_LABELS[j.status]].filter(Boolean).join(' · ')} />
+          <Row key={j.id} href={`/jobs/${j.id}`} title={jobTitle(j)} detail={[j.business ? cards.get(j.business.businessKey)?.name : null, j.reference, jobStatus(j.status, 'customer').label].filter(Boolean).join(' · ')} />
         ))}
       </Section>
 
@@ -179,8 +180,8 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
           </Section>
           <Section title="Designs" show={designs.length > 0} action={{ href: '/configure', label: 'Design a door' }}>
             {designs.map((d) => {
-              const spec = parseSpec(d.spec)
-              return <Row key={d.id} href={`/configure?spec=${encodeURIComponent(JSON.stringify(spec))}`} title={d.name} detail={describeSpec(spec).slice(0, 3).map((r) => r.value).join(' · ')} />
+              const spec = parseDesign(d.spec)
+              return <Row key={d.id} href={`/configure?saved=${d.id}&spec=${encodeURIComponent(JSON.stringify(spec))}`} title={d.name} detail={describeSpec(spec).slice(0, 3).map((r) => r.value).join(' · ')} />
             })}
           </Section>
           {cards.size > 0 && (

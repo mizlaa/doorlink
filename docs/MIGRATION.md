@@ -146,7 +146,7 @@ Next, bring the copy up to date with this version of the code:
 export DATABASE_URL="$TARGET_DATABASE_URL" DIRECT_URL="$TARGET_DATABASE_URL"
 npm run db:constraints
 npx prisma migrate resolve --applied 0_init   # once only: "these tables already exist"
-npm run db:deploy                             # adds anything newer, then row security
+npm run db:deploy                             # adds anything newer, row security, and any missing services or plans
 npm run db:check                              # must say "No difference detected."
 unset SOURCE_DATABASE_URL TARGET_DATABASE_URL DATABASE_URL DIRECT_URL
 ```

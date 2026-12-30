@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import type { Metadata } from 'next'
 import { JobStatus } from '@prisma/client'
 import { assignableTechnicians } from '@/lib/business/access'
@@ -62,11 +63,12 @@ export default async function NewVisitPage({ searchParams }: PageProps) {
       )}
       {params.job && !job && (
         <div className="mb-5">
-          <Notice tone="warn">That job is finished or closed, so this visit won’t be added to it. Book it on its own, or pick an open job.</Notice>
+          <Notice tone="warn">That job isn’t open for bookings right now, so this visit won’t be added to it. Book it on its own, or pick an open job.</Notice>
         </div>
       )}
       <Card>
         <BookingForm
+          submissionKey={randomUUID()}
           jobs={jobs.map((j) => ({
             id: j.id,
             label: `${j.businessCustomer?.name ?? 'Customer'} · ${jobTitle(j)}`,

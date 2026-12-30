@@ -2,20 +2,14 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { fittingQuestions, roomNeed, ruleProductFor, type SiteRoom } from '@/lib/configurator/checks'
+import { fittingQuestions, ruleProductFor, type SiteRoom } from '@/lib/configurator/checks'
+import { clearSpaceRow, withRoom } from '@/lib/configurator/design'
 import { familyOf, PRODUCT_TYPES, specColourHex, type DoorSpec } from '@/lib/configurator/options'
 import { metres, reviewGroups, STEP_LABELS, type StepId } from '@/lib/configurator/steps'
 import { DoorlinkLogo } from '@/components/brand/DoorlinkLogo'
 import { locationLabel, type CustomerLocation } from '@/lib/location'
 
 export const STYLE_NOTE = 'Generic Doorlink styles, not a specific manufacturer’s product. Your installer confirms the nearest match at the measure.'
-
-/** The clear space they measured, when the gate as it now opens needs it. */
-function roomRow(spec: DoorSpec, room: SiteRoom): { label: string; value: string } | null {
-  const need = roomNeed(spec)
-  const have = need ? room[need.key] : undefined
-  return need && have !== undefined ? { label: 'Clear space', value: `${have} mm measured, ${need.needMm} mm needed` } : null
-}
 
 export function ReviewStep({
   spec,
@@ -33,7 +27,7 @@ export function ReviewStep({
   onSave: () => void
 }) {
   const [copied, setCopied] = useState<string | null>(null)
-  const clear = roomRow(spec, room)
+  const clear = clearSpaceRow(withRoom(spec, room))
   const type = PRODUCT_TYPES.find((t) => t.id === spec.productType)?.label.toLowerCase() ?? ''
   const product = ruleProductFor(spec.productType)
   const rules = `/rules?product=${product}${location?.state ? `&state=${location.state}` : ''}`
@@ -107,7 +101,7 @@ export function ReviewStep({
 
 /** The design on paper. Hidden on screen; the only thing that prints. */
 export function PrintSheet({ spec, room, location, picture }: { spec: DoorSpec; room: SiteRoom; location: CustomerLocation | null; picture: string | null }) {
-  const clear = roomRow(spec, room)
+  const clear = clearSpaceRow(withRoom(spec, room))
   return (
     <section className="dz-print" aria-hidden="true">
       <header>

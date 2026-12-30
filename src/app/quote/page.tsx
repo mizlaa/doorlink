@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
-import { describeSpec, parseSpec, type DoorSpec } from '@/lib/configurator/options'
+import { describeDesign, parseDesign, type Design } from '@/lib/configurator/design'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { LOCATION_COOKIE, parseLocationCookie, startingLocation } from '@/lib/location'
 import { can } from '@/lib/rbac'
@@ -32,9 +32,9 @@ export default async function QuotePage({ searchParams }: PageProps) {
   const { spec: rawSpec, postcode, suburb } = await searchParams
   if (!rawSpec) redirect('/configure')
 
-  let spec: DoorSpec
+  let spec: Design
   try {
-    spec = parseSpec(JSON.parse(rawSpec))
+    spec = parseDesign(JSON.parse(rawSpec))
   } catch {
     redirect('/configure')
   }
@@ -94,7 +94,7 @@ export default async function QuotePage({ searchParams }: PageProps) {
               <span className="hidden group-open:inline">Hide details</span>
             </summary>
             <dl className="grid gap-x-8 rounded-lg border border-line bg-rail px-4 py-2 sm:grid-cols-2">
-              {describeSpec(spec).map((row) => (
+              {describeDesign(spec).map((row) => (
                 <div key={row.label} className="flex items-baseline justify-between gap-3 border-b border-line py-1.5 text-sm">
                   <dt className="text-zinc-deep">{row.label}</dt>
                   <dd className="text-right text-graphite">{row.value}</dd>

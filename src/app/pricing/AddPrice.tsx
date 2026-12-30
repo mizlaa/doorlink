@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { PricingRuleForm } from './PricingRuleForm'
 
 /** Adding a price: a button that opens the form on a phone, the form itself where there's room beside the list. */
-export function AddPrice({ startOpen }: { startOpen: boolean }) {
+export function AddPrice({ startOpen, gstRegistered }: { startOpen: boolean; gstRegistered: boolean }) {
   const [open, setOpen] = useState(startOpen)
   // The "still to do" links open the form as well as jumping to it.
   useEffect(() => {
@@ -34,7 +34,7 @@ export function AddPrice({ startOpen }: { startOpen: boolean }) {
         </Button>
       </div>
       <div className={cn('mt-4 lg:block', !open && 'hidden')}>
-        <PricingRuleForm />
+        <PricingRuleForm gstRegistered={gstRegistered} />
       </div>
     </section>
   )

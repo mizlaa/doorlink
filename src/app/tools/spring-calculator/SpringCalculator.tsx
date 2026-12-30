@@ -29,6 +29,7 @@ import {
   lengthFromInch,
   lengthToInch,
   lengthUnit,
+  springRate,
   weightFromLb,
   weightToLb,
   weightUnit,
@@ -95,6 +96,7 @@ export function SpringCalculator({
   const [warnings, setWarnings] = useState<SpringWarning[]>([])
   const [copied, setCopied] = useState(false)
   const [saveState, setSaveState] = useState<SaveState>({})
+  const [saving, setSaving] = useState(false)
   const [advancedSummary, setAdvancedSummary] = useState(false)
 
   const w = weightUnit(system)
@@ -254,6 +256,7 @@ export function SpringCalculator({
       return
     }
     setResult(calc)
+    setSaveState({})
     setWarnings([...calc.warnings, ...checks])
     setStep('result')
   }
@@ -293,7 +296,8 @@ export function SpringCalculator({
   }
 
   async function save() {
-    if (!result || !summary) return
+    if (!result || !summary || saving) return
+    setSaving(true)
     setSaveState({})
     const state = await saveCalculation({
       assetId: assetId || null,
@@ -323,6 +327,7 @@ export function SpringCalculator({
       warnings: warnings.map((warning) => ({ code: warning.code, message: warning.message })),
     })
     setSaveState(state)
+    setSaving(false)
   }
 
   // -------------------------------------------------------------------
@@ -522,7 +527,7 @@ export function SpringCalculator({
 
           {result.kind === 'torsion-weight' ? (
             <>
-              <ResultStat label="Required IPPT" value={show(result.ipptPerSpring, 1)} unit="in-lb/turn per spring" primary />
+              <RateStat label="Strength each spring needs" ippt={result.ipptPerSpring} system={system} primary />
               <div className="grid gap-3 sm:grid-cols-2">
                 <ResultStat label="Estimated turns" value={show(result.turns, 2)} />
                 <ResultStat label="Springs" value={String(result.springCount)} />
@@ -534,10 +539,10 @@ export function SpringCalculator({
 
           {result.kind === 'torsion-measurement' ? (
             <>
-              <ResultStat label="Measured spring rate" value={show(result.ipptPerSpring, 1)} unit="in-lb/turn per spring" primary />
+              <RateStat label="Strength of the spring you measured" ippt={result.ipptPerSpring} system={system} primary />
               <div className="grid gap-3 sm:grid-cols-2">
                 {result.requiredIpptPerSpring != null ? (
-                  <ResultStat label="Required rate" value={show(result.requiredIpptPerSpring, 1)} unit="in-lb/turn" />
+                  <RateStat label="Strength each spring needs" ippt={result.requiredIpptPerSpring} system={system} />
                 ) : null}
                 {result.turns != null ? <ResultStat label="Estimated turns" value={show(result.turns, 2)} /> : null}
                 <ResultStat label="Springs" value={String(result.springCount)} />
@@ -576,16 +581,16 @@ export function SpringCalculator({
           <SafetyNotice />
 
           <div className="flex flex-col gap-3 rounded border border-line bg-rail p-4">
-            <Field label="Door name (optional)" htmlFor="doorLabel" hint="Appears on the shared summary.">
+            <Field label="Door name (optional)" htmlFor="doorLabel" hint="Helps you find it again, and shows when you share it.">
               <Input id="doorLabel" value={doorLabel} onChange={(e) => setDoorLabel(e.target.value)} className="h-12 text-base" placeholder="Residential garage door" />
             </Field>
 
             {canSave ? (
               <>
                 {assets.length > 0 ? (
-                  <Field label="Save to asset (optional)" htmlFor="assetId">
+                  <Field label="Save to a door on your equipment list (optional)" htmlFor="assetId">
                     <Select id="assetId" value={assetId} onChange={(e) => setAssetId(e.target.value)} className="h-12 text-base">
-                      <option value="">Don&apos;t link to an asset</option>
+                      <option value="">Don&apos;t link it</option>
                       {assets.map((asset) => (
                         <option key={asset.id} value={asset.id}>
                           {asset.label}
@@ -594,22 +599,28 @@ export function SpringCalculator({
                     </Select>
                   </Field>
                 ) : null}
-                <div>
-                  <Button type="button" variant="secondary" onClick={save}>
-                    Save to Doorlink
-                  </Button>
-                </div>
-                {saveState.error ? <p className="text-sm text-alert">{saveState.error}</p> : null}
                 {saveState.reference ? (
-                  <p className="text-sm text-signal">Saved as {saveState.reference}.</p>
-                ) : null}
+                  <p role="status" className="text-sm text-good">
+                    Saved as {saveState.reference}.{' '}
+                    <a href="#saved-results" className="font-medium text-signal underline">
+                      See your saved results
+                    </a>
+                  </p>
+                ) : (
+                  <div>
+                    <Button type="button" variant="secondary" onClick={save} disabled={saving}>
+                      {saving ? 'Saving…' : 'Save result'}
+                    </Button>
+                  </div>
+                )}
+                {saveState.error ? <p role="alert" className="text-sm text-alert">{saveState.error}</p> : null}
               </>
             ) : (
               <p className="text-sm text-graphite-soft">
                 <Link href="/sign-in?next=/tools/spring-calculator" className="text-signal underline">
                   Sign in
                 </Link>{' '}
-                to save this calculation against a door.
+                to save this result.
               </p>
             )}
 
@@ -788,6 +799,23 @@ function WireDiameterInput({
         <MeasurementField id="wireDiameter" label="Or enter the wire diameter directly" unit={unit} value={wireDiameter} onChange={onWire} guideId="wireDiameter" error={error} system={system} />
       )}
       {derived != null && error ? <p className="text-sm text-alert">{error}</p> : null}
+    </div>
+  )
+}
+
+/** A spring's strength in the reader's units, with the figure suppliers list beside it. */
+function RateStat({ label, ippt, system, primary }: { label: string; ippt: number; system: UnitSystem; primary?: boolean }) {
+  const rate = springRate(ippt, system)
+  return (
+    <div>
+      <ResultStat label={label} value={rate.value} unit={rate.unit} primary={primary} />
+      {primary ? (
+        <p className="mt-2 text-sm text-graphite-soft">
+          {rate.also ? `${rate.also}. ` : ''}Suppliers list springs by this in-lb figure and call it IPPT.
+        </p>
+      ) : (
+        rate.also && <p className="mt-1 text-sm text-graphite-soft">{rate.also}</p>
+      )}
     </div>
   )
 }

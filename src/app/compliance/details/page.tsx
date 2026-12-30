@@ -28,7 +28,7 @@ export default async function ComplianceDetailsPage() {
     if (!isDatabaseUnreachable(error)) throw error
     return (
       <div className="mx-auto max-w-3xl px-4 py-10">
-        <NotConnected feature="Your compliance details" reason="Can't reach the database right now." />
+        <NotConnected feature="Your compliance details" />
       </div>
     )
   }

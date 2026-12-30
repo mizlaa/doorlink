@@ -15,7 +15,8 @@ import { NotConnected } from '@/components/ui/NotConnected'
 import { EmptyState } from '@/components/ui/EmptyState'
 import { Panel, PanelBody } from '@/components/ui/Panel'
 import { Badge } from '@/components/ui/Badge'
-import { JOB_STATUS_LABELS, JOB_STATUS_TONE, LEAD_STATUS_LABELS, LEAD_STATUS_TONE } from '@/lib/labels'
+import { JobStatusBadge } from '@/components/jobs/JobStatusBadge'
+import { LEAD_STATUS_LABELS, LEAD_STATUS_TONE } from '@/lib/labels'
 
 export const metadata: Metadata = { title: 'Marketplace' }
 
@@ -96,7 +97,7 @@ export default async function AdminMarketplacePage() {
     }
   } catch (error) {
     if (!isDatabaseUnreachable(error)) throw error
-    return <NotConnected feature="Marketplace admin" reason="Can't reach the database right now." />
+    return <NotConnected feature="Marketplace admin" />
   }
 
   const stats = [
@@ -217,7 +218,7 @@ export default async function AdminMarketplacePage() {
                           fee {formatMoney(job.transactions[0].commissionCents, job.transactions[0].currency)}
                         </span>
                       )}
-                      <Badge tone={JOB_STATUS_TONE[job.status]}>{JOB_STATUS_LABELS[job.status]}</Badge>
+                      <JobStatusBadge status={job.status} viewer="admin" />
                     </span>
                   </Link>
                 </li>

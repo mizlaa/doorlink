@@ -5,7 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { profileKey } from '@/lib/business/profile'
 import { businessCard, ruleOwnerWhere, toRuleTerms } from './business'
 import { eligibleBusinesses, extrasFor } from './compare'
-import { matchRules, withExtras } from './engine'
+import { matchRules, quotableRules, withExtras } from './engine'
 import { requestFromSpec } from './products'
 
 /**
@@ -38,6 +38,8 @@ export interface LocalCompany {
     installed: boolean
     /** The company confirms the figure after a site measure. */
     estimate: boolean
+    /** The business is registered, so the price has GST in it. */
+    gst: boolean
   } | null
   /** Why there is no price, when there isn't one. */
   noPrice: 'withheld' | 'not-configured' | null
@@ -61,7 +63,7 @@ export async function localCompanies(
     let noPrice: LocalCompany['noPrice'] = options.showPrices ? 'not-configured' : 'withheld'
     if (options.showPrices) {
       const rules = await prisma.pricingRule.findMany({ where: { ...ruleOwnerWhere(key), product: request.product, active: true } })
-      const result = matchRules(request, rules.map(toRuleTerms))
+      const result = matchRules(request, quotableRules(rules.map(toRuleTerms), profile.gstRegistered))
       if (result.available && result.options.length > 0) {
         const extras = extrasFor(profile, [], travelFeeCents)
         const priced = result.options.map((option) => withExtras(option, extras.lines))
@@ -72,6 +74,7 @@ export async function localCompanies(
           currency: priced[0].currency,
           installed: priced.every((option) => option.installation !== 'NOT_INCLUDED'),
           estimate: priced.some((option) => option.priceType === 'ESTIMATE'),
+          gst: profile.gstRegistered,
         }
         noPrice = null
       }

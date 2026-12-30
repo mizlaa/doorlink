@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/Button'
 import { AcceptTerms } from '@/components/legal/AcceptTerms'
 import { Field, Input, Textarea } from '@/components/ui/Field'
 import { PhotoPicker } from '@/components/uploads/PhotoPicker'
+import { BUSINESS_FEE_LINE } from '@/lib/pricing/payment-wording'
 import { keepValuesOnSubmit } from '@/lib/keep-form-values'
 
 const initialState: FlowState = {}
@@ -29,10 +30,14 @@ export function ConfirmBookingForm({
   jobId,
   estimate,
   quotedPrice,
+  gstRegistered,
+  gstInPrice,
 }: {
   jobId: string
   estimate: boolean
   quotedPrice: string
+  gstRegistered: boolean
+  gstInPrice: boolean
 }) {
   const [state, formAction, isPending] = useActionState(confirmBookingAction, initialState)
   const [declineState, declineAction, declining] = useActionState(declineBookingAction, initialState)
@@ -62,7 +67,7 @@ export function ConfirmBookingForm({
       <input type="hidden" name="jobId" value={jobId} />
       {estimate ? (
         <Field
-          label="Final price, including GST ($)"
+          label={gstRegistered ? 'Final price, including GST ($)' : 'Final price ($)'}
           htmlFor="finalPrice"
           hint={`Your estimate was ${quotedPrice}. Confirm it, or set the price after inspecting the site.`}
         >
@@ -70,7 +75,8 @@ export function ConfirmBookingForm({
         </Field>
       ) : (
         <p className="text-sm text-graphite">
-          Fixed price: <span className="font-semibold">{quotedPrice}</span> inc GST.
+          Fixed price: <span className="font-semibold">{quotedPrice}</span>
+          {gstInPrice ? ' inc GST' : ''}.
         </p>
       )}
       <Field label="Note to the customer (optional)" htmlFor="note" hint="Availability, what you’ll need on the day, anything to prepare.">
@@ -118,7 +124,7 @@ export function AcceptAndPayForm({
       </Button>
       {online && (
         <p className="text-center text-micro text-zinc-deep">
-          Card payment by Stripe, paid to the business. Doorlink adds no fees to your price.
+          Card payment by Stripe, paid to the business. {BUSINESS_FEE_LINE}
         </p>
       )}
     </form>

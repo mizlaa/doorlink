@@ -31,7 +31,7 @@ export async function requestMeasureAction(_prev: MeasureState, formData: FormDa
   try {
     reference = (await createMeasureRequest(session.userId, form.data)).reference
   } catch (error) {
-    if (isDatabaseUnreachable(error)) return { error: 'The database is not reachable right now. Your request was not sent.' }
+    if (isDatabaseUnreachable(error)) return { error: 'We couldn’t send your request just now. Please try again in a few minutes.' }
     throw error
   }
   redirect(`/measure/${reference}?sent=1`)

@@ -1,6 +1,6 @@
 import { VerificationStatus } from '@prisma/client'
 import { describe, expect, it } from 'vitest'
-import { recheckAfterChange } from './technician'
+import { badgeIsCurrent, recheckAfterChange } from './technician'
 
 const profile = {
   businessName: 'North Doors',
@@ -40,5 +40,17 @@ describe('recheckAfterChange', () => {
     for (const status of [VerificationStatus.UNVERIFIED, VerificationStatus.SUBMITTED, VerificationStatus.REJECTED]) {
       expect(recheckAfterChange({ ...profile, verificationStatus: status }, { licenceNumber: 'L-200' })).toEqual({})
     }
+  })
+})
+
+describe('badgeIsCurrent', () => {
+  const insured = { insuranceExpiresAt: new Date('2027-06-30') }
+  it('keeps the badge through the policy’s last day, in Sydney time', () => {
+    expect(badgeIsCurrent(insured, new Date('2027-06-30T13:59:00Z'))).toBe(true)
+    expect(badgeIsCurrent(insured, new Date('2027-06-30T14:01:00Z'))).toBe(false)
+  })
+  it('hides it once the insurance has run out, and not when no date was recorded', () => {
+    expect(badgeIsCurrent(insured, new Date('2028-01-01'))).toBe(false)
+    expect(badgeIsCurrent({ insuranceExpiresAt: null })).toBe(true)
   })
 })

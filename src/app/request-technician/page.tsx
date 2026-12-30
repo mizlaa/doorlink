@@ -8,7 +8,8 @@ import { jobTitleFor } from '@/lib/find/guide'
 import { PageHeader } from '@/components/business/ui'
 import { Page } from '@/components/customer/Page'
 import { NotConnected } from '@/components/ui/NotConnected'
-import { describeSpec, familyOf, parseSpec, specAsBrief } from '@/lib/configurator/options'
+import { describeSpec, familyOf } from '@/lib/configurator/options'
+import { designAsBrief, parseDesign } from '@/lib/configurator/design'
 import { RequestForm } from './RequestForm'
 
 export const metadata: Metadata = {
@@ -33,7 +34,7 @@ export default async function RequestTechnicianPage({ searchParams }: PageProps)
   if (aboutTitle) prefill = { title: aboutTitle }
   if (spec) {
     try {
-      const parsed = parseSpec(JSON.parse(spec))
+      const parsed = parseDesign(JSON.parse(spec))
       const type = describeSpec(parsed)[0]?.value ?? 'garage door'
       const garage = familyOf(parsed.productType) === 'garage'
       // "Roller shutter" and "Sliding gate" already name the product; a
@@ -41,7 +42,7 @@ export default async function RequestTechnicianPage({ searchParams }: PageProps)
       const product = garage ? `${type.toLowerCase()} garage door` : type.toLowerCase()
       prefill = {
         title: `New ${product}: supply and install`,
-        message: `I've designed a ${garage ? 'door' : product} on Doorlink and would like a price to supply and install it.\n\n${specAsBrief(parsed)}\n\nThese are general options, not one brand's product, so please suggest the closest match you can supply.`,
+        message: `I've designed a ${garage ? 'door' : product} on Doorlink and would like a price to supply and install it.\n\n${designAsBrief(parsed)}\n\nThese are general options, not one brand's product, so please suggest the closest match you can supply.`,
       }
     } catch {
       prefill = undefined

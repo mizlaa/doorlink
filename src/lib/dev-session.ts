@@ -42,7 +42,7 @@ export async function devSignInAction(_prevState: SignInState, formData: FormDat
     store.set(DEV_SESSION_COOKIE, user.email, { httpOnly: true, sameSite: 'lax', path: '/' })
   } catch (error) {
     if (isDatabaseUnreachable(error)) {
-      return { error: 'The account database is not reachable right now.' }
+      return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     }
     throw error
   }
@@ -102,7 +102,7 @@ export async function devRegisterAction(_prevState: RegisterState, formData: For
     store.set(DEV_SESSION_COOKIE, user.email, { httpOnly: true, sameSite: 'lax', path: '/' })
   } catch (error) {
     if (isDatabaseUnreachable(error)) {
-      return { error: 'The account database is not reachable right now.' }
+      return { error: 'We couldn’t do that just now. Please try again in a few minutes.' }
     }
     throw error
   }

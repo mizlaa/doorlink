@@ -27,6 +27,7 @@ import { jobHasOnlinePayment } from '@/lib/payments/job-payments'
 import { mediaUploadsAvailable, mediaUrl } from '@/lib/media'
 import { InvoiceStatus, JobStatus } from '@prisma/client'
 import { OpenConversationButton } from '@/app/messages/OpenConversation'
+import { BUSINESS_FEE_LINE } from '@/lib/pricing/payment-wording'
 import { JobWorkPanel } from '@/components/jobs/JobWorkPanel'
 
 type PageProps = {
@@ -97,6 +98,7 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
         },
         quote: { select: { amountCents: true, message: true, currency: true } },
         organization: { select: { name: true, phone: true, email: true } },
+        business: { select: { gstRegistered: true } },
         automatedQuote: {
           select: {
             reference: true,
@@ -135,7 +137,7 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
     if (!isDatabaseUnreachable(error)) throw error
     return (
       <div className="mx-auto max-w-shell px-4 py-10">
-        <NotConnected feature="This job" reason="Can't reach the database right now." />
+        <NotConnected feature="This job" />
       </div>
     )
   }
@@ -251,6 +253,9 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
 
   const price = formatMoney(job.agreedPriceCents ?? 0, job.currency)
   const current = job
+  // GST is only mentioned when it is really in the price.
+  const gstInPrice =
+    !!job.business?.gstRegistered && job.agreedExGstCents !== null && job.agreedExGstCents < (job.agreedPriceCents ?? 0)
   function NextStep() {
     const box = 'mb-5 rounded-lg border p-4 shadow-panel sm:p-5'
     if (current.status === JobStatus.REQUESTED) {
@@ -261,8 +266,9 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
           </p>
           <p className="mt-1 text-sm text-graphite-soft">
             {current.priceType === 'ESTIMATE'
-              ? 'Your quote is an estimate: they may inspect the site and confirm the final price before you pay.'
-              : `Fixed price ${price}. You’ll be asked to accept and pay once they confirm.`}
+              ? `Your quote is an estimate, so they may inspect the site before they set the final price. You pay only after you accept it.`
+              : `Fixed price ${price}. Once they confirm, you’ll be asked to accept it. You pay only after that.`}{' '}
+            {BUSINESS_FEE_LINE}
           </p>
         </div>
       ) : actor === 'technician' ? (
@@ -279,6 +285,8 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
             jobId={current.id}
             estimate={current.priceType === 'ESTIMATE'}
             quotedPrice={price}
+            gstRegistered={!!current.business?.gstRegistered}
+            gstInPrice={gstInPrice}
           />
         </div>
       )
@@ -289,7 +297,8 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
       return actor === 'customer' ? (
         <div className={`${box} border-signal/40 bg-rail`}>
           <p className="font-medium text-graphite">
-            Accepted by {counterparty.name}. Final price {price} inc GST
+            Accepted by {counterparty.name}. Final price {price}
+            {gstInPrice ? ' inc GST' : ''}
           </p>
           {current.businessNote && (
             <p className="mt-2 rounded bg-paper px-3 py-2 text-sm text-graphite">“{current.businessNote}”</p>
@@ -439,8 +448,7 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
             {booked && actor === 'customer' && job.status === JobStatus.REQUESTED && (
               <div className="mb-5">
                 <Notice tone="ok">
-                  <span className="font-semibold">Requested.</span> Nothing is charged until you accept the
-                  final price.
+                  <span className="font-semibold">Requested.</span> You pay only after you accept the final price.
                 </Notice>
               </div>
             )}
@@ -708,7 +716,7 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
                         <dl className="mt-2 border-t border-line pt-2 text-micro">
                           <div className="flex justify-between">
                             <dt className="text-graphite-soft">
-                              Doorlink fee ({formatCommissionRate(payment.commissionRateBps)} of ex GST)
+                              Doorlink fee ({formatCommissionRate(payment.commissionRateBps)}{gstInPrice ? ' of ex GST' : ''})
                             </dt>
                             <dd className="text-graphite">
                               −{formatMoney(payment.commissionCents, payment.currency)}
