@@ -3,6 +3,7 @@ import 'server-only'
 import { createHash } from 'node:crypto'
 import { headers } from 'next/headers'
 import { prisma } from './prisma'
+import { callerAddress } from './proxy-address'
 
 /**
  * Rate limiting that works across every server instance: fixed-window
@@ -47,6 +48,8 @@ export async function sweepRateLimits(): Promise<number> {
   return result.count
 }
 
+let warnedAboutProxy = false
+
 /**
  * The caller's address, as the host's proxy reports it. Only ever used as
  * a hashed key, never stored or shown.
@@ -55,11 +58,13 @@ export async function clientKey(): Promise<string> {
   const h = await headers()
   // With TRUSTED_PROXY_HOPS set, count that many entries in from the right:
   // those were added by the host's own proxies, so a caller can't forge them.
-  // Without it, the first entry is used (the most common proxy setup).
-  const chain = (h.get('x-forwarded-for') ?? '').split(',').map((part) => part.trim()).filter(Boolean)
-  const hops = Number(process.env.TRUSTED_PROXY_HOPS ?? '')
-  const forwarded = Number.isInteger(hops) && hops > 0 && chain.length >= hops ? chain[chain.length - hops] : chain[0]
-  const ip = forwarded || h.get('x-real-ip') || 'unknown'
+  // Without it, the first entry is used. That is right on Vercel, which
+  // replaces the header itself; on any other host it can be forged.
+  const ip = callerAddress(h.get('x-forwarded-for'), process.env.TRUSTED_PROXY_HOPS) || h.get('x-real-ip') || 'unknown'
+  if (process.env.NODE_ENV === 'production' && !process.env.VERCEL && !process.env.TRUSTED_PROXY_HOPS && !warnedAboutProxy) {
+    warnedAboutProxy = true
+    console.warn('TRUSTED_PROXY_HOPS is not set, so callers can dodge the per-network limits. See docs/ENVIRONMENT.md.')
+  }
   return createHash('sha256')
     .update(`${process.env.AUTH_SECRET ?? 'doorlink'}:${ip}`)
     .digest('hex')
@@ -79,6 +84,10 @@ export const LIMITS = {
   aiGeneration: { limit: 12, window: 60 * 60 },
   invoiceShare: { limit: 60, window: 10 * 60 },
   invoiceSend: { limit: 30, window: 60 * 60 },
+  messageSend: { limit: 60, window: 60 * 60 },
+  supportMessage: { limit: 30, window: 60 * 60 },
+  teamInvite: { limit: 30, window: 60 * 60 },
+  checkoutStart: { limit: 20, window: 60 * 60 },
   api: { limit: 600, window: 60 * 60 },
 } as const
 
@@ -93,5 +102,7 @@ export async function limitFor(name: LimitName, subject?: string): Promise<RateL
 
 export function tooManyMessage(result: RateLimitResult): string {
   const minutes = Math.ceil(result.retryAfter / 60)
-  return `Too many attempts. Try again in ${minutes <= 1 ? 'a minute' : `${minutes} minutes`}.`
+  const hours = Math.ceil(minutes / 60)
+  const wait = minutes <= 1 ? 'a minute' : minutes <= 90 ? `${minutes} minutes` : `${hours} hours`
+  return `Too many attempts. Try again in ${wait}.`
 }

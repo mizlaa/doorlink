@@ -8,50 +8,45 @@ container). Nothing was run against staging or production.
 
 ## 1. Database changes (needs your approval before production)
 
-The project uses `prisma db push`, so there is no migrations folder. The new
-tables and columns are written out as plain, additive SQL so they can be
-reviewed and applied deliberately:
+Changes are kept in `prisma/migrations`, in order, and each is applied once.
 
-| File | What it does | Destructive? |
-| --- | --- | --- |
-| `prisma/sql/2026-11-operations.sql` | New tables (customers, properties, measure requests, appointments, invoices, payments, receipts, stock, team, MFA, rate limits) and new nullable/defaulted columns on `Job`, `BusinessProfile`, `User` relations, enum values | No `DROP`, no column type changes |
-| `prisma/constraints.sql` | `btree_gist` extension and the exclusion constraint that makes double-booking a technician impossible at the database level | No |
-| `prisma/rls.sql` | Turns on row level security for every table (no policies), so Supabase's public API returns nothing | No |
-
-Steps, against a **copy** of production first:
+| File | What it does |
+| --- | --- |
+| `prisma/migrations/0_init` | The whole database as production has it today, including the no-double-booking and money rules |
+| Later folders in `prisma/migrations` | One change each. They only add |
+| `prisma/rls.sql` | Row level security on every table (no policies), so Supabase's public API returns nothing |
 
 ```bash
-# 1. Back up and prove the backup restores (see section 6)
-DATABASE_URL=... scripts/ops/backup-restore-check.sh ./backups
-# 2. Apply the additive schema, then the constraint, then RLS
-npx prisma db execute --file prisma/sql/2026-11-operations.sql --schema prisma/schema.prisma
+# A new, empty database:
+npm run db:deploy        # all migrations, then row security
+
+# A database first made with `prisma db push` (production today), once only.
+# Back up first (section 6), and try it on a copy.
 npm run db:constraints
-npm run db:rls
-# 3. Confirm nothing is left to apply (should print "This is an empty migration.")
-npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --script
+npx prisma migrate resolve --applied 0_init
+npm run db:deploy
+
+# Either way, confirm nothing is left to apply ("No difference detected."):
+npm run db:check
 ```
+
+`migrate resolve` runs nothing. It records that the first migration is already
+there. Skipping it makes `db:deploy` stop safely with error P3005.
+
+To change the database: edit `prisma/schema.prisma`, run `npm run db:migrate`
+on a local database, and commit the new folder. `npm run db:push` is still
+fine for a throwaway local database, but never use it on production. The older
+`prisma/sql/2026-11-operations.sql` is history: `0_init` includes it.
 
 Replit note: the enum `AssetType` is mapped to `asset_type` in the schema. If
 a database still has the old name, `prisma db push` will offer to drop data;
 rename instead: `ALTER TYPE "AssetType" RENAME TO asset_type;`.
 
-## 2. Environment variables (Replit Deployments → Secrets)
+## 2. Settings
 
-| Variable | Needed for | Notes |
-| --- | --- | --- |
-| `AUTH_SECRET` | Signing share links, the two-step cookie, recovery code hashes | Long random value. Required in production. |
-| `MFA_ENCRYPTION_KEY` | Encrypting authenticator secrets | Optional (falls back to `AUTH_SECRET`); never change it once set |
-| `NEXT_PUBLIC_SITE_URL` | Links in emails, Stripe return URLs, password reset links | e.g. `https://doorlink.com.au` |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Sending invoices, reminders | `EMAIL_FROM` must be on a domain verified in Resend |
-| `RESEND_WEBHOOK_SECRET` | Marking invoice emails delivered/bounced | From the Resend webhook you create in step 3 |
-| `STRIPE_SECRET_KEY`, `STRIPE_CONNECT_WEBHOOK_SECRET` | Customers paying invoices by card into the company's own Stripe account | Use test-mode keys in staging |
-| `CRON_SECRET` | `/api/cron/jobs` (daily) and `/api/cron/reminders` (hourly) | At least 24 characters (`openssl rand -hex 32`) |
-| `STRIPE_WEBHOOK_SECRET` | Platform webhook `/api/webhooks/stripe` (subscriptions, marketplace payments) | |
-| `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | Appointment reminder texts | `TWILIO_FROM` is a +61 number or a Messaging Service SID |
-| `ANTHROPIC_API_KEY` | Automatic review of submitted manuals | |
-| `OPENAI_API_KEY` | Photo preview of a design on `/configure` | |
-| `TRUSTED_PROXY_HOPS` | Rate limits keyed on the real client address | See section 5 |
-| `MFA_REQUIRE_ADMIN` | Requiring two-step sign-in for admins outside production | Production always requires it |
+Every setting, what it is for and where to get it is in `ENVIRONMENT.md`.
+A production build stops, and names what is missing, when a needed one is
+not set. Moving to Vercel and Supabase is in `MIGRATION.md`.
 
 ## 3. Provider settings
 
@@ -71,14 +66,19 @@ card provider to confirm".
 and `email.complained`; put its secret in `RESEND_WEBHOOK_SECRET`. Without
 it, invoice emails show as "Sent" (accepted by Resend), never "Delivered".
 
-**Supabase Auth.** Authentication → URL configuration: add
+**Supabase Auth.** Keep Authentication → Providers → Email → **Confirm email**
+on. Accounts are matched by email address, so an unproved address must never
+get in: the app refuses a login whose address isn't confirmed, but with the
+setting off Supabase marks every address as confirmed. `@demo.doorlink`
+accounts are always refused in production. URL configuration: add
 `https://<site>/auth/confirm` to the redirect URLs, and set the "Reset
 password" email template's link to
 `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password`.
 
-**Scheduled jobs.** Replit Deployments has no built-in cron for
-autoscale/GCE apps; use Replit's Scheduled Deployments or any external
-scheduler to call:
+**Scheduled jobs.** On Vercel these are in `vercel.json` and start by
+themselves on the live site once `CRON_SECRET` is set. Replit Deployments has
+no built-in cron for autoscale/GCE apps; use Replit's Scheduled Deployments or
+any external scheduler to call:
 
 ```
 GET https://<site>/api/cron/reminders   (hourly)   Authorization: Bearer $CRON_SECRET
@@ -86,6 +86,8 @@ GET https://<site>/api/cron/jobs        (daily)    Authorization: Bearer $CRON_S
 ```
 
 Both are safe to run twice: each reminder is claimed before it is sent.
+Reminders go out five at a time. Any not reached in one run stay unclaimed and
+go in the next (`leftForNextRun` in the answer).
 
 **SMS (Twilio).** Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` and
 `TWILIO_FROM`. Each text asks Twilio to report its status to
@@ -120,9 +122,25 @@ log as `integration.check`.
   Rate limited, and it gives the same answer whether or not the account
   exists.
 
-## 5. Hosting and edge protection (Replit)
+## 5. Hosting and edge protection
 
-Doorlink runs as a Replit Deployment (`deploymentTarget = "gce"`,
+**Watching it.** `/api/health` answers 200 when the app and database both
+work and 503 when they don't: point an uptime monitor at it. Each server error
+adds one line of JSON to the host's log (`"event":"server_error"`) with the
+route, the error's kind and the code shown to the visitor, and no personal
+details. Next also prints its own, longer version of the same error, which can
+include the error's full text, so keep log access to people you trust.
+
+**Browser rules.** Pages send `Content-Security-Policy-Report-Only`: the
+browser console notes anything unexpected and blocks nothing. After a week on
+the live site with a clean console (try the designer, uploads and card
+payments), rename the header in `next.config.mjs` to enforce it.
+
+**On Vercel** leave `TRUSTED_PROXY_HOPS` blank. Vercel replaces
+`X-Forwarded-For` itself, so it can't be forged. Putting another proxy such as
+Cloudflare in front changes that: review it first.
+
+**On Replit (today).** Doorlink runs as a Replit Deployment (`deploymentTarget = "gce"`,
 `npm run build` then `npm run start`) with Replit Postgres. Replit
 terminates TLS and proxies requests; it does not offer a configurable WAF.
 What the app does itself:
@@ -148,12 +166,20 @@ checks the no-double-booking constraint survived, and drops the scratch
 copy. Run it before applying section 1 and on a schedule. Local result
 (11 Nov 2026): 109 tables restored, every count matched, constraint present.
 
+`scripts/ops/copy-database.sh` and `scripts/ops/verify-copy.mjs` copy the
+database to another server and prove the copy (steps in `MIGRATION.md`).
+
 ## 7. Checks you can rerun
+
+CI runs the types, lint, tests, a production build with made-up settings, the
+database tests on a fresh Postgres and `npm audit` for every pull request to
+`main`. It never deploys.
 
 | Command | What it proves | Where it ran |
 | --- | --- | --- |
 | `npm test` | 1,182 unit tests (GST maths, time zones incl. Sydney daylight saving, calendar layout, TOTP RFC vectors, logo builder, webhook signatures…) | Local |
 | `npm run test:db` | Two companies + two customers on a real database: isolation, concurrent bookings, double issue, duplicate payments, repeated card notifications, failed then retried email | Local Postgres |
 | `npm run lint`, `npx tsc --noEmit`, `npm run build` | Lint (0 errors), types, production build | Local |
-| `npm audit` | 0 known vulnerabilities | Local |
+| `npm audit --omit=dev` | 0 known vulnerabilities in the live site (30 Dec 2026). The full `npm audit` still lists `tar`, used only by the phone app build tool, fixed only in that tool's next major version (Capacitor 9) | Local |
+| `scripts/ops/test-copy.sh` | The copy and check scripts, including failures and tampering, between two throwaway databases | Local Postgres |
 | `scripts/ops/backup-restore-check.sh` | Restore works | Local |

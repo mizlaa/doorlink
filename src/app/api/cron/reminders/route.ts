@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server'
+import { isScheduler } from '@/lib/cron-auth'
 import { sendAppointmentReminders } from '@/lib/appointments/reminders'
 import { sweepRateLimits } from '@/lib/rate-limit'
 
 export const dynamic = 'force-dynamic'
+export const maxDuration = 300
 
 /**
  * Hourly: day-before appointment reminders, and clearing old rate-limit
@@ -10,10 +12,7 @@ export const dynamic = 'force-dynamic'
  * never sends a reminder twice.
  */
 export async function GET(request: Request) {
-  const secret = process.env.CRON_SECRET
-  if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
-    return NextResponse.json({ error: 'unauthorised' }, { status: 401 })
-  }
+  if (!isScheduler(request)) return NextResponse.json({ error: 'unauthorised' }, { status: 401 })
   const reminders = await sendAppointmentReminders()
   const swept = await sweepRateLimits()
   return NextResponse.json({ reminders, rateLimitWindowsCleared: swept })

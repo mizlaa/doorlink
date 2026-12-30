@@ -426,6 +426,7 @@ model User {
   timeOff             TechnicianTimeOff[] @relation("TimeOffTechnician")
   mfaCredential       MfaCredential?
   mfaRecoveryCodes    MfaRecoveryCode[]
+  legalAcceptances    LegalAcceptance[]
 }
 
 model Organization {
@@ -3640,4 +3641,24 @@ model RateLimit {
 
   @@id([key, windowStart])
   @@index([windowStart])
+}
+
+// Which version of which legal document a person accepted, when, and what
+// they were doing at the time. Rows are added, never changed. People who
+// joined before this existed have none, and are not locked out for it.
+model LegalAcceptance {
+  id         String   @id @default(cuid())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId     String
+  // Document id and version, as in src/lib/legal/catalogue.ts.
+  document   String
+  version    String
+  // "sign-up", "booking", "payment", "hire" or "subscription".
+  context    String
+  // The job or plan it was for, when there is one.
+  contextRef String?
+  acceptedAt DateTime @default(now())
+
+  @@index([userId, document])
+  @@index([document, version])
 }

@@ -1742,3 +1742,26 @@ prettier run cannot convert a file to double quotes and semicolons.
   4. Either build is just a WebView shell around step 1's real URL — no
      app logic lives in the native project, so there's nothing in it to
      keep in sync beyond re-running `npx cap sync` if the config changes.
+
+---
+
+## Getting ready to leave Replit (30 December 2026)
+
+Everything that can be done in the code before accounts are connected. Replit
+is still live and all its files are kept.
+
+- `vercel.json` (Sydney, both schedules), `docs/MIGRATION.md` and
+  `docs/ENVIRONMENT.md`.
+- Database history starts at `prisma/migrations/0_init`, made from the schema
+  at `b0f8250` that production matches. `npm run db:deploy` replaces `db:push`
+  for real databases.
+- `scripts/ops/copy-database.sh`, `verify-copy.mjs` and `test-copy.sh`.
+- A production build stops when a needed setting is missing. Replit's preview
+  is exempt. For a trial build locally use `DOORLINK_SETTINGS_CHECK=off`.
+- Signed-in pages can no longer be frozen into a build made without sign-in
+  settings: `getSession` reads the cookies before choosing a provider, and CI
+  runs `scripts/ops/check-static-pages.mjs`.
+- Unconfirmed email addresses, and demo accounts in production, can't sign in.
+- `/api/health`, error pages, one-line error logs, a report-only content
+  policy, reminders five at a time, and time limits on the slow pages.
+- CI now also lints, builds, tests against Postgres and audits packages.
