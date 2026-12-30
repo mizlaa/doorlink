@@ -29,6 +29,13 @@
   }
 }
 
+/* Phones have a bar across the bottom: keep whatever the keyboard lands on clear of it. */
+@media (max-width: 639.98px) {
+  html {
+    scroll-padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}
+
 body {
   background-color: var(--bg);
   color: var(--text);

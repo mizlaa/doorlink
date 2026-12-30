@@ -27,6 +27,8 @@ vi.mock('@/lib/trade-subscription', async (original) => ({ ...(await original<ob
 
 import { JobStatus, Role } from '@prisma/client'
 import type { Session } from '@/lib/auth'
+import { decideDisputeAction } from '@/app/admin/disputes/actions'
+import { submitQuoteAction } from '@/app/leads/actions'
 import { setBusinessStatusAction } from '@/app/admin/businesses/actions'
 import { createCategoryAction } from '@/app/admin/categories/actions'
 import { createManufacturerAction, deleteManufacturerAction, updateManufacturerAction } from '@/app/admin/manufacturers/actions'
@@ -39,7 +41,8 @@ import { businessContexts, mayRefundJob, resolveJobActor } from '@/lib/business/
 import { applyComplianceRefund, completeCompliancePurchase, startCompliancePurchase } from '@/lib/compliance/purchase'
 import { complianceAccess } from '@/lib/compliance/entitlement'
 import type { AcceptedDocument } from '@/lib/legal/acceptance'
-import { acceptQuote, QUOTE_CHANGED_MESSAGE } from '@/lib/marketplace'
+import { QUOTER_UNAVAILABLE } from '@/lib/business/quoting'
+import { acceptQuote, openLeadsFor, QUOTE_CHANGED_MESSAGE } from '@/lib/marketplace'
 import { prisma } from '@/lib/prisma'
 
 const ACCEPTED: AcceptedDocument[] = [{ document: 'providers', version: 'test', context: 'compliance-pack' }]
@@ -79,7 +82,7 @@ describe.skipIf(!run)('server action rules', () => {
     }
     await ensureBusinessProfile({ kind: 'user', id: who.owner.userId })
     businessId = (await businessContexts(who.owner))[0].businessId
-    await prisma.businessProfile.update({ where: { id: businessId }, data: { timezone: 'Australia/Perth' } })
+    await prisma.businessProfile.update({ where: { id: businessId }, data: { timezone: 'Australia/Perth', status: 'APPROVED' } })
     await prisma.businessMember.createMany({
       data: [
         { businessId, userId: who.manager.userId, role: 'MANAGER', status: 'ACTIVE' },
@@ -192,6 +195,54 @@ describe.skipIf(!run)('server action rules', () => {
     const accepted = await acceptQuote(quote.id, who.customer.userId, 150_000, [])
     expect('error' in accepted).toBe(false)
     await prisma.job.deleteMany({ where: { leadId: lead.id } })
+  })
+
+  it('a job posted without an account is on the board, and your own is not', async () => {
+    const lead = (name: string, customerId: string | null) =>
+      prisma.lead.create({ data: { reference: `${tag}-${name}`, customerId, name: 'G', email: `${tag}-guest@example.test`, title: 'Door', message: 'New door', postcode: '2000', status: 'OPEN_FOR_QUOTES' } })
+    await lead('GUEST', null)
+    await lead('OWN', who.owner.userId)
+    await lead('OTHER', who.customer.userId)
+    const seen = await prisma.lead.findMany({ where: { ...openLeadsFor(who.owner.userId), reference: { in: ['GUEST', 'OWN', 'OTHER'].map((n) => `${tag}-${n}`) } } })
+    expect(seen.map((l) => l.reference).sort()).toEqual([`${tag}-GUEST`, `${tag}-OTHER`])
+  })
+
+  it('only an approved business can quote, or be hired on a quote it sent before', async () => {
+    const setStatus = (status: 'PENDING' | 'APPROVED' | 'SUSPENDED') => prisma.businessProfile.update({ where: { id: businessId }, data: { status } })
+    const lead = await prisma.lead.create({ data: { reference: `${tag}-P`, customerId: who.customer.userId, name: 'C', email: `${tag}-customer@example.test`, title: 'Door', message: 'New door', postcode: '2000', status: 'OPEN_FOR_QUOTES' } })
+    const values = { leadId: lead.id, amount: '900', message: 'Supply and fit a new door.' }
+    current = who.owner
+    try {
+      await setStatus('PENDING')
+      expect((await submitQuoteAction({}, form(values))).error).toMatch(/still checking your business/)
+      await setStatus('SUSPENDED')
+      expect((await submitQuoteAction({}, form(values))).error).toMatch(/Your profile is paused/)
+      expect(await prisma.quote.count({ where: { leadId: lead.id } })).toBe(0)
+
+      await setStatus('APPROVED')
+      expect((await submitQuoteAction({}, form(values))).error).toBeUndefined()
+      const quote = await prisma.quote.findFirstOrThrow({ where: { leadId: lead.id } })
+      await setStatus('SUSPENDED')
+      expect(await acceptQuote(quote.id, who.customer.userId, quote.amountCents, [])).toEqual({ error: QUOTER_UNAVAILABLE })
+      expect(await prisma.job.count({ where: { leadId: lead.id } })).toBe(0)
+    } finally {
+      await setStatus('APPROVED')
+    }
+  })
+
+  it('deciding a problem closes the job’s visits with it', async () => {
+    const start = Date.now() + 30 * 86_400_000
+    for (const [i, outcome] of (['CANCELLED', 'COMPLETED'] as const).entries()) {
+      const j = await job(`D-${outcome}`, JobStatus.DISPUTED)
+      const dispute = await prisma.dispute.create({ data: { jobId: j.id, raisedById: who.customer.userId, reason: 'Not right' } })
+      await prisma.appointment.create({ data: { reference: `${tag}-D${i}`, timezone: 'Australia/Perth', businessId, jobId: j.id, title: 'Visit', kind: 'INSTALL', startsAt: new Date(start + i * 7_200_000), endsAt: new Date(start + i * 7_200_000 + 3_600_000) } })
+      current = who.admin
+      await decideDisputeAction({}, form({ disputeId: dispute.id, decision: 'RESOLVED', jobOutcome: outcome, resolution: 'Looked at the photos and spoke to both sides.' })).catch((error: Error) => {
+        if (!error.message.startsWith('REDIRECT')) throw error
+      })
+      expect((await prisma.job.findUniqueOrThrow({ where: { id: j.id } })).status).toBe(outcome)
+      expect((await prisma.appointment.findFirstOrThrow({ where: { jobId: j.id } })).status).toBe('CANCELLED')
+    }
   })
 
   it('changing a checked licence takes the badge off and queues a new check', async () => {

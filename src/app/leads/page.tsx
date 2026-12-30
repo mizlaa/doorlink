@@ -5,6 +5,7 @@ import { getSession } from '@/lib/auth'
 import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { travelFeeFor } from '@/lib/business/coverage'
 import { ensureBusinessProfile } from '@/lib/business/profile'
+import { quotingProblem } from '@/lib/business/quoting'
 import { businessKeyFor } from '@/lib/pricing/business'
 import { can } from '@/lib/rbac'
 import { prisma } from '@/lib/prisma'
@@ -12,10 +13,10 @@ import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { tradeSubscriptionAccess } from '@/lib/trade-subscription'
 import { TradeSubscriptionPaywall } from '@/components/subscription/TradeSubscriptionPaywall'
 import { currentCommissionBps } from '@/lib/commission-settings'
-import { matchLead, QUOTABLE_LEAD_STATUSES } from '@/lib/marketplace'
+import { matchLead, openLeadsFor } from '@/lib/marketplace'
 import { formatBudgetRange, formatMoney } from '@/lib/money'
 import { NotConnected } from '@/components/ui/NotConnected'
-import { Empty, PageHeader, SecondaryLink, SectionTitle } from '@/components/business/ui'
+import { Empty, Notice, PageHeader, SecondaryLink, SectionTitle } from '@/components/business/ui'
 import { NotForYou } from '@/components/business/NotForYou'
 import { Badge } from '@/components/ui/Badge'
 import {
@@ -54,12 +55,7 @@ export default async function JobBoardPage() {
   try {
     ;[openLeads, myQuotes, commissionRateBps, profile, business] = await Promise.all([
       prisma.lead.findMany({
-        where: {
-          status: { in: QUOTABLE_LEAD_STATUSES },
-          // A technician never sees their own request on the board they
-          // quote from.
-          NOT: { customerId: session.userId },
-        },
+        where: openLeadsFor(session.userId),
         orderBy: [{ urgency: 'asc' }, { createdAt: 'desc' }],
         include: {
           serviceCategory: { select: { id: true, name: true } },
@@ -129,6 +125,7 @@ export default async function JobBoardPage() {
     }))
     .sort((a, b) => b.match.score - a.match.score)
 
+  const problem = quotingProblem(business.status)
   const matchingCount = matchedLeads.filter((entry) => entry.match.score > 0).length
 
   return (
@@ -153,6 +150,15 @@ export default async function JobBoardPage() {
           </p>
         )}
       </div>
+
+      {problem && (
+        <Notice tone="warn">
+          <span className="font-semibold">{problem.title}.</span> {problem.body}{' '}
+          <Link href={business.status === 'SUSPENDED' ? '/support' : '/pricing/profile'} className="font-medium text-signal hover:text-signal-hover">
+            {business.status === 'SUSPENDED' ? 'Contact us' : 'Open your profile'}
+          </Link>
+        </Notice>
+      )}
 
       <section className="flex flex-col gap-4">
         <SectionTitle>Open jobs ({openLeads.length})</SectionTitle>
@@ -227,6 +233,9 @@ export default async function JobBoardPage() {
                   {/* Contact details are deliberately absent until the
                       customer accepts a quote, the board shows the work,
                       not the person. */}
+                  {problem ? (
+                    mine && <p className="mt-4 border-t border-line pt-4 text-sm font-medium text-graphite">Your quote: {formatMoney(mine.amountCents)}</p>
+                  ) : (
                   <details className="mt-4 border-t border-line pt-4" open={Boolean(mine)}>
                     <summary className="-my-2 cursor-pointer py-3 text-sm font-medium text-signal hover:text-signal-hover">
                       {mine ? `Your quote: ${formatMoney(mine.amountCents)} · edit` : 'Send a quote'}
@@ -236,13 +245,16 @@ export default async function JobBoardPage() {
                         leadId={lead.id}
                         commissionRateBps={commissionRateBps}
                         existing={mine ? { amountCents: mine.amountCents, message: mine.message } : null}
+                        gstRegistered={business.gstRegistered}
                       />
                     </div>
                   </details>
+                  )}
 
                   {/* Only once you have quoted. Otherwise the board is a
                       way to message every customer on the platform. */}
-                  {mine && (
+                  {/* A job posted without an account has nobody to message yet. */}
+                  {mine && lead.customerId && (
                     <div className="mt-4">
                       <OpenConversationButton leadId={lead.id} label="Ask the customer a question" />
                     </div>

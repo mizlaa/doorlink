@@ -40,7 +40,9 @@ export default async function MeasureRequestPage({ params, searchParams }: { par
     },
   })
   if (!request) notFound()
-  const sent = (await searchParams).sent === '1'
+  const unsent = request.status === 'OPEN' && request.recipients.length === 0
+  // Straight after sending. Only true if a company actually got it.
+  const sent = (await searchParams).sent === '1' && request.status === 'OPEN' && !unsent
   const tz = request.job?.business?.timezone ?? 'Australia/Sydney'
   const visit = request.job?.appointments[0]
   const declined = request.recipients.filter((r) => r.status === 'DECLINED').length
@@ -55,8 +57,8 @@ export default async function MeasureRequestPage({ params, searchParams }: { par
           : request.job && request.job.status !== 'ACCEPTED'
             ? { title: `${businessName ?? 'Your installer'} is on it`, body: `Your job is ${jobStatus(request.job.status, 'customer').label.toLowerCase()}. Open it for visits, updates and invoices.` }
             : { title: `${businessName ?? 'An installer'} took your request`, body: 'They’ll contact you to book a time to measure.' }
-        : request.recipients.length === 0
-          ? { title: 'No local companies yet', body: 'No company on Doorlink covers your postcode yet, so this request wasn’t sent to anyone. You can cancel it and try again later.' }
+        : unsent
+          ? { title: 'No local companies yet', body: 'No company on Doorlink covers your postcode yet, so this request wasn’t sent to anyone. You can post it as a job instead, or cancel it and try again later.' }
           : { title: 'Sent', body: `Sent to ${request.recipients.length} local compan${request.recipients.length === 1 ? 'y' : 'ies'}. The first to accept will contact you to book a time.${declined ? ` ${declined} couldn’t take it.` : ''}` }
 
   return (
@@ -96,6 +98,13 @@ export default async function MeasureRequestPage({ params, searchParams }: { par
         {request.job ? (
           <Link href={`/jobs/${request.job.id}`} className="flex h-12 items-center justify-center rounded bg-signal text-sm font-semibold text-paper hover:bg-signal-hover">
             Open job {request.job.reference}
+          </Link>
+        ) : unsent ? (
+          <Link
+            href={`/request-technician?spec=${encodeURIComponent(JSON.stringify(parseDesign(request.spec)))}&postcode=${request.postcode}&suburb=${encodeURIComponent(request.suburb)}`}
+            className="flex h-12 items-center justify-center rounded bg-signal text-sm font-semibold text-paper hover:bg-signal-hover"
+          >
+            Post it as a job
           </Link>
         ) : (
           <Link href="/portal" className="flex h-12 items-center justify-center rounded bg-signal text-sm font-semibold text-paper hover:bg-signal-hover">

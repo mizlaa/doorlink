@@ -6,6 +6,7 @@ import { booking } from './documents/booking'
 import { marketplace } from './documents/marketplace'
 import { privacy } from './documents/privacy'
 import { providers } from './documents/providers'
+import { providersV01 } from './documents/providers-0.1'
 import { refunds } from './documents/refunds'
 import { safety } from './documents/safety'
 import { terms } from './documents/terms'
@@ -28,7 +29,7 @@ const CURRENT: Record<LegalDocumentId, LegalDocument> = {
  * Text that has been replaced, by "id@version", so anyone can read what
  * they agreed to. Copy the old document here before editing it.
  */
-export const SUPERSEDED: Record<string, LegalDocument> = {}
+export const SUPERSEDED: Record<string, LegalDocument> = { 'providers@0.1': providersV01 }
 
 export interface LegalView {
   meta: LegalMeta

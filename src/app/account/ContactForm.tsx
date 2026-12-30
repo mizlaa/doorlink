@@ -19,7 +19,7 @@ export function ContactForm({ name, phone }: { name: string; phone: string | nul
       <Field
         label="Phone"
         htmlFor="phone"
-        hint="Only shared with a company once you accept its quote, or with someone asking about one of your listings."
+        hint="Shared with a company when you hire it or it accepts your measure request."
       >
         <Input
           id="phone"

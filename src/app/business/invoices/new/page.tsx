@@ -50,6 +50,8 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
         businessId: business.businessId,
         status: { in: BILLABLE_STATUSES },
         businessCustomerId: { not: null },
+        // Still waiting for a price the customer has accepted.
+        NOT: { agreedPriceCents: null, status: { in: ['ACCEPTED', 'SCHEDULED', 'IN_PROGRESS'] } },
         // Jobs that haven't been invoiced yet come first; one with an issued invoice drops off.
         invoices: { none: { status: 'ISSUED' } },
         ...(params.job ? { id: { not: params.job } } : {}),
@@ -69,7 +71,7 @@ export default async function NewInvoicePage({ searchParams }: { searchParams: P
     ? null
     : !requested
       ? 'That job isn’t one of yours, so it can’t be invoiced here.'
-      : (invoiceProblem(requested.status) ??
+      : (invoiceProblem(requested) ??
         (requested.businessCustomerId ? null : 'This job has no customer on it. Pick the customer below instead.'))
   const usable = requested && !problem ? requested : null
   const jobs = usable ? [usable, ...others] : others

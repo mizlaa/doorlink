@@ -64,6 +64,11 @@ export default async function BusinessOverviewPage() {
           href: '/business/jobs?show=new',
           label: `Confirm ${o.newBookings} booking${o.newBookings === 1 ? '' : 's'}`,
         }
+      : o.jobsToPrice.length
+        ? {
+            href: o.jobsToPrice.length === 1 ? `/jobs/${o.jobsToPrice[0].id}` : '/business/jobs?show=price',
+            label: `Set ${o.jobsToPrice.length} price${o.jobsToPrice.length === 1 ? '' : 's'}`,
+          }
       : o.unscheduledJobs.length
         ? { href: `/business/calendar/new?job=${o.unscheduledJobs[0].id}`, label: 'Book the next visit' }
         : o.overdueCount

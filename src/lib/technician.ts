@@ -44,6 +44,20 @@ export function badgeIsCurrent(profile: { insuranceExpiresAt: Date | null }, now
   return profile.insuranceExpiresAt.toISOString().slice(0, 10) >= localDateString(now, 'Australia/Sydney')
 }
 
+/**
+ * The badge a customer sees. Publicly there are only two states: Doorlink
+ * has checked this business and its insurance is still running, or not.
+ * "Documents submitted" and "In review" read as almost-verified, which is
+ * exactly the impression they must not give.
+ */
+export function publicBadge(
+  profile: { verificationStatus: VerificationStatus; insuranceExpiresAt: Date | null },
+  now = new Date()
+): { verified: boolean; label: string; tone: 'good' | 'neutral' } {
+  const verified = profile.verificationStatus === VerificationStatus.VERIFIED && badgeIsCurrent(profile, now)
+  return verified ? { verified, label: 'Verified by Doorlink', tone: 'good' } : { verified, label: 'Not verified', tone: 'neutral' }
+}
+
 /** What an admin checked before giving the badge. */
 const CHECKED_FIELDS = ['businessName', 'abn', 'licenceNumber', 'insurerName', 'insurancePolicyNumber', 'insuranceExpiresAt'] as const
 

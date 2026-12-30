@@ -91,6 +91,8 @@ jobs:
       - run: npm run test:db
       - name: The copy and checking scripts work
         run: scripts/ops/test-copy.sh
+      - name: Older and stuck databases can be brought up to date
+        run: scripts/ops/test-upgrade.sh
 
   dependencies:
     runs-on: ubuntu-24.04

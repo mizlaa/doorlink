@@ -21,7 +21,7 @@ export function BookingForm({
   reference: string
   businessName: string
   options: Array<{ id: string; label: string; total: string }>
-  defaults: { name: string; phone: string }
+  defaults: { name: string; phone: string; suburb: string; state: string; postcode: string }
 }) {
   const [state, formAction, isPending] = useActionState(bookQuoteAction, initialState)
   const [optionId, setOptionId] = useState(options[0]?.id ?? '')
@@ -77,10 +77,10 @@ export function BookingForm({
       </Field>
       <div className="grid grid-cols-[1fr_6.5rem_5.5rem] gap-2">
         <Field label="Suburb" htmlFor="suburb">
-          <Input id="suburb" name="suburb" required autoComplete="address-level2" />
+          <Input id="suburb" name="suburb" required autoComplete="address-level2" defaultValue={defaults.suburb} />
         </Field>
         <Field label="State" htmlFor="state">
-          <Select id="state" name="state" required defaultValue="">
+          <Select id="state" name="state" required defaultValue={defaults.state}>
             <option value="" disabled>
               –
             </option>
@@ -99,6 +99,7 @@ export function BookingForm({
             inputMode="numeric"
             maxLength={4}
             autoComplete="postal-code"
+            defaultValue={defaults.postcode}
           />
         </Field>
       </div>

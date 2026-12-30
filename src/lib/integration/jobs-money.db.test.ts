@@ -35,11 +35,12 @@ import type { Session } from '@/lib/auth'
 import { bookAction } from '@/app/business/calendar/actions'
 import { startInvoiceAction } from '@/app/business/invoices/actions'
 import { createClientAction } from '@/app/inspections/actions'
-import { confirmBookingAction } from '@/app/jobs/[id]/flow-actions'
+import { acceptAndPayAction, confirmBookingAction, setPriceAction } from '@/app/jobs/[id]/flow-actions'
 import { transitionJobAction } from '@/app/jobs/actions'
 import { saveRuleAction } from '@/app/pricing/actions'
 import { answerGstAction } from '@/app/pricing/gst-actions'
 import { bookQuoteAction } from '@/app/quotes/[reference]/actions'
+import { acceptMeasureRequest, ChooseCompaniesError, createMeasureRequest, measureCompanies, readMeasureForm } from '@/lib/requests/measure'
 import { ACCEPTANCE_FIELD, VERSIONS_FIELD, documentsFor, versionStamp } from '@/lib/legal/acceptance'
 import { ensureBusinessProfile } from '@/lib/business/profile'
 import { businessContexts, type BusinessContext } from '@/lib/business/access'
@@ -142,6 +143,7 @@ describe.skipIf(!run)('jobs, prices and invoices', () => {
     await prisma.quoteComparison.deleteMany({ where: { customerId: { in: ids } } })
     await prisma.automatedQuote.deleteMany({ where: { customerId: { in: ids } } })
     await prisma.auditLog.deleteMany({ where: { actorId: { in: ids } } })
+    await prisma.serviceRequest.deleteMany({ where: { customerId: { in: ids } } })
     await prisma.invoice.deleteMany({ where: { businessId: context.businessId } })
     await prisma.job.deleteMany({ where: { workerId: { in: ids } } })
     await prisma.pricingRule.deleteMany({ where: { ownerId: { in: ids } } })
@@ -183,7 +185,8 @@ describe.skipIf(!run)('jobs, prices and invoices', () => {
 
       const booked = await bookQuote(quote)
       expect(booked).toMatchObject({ agreedPriceCents: 305_000, agreedExGstCents: 305_000 })
-      expect(booked.description).not.toMatch(/GST/)
+      // The price lives on the job alone, so a later change never leaves two.
+      expect(booked.description).not.toMatch(/GST|\$/)
 
       current = who.owner
       expect(await confirmBookingAction({}, form({ jobId: booked.id }))).toMatchObject({ ok: true })
@@ -229,6 +232,32 @@ describe.skipIf(!run)('jobs, prices and invoices', () => {
       expect(invoice!.totalCents).toBe(342_050)
       expect(invoice!.lines).toHaveLength(1)
       expect(invoice!.lines[0].description).toMatch(/garage door/)
+    })
+  })
+
+  describe('asking for a free measure', () => {
+    const asked = (businesses: string[], postcode = POSTCODE) => {
+      const data = form({ contactName: 'Cass Tomer', contactPhone: '0412 345 678', contactEmail: `${tag}-c@example.test`, addressLine: '1 Test St', suburb: 'Settlement', state: 'WA', postcode, notes: '', idempotencyKey: submissionKey(), spec: JSON.stringify(spec) })
+      for (const key of businesses) data.append('business', key)
+      const read = readMeasureForm(data)
+      if (!read.ok) throw new Error(read.error)
+      return createMeasureRequest(who.customer.userId, read.data)
+    }
+
+    it('shows who covers the postcode, and never sends to anyone not chosen', async () => {
+      const companies = await measureCompanies(spec, POSTCODE)
+      expect(companies.map((c) => c.key)).toEqual([context.businessKey])
+      await expect(asked([])).rejects.toThrow(ChooseCompaniesError)
+      await expect(asked(['u_someone-else'])).rejects.toThrow(ChooseCompaniesError)
+      expect(await prisma.serviceRequest.count({ where: { customerId: who.customer.userId } })).toBe(0)
+      expect(await asked([context.businessKey])).toMatchObject({ recipients: 1, created: true })
+    })
+
+    it('a paused business can’t take the request', async () => {
+      const request = await prisma.serviceRequest.findFirstOrThrow({ where: { customerId: who.customer.userId } })
+      const paused = { ...context, profile: { ...context.profile, status: 'SUSPENDED' as const } }
+      await expect(acceptMeasureRequest(paused, request.id, who.owner.userId)).rejects.toThrow(/isn’t approved/)
+      expect((await prisma.serviceRequest.findUniqueOrThrow({ where: { id: request.id } })).status).toBe('OPEN')
     })
   })
 
@@ -341,6 +370,62 @@ describe.skipIf(!run)('jobs, prices and invoices', () => {
       await at(j.id, `${year}-04-01T09:00`)
       expect(await transitionJobAction({}, form({ jobId: j.id, toStatus: 'CANCELLED', note: 'Customer moved house' }))).toEqual({ ok: true })
       expect((await visits(j.id)).map((v) => v.status)).toEqual(['CANCELLED'])
+    })
+
+    const visit = (jobId: string, n: string, startsAt: Date, extra: Partial<Prisma.AppointmentUncheckedCreateInput> = {}) =>
+      prisma.appointment.create({
+        data: { reference: `${tag}-${n}`, businessId: context.businessId, jobId, kind: 'INSTALL', title: n, startsAt, endsAt: new Date(startsAt.getTime() + 3_600_000), timezone: 'Australia/Perth', ...extra },
+      })
+
+    it('finishing the job closes the visit that happened and cancels the one that won’t', async () => {
+      const j = await job('V7', JobStatus.IN_PROGRESS, { agreedPriceCents: 100_000 })
+      await visit(j.id, 'V7a', new Date(Date.now() - 7_200_000), { status: 'IN_PROGRESS' })
+      await visit(j.id, 'V7b', new Date(Date.now() + 5 * 86_400_000))
+      expect(await transitionJobAction({}, form({ jobId: j.id, toStatus: 'BUSINESS_COMPLETED' }))).toEqual({ ok: true })
+      const [done, later] = await visits(j.id)
+      expect(done).toMatchObject({ status: 'COMPLETED' })
+      expect(done.completedAt).not.toBeNull()
+      expect(later).toMatchObject({ status: 'CANCELLED' })
+    })
+
+    it('after a measure: sets an itemised price, waits for the customer, then invoices those lines', async () => {
+      const customerId = (await prisma.businessCustomer.create({ data: { businessId: context.businessId, name: `Measured ${tag}` } })).id
+      const j = await job('M1', JobStatus.SCHEDULED, { businessCustomerId: customerId })
+      await visit(j.id, 'M1a', new Date(Date.now() - 10_800_000), { kind: 'MEASURE' })
+      const invoice = () => startInvoiceAction({}, form({ source: `job:${j.id}`, submissionKey: submissionKey() }))
+      expect(await invoice()).toMatchObject({ error: expect.stringMatching(/no agreed price yet/) })
+
+      const priced = (over: Record<string, string> = {}) => {
+        const data = form({ jobId: j.id, ...over })
+        for (const [description, quantity, price] of [['Garage door, supplied', '1', '2400'], ['Fitting', '2', '300.50']])
+          for (const [key, value] of Object.entries({ kind: 'OTHER', description, quantity, price, gst: 'taxable', stock: '' })) data.append(`line.${key}`, value)
+        return data
+      }
+      current = who.customer
+      expect((await setPriceAction({}, priced())).error).toBeTruthy()
+      current = who.owner
+      expect((await setPriceAction({}, form({ jobId: j.id }))).error).toBeTruthy()
+      expect(await setPriceAction({}, priced({ note: 'Ready in two weeks.' }))).toEqual({ ok: true })
+      expect((await setPriceAction({}, priced())).error).toMatch(/already has a price/)
+      expect(await prisma.job.findUniqueOrThrow({ where: { id: j.id } })).toMatchObject({ status: 'AWAITING_PAYMENT', agreedPriceCents: 300_100, agreedExGstCents: 300_100, businessNote: 'Ready in two weeks.' })
+      expect((await visits(j.id))[0].status).toBe('COMPLETED')
+      expect(await invoice()).toMatchObject({ error: expect.stringMatching(/hasn’t accepted/) })
+
+      current = who.customer
+      expect(await acceptAndPayAction({}, form({ jobId: j.id, [ACCEPTANCE_FIELD]: 'on', [VERSIONS_FIELD]: versionStamp(documentsFor('payment')) }))).toMatchObject({ ok: true })
+      expect((await prisma.job.findUniqueOrThrow({ where: { id: j.id } })).status).toBe('ACCEPTED')
+
+      current = who.owner
+      const id = /invoices\/([^/]+)/.exec(await goesTo(invoice()))![1]
+      await issueInvoice(context, who.owner.userId, id)
+      const issued = await loadInvoice(context.businessId, id)
+      expect(issued!.totalCents).toBe(300_100)
+      expect(issued!.lines.map((l) => l.unitPriceCents)).toEqual([240_000, 30_050])
+    })
+
+    it('work without a price can’t be marked finished', async () => {
+      const j = await job('M2', JobStatus.IN_PROGRESS)
+      expect((await transitionJobAction({}, form({ jobId: j.id, toStatus: 'BUSINESS_COMPLETED' }))).error).toMatch(/Set your price first/)
     })
   })
 })

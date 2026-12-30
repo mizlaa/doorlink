@@ -1,8 +1,13 @@
 {
-  "version": "2026.12.1",
+  "version": "2026.12.2",
   "checkedOn": "2026-12-30",
   "reviewEveryDays": 90,
   "changes": [
+    {
+      "version": "2026.12.2",
+      "date": "2026-12-30",
+      "summary": "Fixed two garage door records that disagreed. The ABCB's NCC 2022 Housing Provisions, clause 2.2.4(q), and Volume One, clause B1D4, name wind regions C and D; region B is Western Australia's variation and B2 came in with NCC 2025. Removed national-ncc-housing-garage-doors-wind, which had listed region B for the whole country, and merged national-as-nzs-4505 into national-as-nzs-4505-garage-doors. Every rule now has a plain summary and is marked as being for homes or for businesses. Read from search extracts; the pages could not be opened."
+    },
     {
       "version": "2026.12.1",
       "date": "2026-12-30",
@@ -13,6 +18,8 @@
     {
       "id": "national-60335-2-95-garage-door-drives",
       "title": "Residential garage door openers: product safety standard",
+      "summary": "The safety standard for motors on home garage doors. It covers the danger of a moving door, not faults in the door itself.",
+      "audience": "business",
       "instrument": "AS/NZS 60335.2.95:2024 (2020 edition also current until 29 November 2027)",
       "jurisdiction": "National",
       "products": [
@@ -34,6 +41,8 @@
     {
       "id": "national-60335-2-103-gate-door-window-drives",
       "title": "Gate, door and window motors: product safety standard",
+      "summary": "The safety standard for motors on gates, rolling doors and windows. Home garage door motors have their own standard.",
+      "audience": "business",
       "instrument": "AS/NZS 60335.2.103:2024 (2016 edition also current until 29 November 2027)",
       "jurisdiction": "National",
       "products": [
@@ -58,6 +67,8 @@
     {
       "id": "national-60335-2-97-shutter-drives",
       "title": "Shutter, awning and blind motors: product safety standard",
+      "summary": "The safety standard for motors on shutters, awnings and blinds. It doesn’t cover shutters you work by hand.",
+      "audience": "business",
       "instrument": "AS/NZS 60335.2.97:2024 (2017 edition also current until 29 November 2027)",
       "jurisdiction": "National",
       "products": [
@@ -80,6 +91,8 @@
     {
       "id": "national-60335-1-general-appliance-safety",
       "title": "General electrical safety standard read with every motor standard",
+      "summary": "The general safety standard for home electrical products. It is read together with the one for each kind of motor.",
+      "audience": "business",
       "instrument": "AS/NZS 60335.1:2022 (with a 2026 amendment listed); AS/NZS 60335.1:2020 as amended",
       "jurisdiction": "National",
       "products": [
@@ -100,6 +113,8 @@
     {
       "id": "national-eess-in-scope-equipment",
       "title": "Household electrical equipment must meet EESS supply rules",
+      "summary": "Most states sort home electrical products into three risk levels before they can be sold. NSW and SA are reported to do it differently.",
+      "audience": "business",
       "instrument": "Electrical Equipment Safety System (EESS); In-scope electrical equipment and risk levels for the EESS, version 5.0",
       "jurisdiction": "National",
       "products": [
@@ -120,6 +135,8 @@
     {
       "id": "national-eess-responsible-supplier",
       "title": "Motor importer or manufacturer must register and apply the RCM",
+      "summary": "In most states, whoever makes or imports a motor must register, hold proof it is safe and put the RCM tick mark on it.",
+      "audience": "business",
       "instrument": "EESS responsible supplier requirements",
       "jurisdiction": "National",
       "products": [
@@ -140,6 +157,8 @@
     {
       "id": "national-eess-installers-and-sellers-check",
       "title": "Installers and online sellers should check motors are registered and RCM marked",
+      "summary": "If you sell or supply motors, check the supplier is registered and the motor has the RCM tick mark.",
+      "audience": "business",
       "instrument": "EESS subsequent supplier guidance",
       "jurisdiction": "National",
       "products": [
@@ -160,6 +179,8 @@
     {
       "id": "nsw-electrical-articles-approval",
       "title": "NSW runs its own electrical article approval scheme",
+      "summary": "NSW has its own approval scheme for electrical products. Some must be approved and marked before they are sold.",
+      "audience": "business",
       "instrument": "Gas and Electricity (Consumer Safety) Act 2017 (NSW) and Gas and Electricity (Consumer Safety) Regulation 2018 (NSW)",
       "jurisdiction": "NSW",
       "products": [
@@ -180,6 +201,8 @@
     {
       "id": "national-button-battery-product-safety-standard",
       "title": "Remote controls with button or coin batteries: secure battery compartment",
+      "summary": "If your remote uses a button battery, young children must not be able to open the battery cover.",
+      "audience": "home",
       "instrument": "Consumer Goods (Products Containing Button/Coin Batteries) Safety Standard 2020",
       "jurisdiction": "National",
       "products": [
@@ -206,6 +229,8 @@
     {
       "id": "national-button-battery-information-standard",
       "title": "Remote controls with button or coin batteries: warning information",
+      "summary": "Remotes that use button batteries must come with safety warnings.",
+      "audience": "home",
       "instrument": "Consumer Goods (Products Containing Button/Coin Batteries) Information Standard 2020",
       "jurisdiction": "National",
       "products": [
@@ -232,6 +257,8 @@
     {
       "id": "national-loose-button-battery-standards",
       "title": "Selling spare button or coin batteries for remotes",
+      "summary": "Spare button batteries need child-resistant packs and safety warnings.",
+      "audience": "business",
       "instrument": "Consumer Goods (Button/Coin Batteries) Safety Standard 2020 and Consumer Goods (Button/Coin Batteries) Information Standard 2020",
       "jurisdiction": "National",
       "products": [
@@ -252,6 +279,8 @@
     {
       "id": "national-button-battery-enforcement",
       "title": "Button battery breaches bring large penalties",
+      "summary": "Selling products that break the button battery rules has led to very large fines.",
+      "audience": "business",
       "instrument": "Australian Consumer Law; ACCC enforcement against City Beach (Fewstone Pty Ltd)",
       "jurisdiction": "National",
       "products": [
@@ -272,6 +301,8 @@
     {
       "id": "national-recall-garage-remotes",
       "title": "Recall: Battery World and Remote King garage remotes",
+      "summary": "Battery World and Remote King garage remotes were recalled. Take yours to a Battery World store for a refund or a new one.",
+      "audience": "home",
       "instrument": "ACCC Product Safety recall notice",
       "jurisdiction": "National",
       "products": [
@@ -295,6 +326,8 @@
     {
       "id": "national-recall-gtr156-gate-motor",
       "title": "Recall: GTR156 sliding gate opener motor",
+      "summary": "The GTR156 sliding gate motor was recalled because it could give a serious electric shock. Stop using it and unplug it.",
+      "audience": "home",
       "instrument": "ACCC Product Safety recall notice (Richmond Wheel & Castor Co)",
       "jurisdiction": "National",
       "products": [
@@ -316,6 +349,8 @@
     {
       "id": "national-recall-bft-deimos",
       "title": "Recall: BFT Deimos sliding gate openers",
+      "summary": "Some BFT Deimos sliding gate motors were recalled because metal parts could become live. Don’t touch the gate until the power is off.",
+      "audience": "home",
       "instrument": "ACCC Product Safety recall notice (BFT Automation Australia)",
       "jurisdiction": "National",
       "products": [
@@ -337,6 +372,8 @@
     {
       "id": "national-mandatory-injury-reporting",
       "title": "Report serious injuries from goods or installation work within two days",
+      "summary": "If something you supplied or fitted may have caused a death or serious injury, you must report it within two days.",
+      "audience": "business",
       "instrument": "Australian Consumer Law mandatory reporting (Competition and Consumer Act 2010, Schedule 2)",
       "jurisdiction": "National",
       "products": [
@@ -357,6 +394,8 @@
     {
       "id": "national-corded-window-coverings-supply",
       "title": "Corded internal blinds and curtains: supply and labelling",
+      "summary": "Indoor blinds and curtains with cords must come with warning labels and fitting instructions. Check with the ACCC if an indoor shutter has a cord.",
+      "audience": "business",
       "instrument": "Trade Practices (Consumer Product Safety Standard - Corded Internal Window Coverings) Regulations 2010",
       "jurisdiction": "National",
       "products": [
@@ -377,6 +416,8 @@
     {
       "id": "national-corded-window-coverings-installation",
       "title": "Corded internal blinds and curtains: installation",
+      "summary": "Cords on indoor blinds and curtains must be fixed out of a child’s reach. Shutters aren’t clearly covered, so ask if yours has a cord.",
+      "audience": "home",
       "instrument": "Competition and Consumer (Corded Internal Window Coverings) Safety Standard 2014",
       "jurisdiction": "National",
       "products": [
@@ -397,6 +438,8 @@
     {
       "id": "national-lipd-class-licence-remotes",
       "title": "Radio remotes operate under the ACMA class licence",
+      "summary": "You don’t need a licence to use a garage or gate remote, as long as the remote meets the radio rules.",
+      "audience": "home",
       "instrument": "Radiocommunications (Low Interference Potential Devices) Class Licence 2025",
       "jurisdiction": "National",
       "products": [
@@ -423,6 +466,8 @@
     {
       "id": "national-acma-supplier-rcm",
       "title": "Suppliers of remotes and motor electronics must test, register, record and label",
+      "summary": "If you make or import remotes or motor electronics, you must test them, keep records, register and add the RCM tick mark.",
+      "audience": "business",
       "instrument": "Radiocommunications Equipment (General) Rules 2021 and Radiocommunications Labelling (Electromagnetic Compatibility) Notice 2017",
       "jurisdiction": "National",
       "products": [
@@ -443,6 +488,8 @@
     {
       "id": "national-as-nzs-4505-garage-doors",
       "title": "Garage doors and other large access doors standard",
+      "summary": "The strength and wind standard for garage doors in openings up to 3 metres high. It isn’t for gates, fences or motors.",
+      "audience": "business",
       "instrument": "AS/NZS 4505:2012 incorporating Amendment 1:2015 (reconfirmed 2017)",
       "jurisdiction": "National",
       "products": [
@@ -450,41 +497,22 @@
         "roller-shutter"
       ],
       "topic": "wind-structural",
-      "requirement": "Covers design, construction and installation of garage doors and other large access doors in external walls for openings up to three metres high. It sets door classifications, ultimate wind pressure ratings and wind-borne debris impact ratings, and deals with loads passed to the supporting structure. It is not a gate, fence or motor standard.",
+      "requirement": "Covers design, construction and installation of garage doors and other large access doors in external walls for openings up to 3 m high. It sets door classifications, ultimate wind pressure ratings and wind-borne debris impact ratings, and deals with the loads the door passes to the building. NCC 2025 references the 2012 edition with Amendment 1. It is not a gate, fence, window shutter or motor standard.",
       "source": {
         "name": "Intertek Inform",
         "url": "https://www.intertekinform.com/en-au/standards/as-nzs-4505-2012-116201_saig_as_as_251817/"
       },
       "status": "Listed as current; reconfirmed 2017. No newer edition was found. One trade source says it is under revision, which was not confirmed.",
-      "professional": "Door manufacturer supplies the wind rating; an engineer is needed for designs outside the standard.",
+      "professional": "Door manufacturer or an engineer supplies the wind rating; doors over 3 m high fall outside the standard and need an engineer.",
       "paidStandard": true,
-      "checkedOn": "2026-12-30",
-      "checkedBy": "search-extract"
-    },
-    {
-      "id": "national-ncc-housing-garage-doors-wind",
-      "title": "Building code calls up AS/NZS 4505 in higher wind regions",
-      "instrument": "NCC Housing Provisions clause 2.2.4 (NCC 2022 and NCC 2025)",
-      "jurisdiction": "National",
-      "products": [
-        "garage-door",
-        "roller-shutter"
-      ],
-      "topic": "wind-structural",
-      "requirement": "NCC 2022 lists AS/NZS 4505 for garage and other large access doors in openings up to 3 m high in external walls in wind regions B, C or D. The NCC 2025 text refers to regions B2, C or D. Other buildings and wind regions still have general structural requirements. Which edition applies depends on the state or territory.",
-      "source": {
-        "name": "ABCB National Construction Code",
-        "url": "https://www.abcb.gov.au/editions/ncc-2025/adopted/housing-provisions/2-structure/part-22-structural-provisions"
-      },
-      "status": "NCC 2025: VIC from 1 May 2026; WA and ACT from 1 May 2026 with a 12-month transition listed by the ABCB (one trade source says 6 months for the ACT); NSW, QLD and SA building volumes from 1 May 2027. Tasmania used it from 1 May 2026, returned to NCC 2022 from 5 June 2026, and moves to NCC 2025 on 1 May 2027. NT has set no date.",
-      "professional": "Building certifier or surveyor; structural engineer where the deemed-to-satisfy path does not fit.",
-      "paidStandard": false,
       "checkedOn": "2026-12-30",
       "checkedBy": "search-extract"
     },
     {
       "id": "qld-garage-doors-over-3m",
       "title": "Queensland: garage doors over 3 metres high need engineering",
+      "summary": "In Queensland, a garage door more than 3 metres high needs its own engineering design.",
+      "audience": "home",
       "instrument": "Building and Plumbing Newsflash 520: Requirements for garage doors in cyclone regions (Queensland, 27 May 2013)",
       "jurisdiction": "QLD",
       "products": [
@@ -506,6 +534,8 @@
     {
       "id": "national-machinery-safety-standards",
       "title": "Workplace powered doors and gates: machinery safety standards",
+      "summary": "Safety standards that can apply to powered doors and gates at a workplace. We found nothing that makes them compulsory for homes.",
+      "audience": "business",
       "instrument": "AS/NZS 4024 series, including AS/NZS 4024.1503:2026 and AS/NZS 4024.1204:2019",
       "jurisdiction": "National",
       "products": [
@@ -529,6 +559,8 @@
     {
       "id": "national-model-code-plant-presence-sensing",
       "title": "Workplace plant: guarding and presence sensing",
+      "summary": "At a workplace, sensors such as light beams can be used where a physical guard isn’t practical.",
+      "audience": "business",
       "instrument": "Safe Work Australia Model Code of Practice: Managing the risks of plant in the workplace (November 2024)",
       "jurisdiction": "National",
       "products": [
@@ -552,6 +584,8 @@
     {
       "id": "vic-sliding-industrial-gates",
       "title": "Victoria: sliding industrial gate safety, including obstruction sensing",
+      "summary": "Sliding industrial gates in Victoria need end stops. Lock off the power and secure the gate before working on it.",
+      "audience": "business",
       "instrument": "WorkSafe Victoria guidance: Sliding industrial gates",
       "jurisdiction": "VIC",
       "products": [
@@ -573,6 +607,8 @@
     {
       "id": "nsw-industrial-gate-safety",
       "title": "NSW: industrial gate installation and maintenance",
+      "summary": "In NSW, industrial gates should be fitted and checked by someone skilled, so the gate can’t fall.",
+      "audience": "business",
       "instrument": "SafeWork NSW industrial gate safety campaign guidance",
       "jurisdiction": "NSW",
       "products": [
@@ -594,6 +630,8 @@
     {
       "id": "qld-sliding-gate-fall-prevention",
       "title": "Queensland: keep powered gates safe in manual mode",
+      "summary": "A sliding gate can still fall when it’s moved by hand in a power cut. Keep its guides and end stops in good order.",
+      "audience": "home",
       "instrument": "Workplace Health and Safety Queensland incident alert 2024: Worker fatally injured by gate",
       "jurisdiction": "QLD",
       "products": [
@@ -615,6 +653,8 @@
     {
       "id": "national-ncc-edition-adoption",
       "title": "Which NCC edition applies now",
+      "summary": "Each state decides which edition of the national building code applies, and from when.",
+      "audience": "business",
       "instrument": "National Construction Code 2025 (published 1 May 2026) and NCC 2022 (Amendment 2 in NSW and SA)",
       "jurisdiction": "National",
       "products": [
@@ -635,6 +675,8 @@
     {
       "id": "nsw-ncc-adoption",
       "title": "NSW: NCC 2022 Amendment 2 until NCC 2025 starts",
+      "summary": "NSW uses the 2022 building code until the 2025 one starts on 1 May 2027.",
+      "audience": "business",
       "instrument": "NCC 2022 Amendment 2 as adopted in NSW; NCC 2025 from 1 May 2027",
       "jurisdiction": "NSW",
       "products": [
@@ -655,6 +697,8 @@
     {
       "id": "vic-ncc-adoption",
       "title": "Victoria: NCC 2025 in force",
+      "summary": "Victoria has used the 2025 building code since 1 May 2026. Some designs already well under way can use the 2022 one.",
+      "audience": "business",
       "instrument": "NCC 2025 as adopted in Victoria; Building Act 1993 (Vic) s 10(2); Minister's Guideline MG-13",
       "jurisdiction": "VIC",
       "products": [
@@ -675,6 +719,8 @@
     {
       "id": "qld-ncc-adoption",
       "title": "Queensland: NCC 2022 until 30 April 2027",
+      "summary": "Queensland uses the 2022 building code until 30 April 2027, then the 2025 one.",
+      "audience": "business",
       "instrument": "NCC 2022 as adopted in Queensland; NCC 2025 from 1 May 2027",
       "jurisdiction": "QLD",
       "products": [
@@ -695,6 +741,8 @@
     {
       "id": "wa-ncc-adoption",
       "title": "Western Australia: NCC 2025 with transition",
+      "summary": "WA started using the 2025 building code on 1 May 2026. The 2022 one can still be used for most permits until 30 April 2027.",
+      "audience": "business",
       "instrument": "NCC 2025 as adopted in WA; Building Regulations 2012 (WA)",
       "jurisdiction": "WA",
       "products": [
@@ -715,6 +763,8 @@
     {
       "id": "sa-ncc-adoption",
       "title": "South Australia: NCC 2022 Amendment 2 until 30 April 2027",
+      "summary": "South Australia uses the 2022 building code until 30 April 2027, then the 2025 one.",
+      "audience": "business",
       "instrument": "NCC 2022 Amendment 2 as the Building Code under the Planning, Development and Infrastructure Act 2016 (SA)",
       "jurisdiction": "SA",
       "products": [
@@ -735,6 +785,8 @@
     {
       "id": "tas-ncc-adoption",
       "title": "Tasmania: returned to NCC 2022",
+      "summary": "Tasmania has gone back to the 2022 building code until 1 May 2027.",
+      "audience": "business",
       "instrument": "NCC 2022 as applied in Tasmania; Building Amendment Act 2026 (Tas) (No. 6 of 2026)",
       "jurisdiction": "TAS",
       "products": [
@@ -755,6 +807,8 @@
     {
       "id": "act-ncc-adoption",
       "title": "ACT: NCC 2025 optional until 1 May 2027",
+      "summary": "In the ACT you can use the 2022 or 2025 building code until 1 May 2027, but not a mix of both.",
+      "audience": "business",
       "instrument": "NCC 2025 with ACT Appendix, under the Building Act 2004 (ACT)",
       "jurisdiction": "ACT",
       "products": [
@@ -775,6 +829,8 @@
     {
       "id": "nt-ncc-adoption",
       "title": "Northern Territory: NCC 2025 not adopted",
+      "summary": "The NT still uses the 2022 building code and has not taken up the 2025 one.",
+      "audience": "business",
       "instrument": "NCC 2022 with NT variations; Building Act 1993 (NT); Government Gazette S31, 29 April 2026",
       "jurisdiction": "NT",
       "products": [
@@ -795,10 +851,13 @@
     {
       "id": "national-garage-door-wind-ncc-2025",
       "title": "Garage doors in high-wind regions (NCC 2025)",
+      "summary": "In places using the 2025 building code, garage doors in the windiest areas must meet the wind standard. Ask your installer about your address.",
+      "audience": "home",
       "instrument": "ABCB Housing Provisions Standard, NCC 2025, clause 2.2.4",
       "jurisdiction": "National",
       "products": [
-        "garage-door"
+        "garage-door",
+        "roller-shutter"
       ],
       "topic": "wind-structural",
       "requirement": "Where NCC 2025 applies, garage doors and other large access doors in openings up to 3 m high in external walls must meet AS/NZS 4505 if the building is in wind region B2, C or D. This clause does not address gates or fences.",
@@ -815,13 +874,16 @@
     {
       "id": "national-garage-door-wind-ncc-2022",
       "title": "Garage doors in cyclonic regions (NCC 2022)",
+      "summary": "In places still using the 2022 building code, garage doors in cyclone areas must meet the wind standard. WA covers more areas.",
+      "audience": "home",
       "instrument": "ABCB Housing Provisions Standard, NCC 2022, clause 2.2.4(q)",
       "jurisdiction": "National",
       "products": [
-        "garage-door"
+        "garage-door",
+        "roller-shutter"
       ],
       "topic": "wind-structural",
-      "requirement": "Where NCC 2022 still applies, the national clause calls up AS/NZS 4505 for garage doors and other large access doors in external wall openings up to 3 m high in wind regions C and D only. Region B2 was added in NCC 2025.",
+      "requirement": "Where NCC 2022 still applies, the national clause calls up AS/NZS 4505 for garage doors and other large access doors in external wall openings up to 3 m high in wind regions C and D only. Western Australia's variation adds region B. Region B2 was added to the national clause in NCC 2025. Other regions still have general structural requirements.",
       "source": {
         "name": "ABCB - NCC 2022 Housing Provisions Part 2.2 Structural provisions",
         "url": "https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/2-structure/part-22-structural-provisions"
@@ -835,6 +897,8 @@
     {
       "id": "wa-garage-door-wind-variation",
       "title": "WA extends the garage door wind rule to region B",
+      "summary": "Under the 2022 code, WA asks for wind-rated garage doors in more areas than other states do.",
+      "audience": "home",
       "instrument": "NCC 2022 Housing Provisions, WA variation to clause 2.2.4",
       "jurisdiction": "WA",
       "products": [
@@ -853,28 +917,10 @@
       "checkedBy": "search-extract"
     },
     {
-      "id": "national-as-nzs-4505",
-      "title": "Garage door wind standard",
-      "instrument": "AS/NZS 4505:2012 (incorporating Amendment 1) Garage doors and other large access doors",
-      "jurisdiction": "National",
-      "products": [
-        "garage-door"
-      ],
-      "topic": "wind-structural",
-      "requirement": "The published scope covers design, construction and installation of garage doors and other large access doors in external walls, for openings up to 3 m high, including evaluating the loads the door transfers to the building. NCC 2025 references the 2012 edition with Amendment 1. Do not assume it covers gates or window shutters.",
-      "source": {
-        "name": "ABCB - NCC 2025 Volume Two Referenced documents",
-        "url": "https://ncc.abcb.gov.au/editions/ncc-2025/adopted/volume-two/2-referenced-documents/referenced-documents"
-      },
-      "status": "Current edition referenced by NCC 2025; reported as reconfirmed 2017",
-      "professional": "Manufacturer or engineer provides compliance evidence; doors over 3 m high fall outside the scope",
-      "paidStandard": true,
-      "checkedOn": "2026-12-30",
-      "checkedBy": "search-extract"
-    },
-    {
       "id": "national-wind-actions-standards",
       "title": "Wind loads: AS 4055 or AS/NZS 1170.2",
+      "summary": "How the wind load at a home is worked out. The product’s wind rating should match the site.",
+      "audience": "business",
       "instrument": "ABCB Housing Provisions clause 2.2.3; AS 4055:2021 (incorporating Amendment 1); AS/NZS 1170.2",
       "jurisdiction": "National",
       "products": [
@@ -897,6 +943,8 @@
     {
       "id": "qld-cyclone-garage-doors",
       "title": "Queensland cyclone-area garage doors",
+      "summary": "New garage doors in Queensland’s cyclone areas must be wind rated. The garage walls may need strengthening too.",
+      "audience": "home",
       "instrument": "Queensland Government Household Resilience Program guidance; AS/NZS 4505",
       "jurisdiction": "QLD",
       "products": [
@@ -917,6 +965,8 @@
     {
       "id": "qld-cyclone-window-shutters",
       "title": "Queensland cyclone shutters under the resilience grant",
+      "summary": "To get Queensland’s cyclone grant, window shutters must go outside, cover the whole window and be properly wind rated or tested.",
+      "audience": "home",
       "instrument": "Queensland Household Resilience Program homeowner and contractor guidance (effective June 2026); AS/NZS 1170.2:2021; AS 4055",
       "jurisdiction": "QLD",
       "products": [
@@ -937,6 +987,8 @@
     {
       "id": "nt-deemed-to-comply-doors",
       "title": "NT deemed-to-comply roller doors and shutters",
+      "summary": "The NT keeps a public list of roller doors and shutters already accepted for certain wind conditions.",
+      "audience": "business",
       "instrument": "NT Deemed to Comply Manual (Building Advisory Committee listings)",
       "jurisdiction": "NT",
       "products": [
@@ -959,6 +1011,8 @@
     {
       "id": "national-bushfire-ncc-as3959",
       "title": "Bushfire-prone area construction",
+      "summary": "Homes in a bushfire area must be built to a bushfire standard. What your door or shutter needs depends on how exposed your block is.",
+      "audience": "home",
       "instrument": "NCC 2025 Volume Two H7D4; AS 3959:2018 (incorporating Amendments 1 and 2) or NASH Standard 2021 Steel Framed Construction in Bushfire Areas",
       "jurisdiction": "National",
       "products": [
@@ -980,6 +1034,8 @@
     {
       "id": "national-bushfire-garage-door-detail",
       "title": "Bushfire detailing of garage doors and shutters",
+      "summary": "In bushfire areas, garage doors and shutters may need materials that resist fire and very small gaps. Have the exact figures checked.",
+      "audience": "home",
       "instrument": "AS 3959-2009 extract (superseded edition) hosted by City of Ballarat",
       "jurisdiction": "National",
       "products": [
@@ -1001,6 +1057,8 @@
     {
       "id": "national-pool-barrier-ncc",
       "title": "Pool barriers under the NCC",
+      "summary": "A fence or gate around a pool has to meet the pool safety standard. Ordinary fences and gates don’t.",
+      "audience": "home",
       "instrument": "NCC 2025 Volume Two H7D2; AS 1926.1:2024 and AS 1926.2 (NCC 2022 references AS 1926.1-2012)",
       "jurisdiction": "National",
       "products": [
@@ -1022,6 +1080,8 @@
     {
       "id": "national-pool-gate-as1926-2012",
       "title": "Pool gate operation",
+      "summary": "A pool gate must open away from the pool, then close and latch by itself from any position.",
+      "audience": "home",
       "instrument": "AS 1926.1-2012 Swimming pool safety - Safety barriers for swimming pools",
       "jurisdiction": "National",
       "products": [
@@ -1042,6 +1102,8 @@
     {
       "id": "nsw-pool-barrier",
       "title": "NSW pool gates and fences",
+      "summary": "In NSW, pool gates must close and latch by themselves and open away from the pool.",
+      "audience": "home",
       "instrument": "Swimming Pools Regulation 2018 (NSW); AS 1926.1-2012",
       "jurisdiction": "NSW",
       "products": [
@@ -1063,6 +1125,8 @@
     {
       "id": "qld-pool-barrier",
       "title": "Queensland pool safety standard for gates",
+      "summary": "Queensland pool fences must be at least 1.2 metres high, and gates must close and latch by themselves. Never prop one open.",
+      "audience": "home",
       "instrument": "Building Act 1975 (Qld); Building Regulation 2021 (Qld); Queensland Development Code MP 3.4 Swimming pool barriers (calls up AS 1926.1-2007)",
       "jurisdiction": "QLD",
       "products": [
@@ -1084,6 +1148,8 @@
     {
       "id": "vic-boundary-fence-pool-barrier",
       "title": "Victoria: permit for boundary fences that are pool barriers",
+      "summary": "In Victoria, you need a permit to replace or change posts or footings on a fence that is part of a pool barrier.",
+      "audience": "home",
       "instrument": "Building Regulations 2018 (Vic), Schedule 3 item 22 exemption",
       "jurisdiction": "VIC",
       "products": [
@@ -1105,6 +1171,8 @@
     {
       "id": "wa-pool-barrier-ncc-2025",
       "title": "WA: new private pool barriers must use the 2025 code now",
+      "summary": "New home pools in WA, and their fences and gates, must meet the 2025 building code now.",
+      "audience": "home",
       "instrument": "Building and Energy Industry Bulletin 175 (May 2026); BCA 2025",
       "jurisdiction": "WA",
       "products": [
@@ -1126,6 +1194,8 @@
     {
       "id": "national-loading-dock-energy",
       "title": "Loading dock doors and energy sealing",
+      "summary": "Loading docks that open into a heated or cooled space may need a fast roller door.",
+      "audience": "business",
       "instrument": "NCC Volume One J5D5 (NCC 2022 and NCC 2025)",
       "jurisdiction": "National",
       "products": [
@@ -1147,6 +1217,8 @@
     {
       "id": "national-power-door-exit",
       "title": "Roller shutters and power-operated doors in required exits",
+      "summary": "Shops, offices and other public buildings limit roller shutters and powered doors at exits, so people can get out if the power fails.",
+      "audience": "business",
       "instrument": "NCC Volume One D3D24 (NCC 2022 and NCC 2025)",
       "jurisdiction": "National",
       "products": [
@@ -1168,6 +1240,8 @@
     {
       "id": "national-livable-housing-gates",
       "title": "Gate width on a step-free path to a new home",
+      "summary": "At some new homes, a gate on the step-free path to the door must open at least 82 cm wide.",
+      "audience": "home",
       "instrument": "ABCB Livable Housing Design Standard 2025, Part 1 Dwelling access",
       "jurisdiction": "National",
       "products": [
@@ -1188,6 +1262,8 @@
     {
       "id": "national-wiring-rules",
       "title": "Wiring Rules",
+      "summary": "The national rules for the fixed wiring that feeds a door, gate or shutter motor.",
+      "audience": "business",
       "instrument": "AS/NZS 3000:2018 Electrical installations (Wiring Rules), with Amendments 1, 2 and 3",
       "jurisdiction": "National",
       "products": [
@@ -1208,6 +1284,8 @@
     {
       "id": "tas-plug-vs-hardwired",
       "title": "Plug-in versus hardwired connection",
+      "summary": "In Tasmania, a licensed electrician must do any fixed wiring, including a new power point for a motor.",
+      "audience": "home",
       "instrument": "CBOS Electrical Standards and Safety Regulatory Guide - Prefabricated structures",
       "jurisdiction": "TAS",
       "products": [
@@ -1228,6 +1306,8 @@
     {
       "id": "nsw-electrical-licensing",
       "title": "NSW electrical licensing",
+      "summary": "In NSW, wiring of any size needs a licensed electrician, who must lodge a safety certificate.",
+      "audience": "home",
       "instrument": "Home Building Act 1989 (NSW); Gas and Electricity (Consumer Safety) Regulation 2018 (NSW), as amended by 2026 No 301",
       "jurisdiction": "NSW",
       "products": [
@@ -1248,6 +1328,8 @@
     {
       "id": "vic-electrical-licensing",
       "title": "Victorian electrical licensing",
+      "summary": "In Victoria, hire a Registered Electrical Contractor for wiring. A Certificate of Electrical Safety records the work.",
+      "audience": "home",
       "instrument": "Electricity Safety (Registration and Licensing) Regulations 2020 (Vic); Energy Safe Victoria guidance",
       "jurisdiction": "VIC",
       "products": [
@@ -1268,6 +1350,8 @@
     {
       "id": "qld-electrical-licensing",
       "title": "Queensland electrical licensing",
+      "summary": "In Queensland, wiring must be done by someone with an electrical licence, working for a licensed business.",
+      "audience": "home",
       "instrument": "Electrical Safety Act 2002 (Qld) ss 55 and 56; Electrical Safety Regulation 2026 (Qld)",
       "jurisdiction": "QLD",
       "products": [
@@ -1288,6 +1372,8 @@
     {
       "id": "qld-electrical-regulation-2026",
       "title": "Queensland's new Electrical Safety Regulation",
+      "summary": "Queensland renumbered its electrical safety rules on 1 September 2026. The rules stay the same, so just update old references.",
+      "audience": "business",
       "instrument": "Electrical Safety Regulation 2026 (Qld)",
       "jurisdiction": "QLD",
       "products": [
@@ -1308,6 +1394,8 @@
     {
       "id": "wa-electrical-licensing",
       "title": "WA electrical licensing",
+      "summary": "In WA, use a licensed electrical contractor for wiring. For most work they give you a safety certificate.",
+      "audience": "home",
       "instrument": "Electricity (Licensing) Regulations 1991 (WA), reg 19",
       "jurisdiction": "WA",
       "products": [
@@ -1328,6 +1416,8 @@
     {
       "id": "sa-electrical-licensing",
       "title": "South Australian electrical licensing",
+      "summary": "In South Australia, use a licensed electrical contractor for wiring. The work gets a certificate.",
+      "audience": "home",
       "instrument": "Plumbers, Gas Fitters and Electricians Act 1995 (SA)",
       "jurisdiction": "SA",
       "products": [
@@ -1348,6 +1438,8 @@
     {
       "id": "tas-electrical-licensing",
       "title": "Tasmanian electrical licensing",
+      "summary": "In Tasmania, wiring needs a licensed electrician working for a licensed contractor.",
+      "audience": "home",
       "instrument": "Occupational Licensing Act 2005 (Tas); Occupational Licensing (Electrical Work) Regulations 2018 (Tas)",
       "jurisdiction": "TAS",
       "products": [
@@ -1368,6 +1460,8 @@
     {
       "id": "act-electrical-licensing",
       "title": "ACT electrical licensing",
+      "summary": "In the ACT, electricians need an ACT licence. One from another state isn’t accepted automatically.",
+      "audience": "home",
       "instrument": "Construction Occupations (Licensing) Act 2004 (ACT); Construction Occupations (Licensing) Regulation 2004 (ACT)",
       "jurisdiction": "ACT",
       "products": [
@@ -1388,6 +1482,8 @@
     {
       "id": "nt-electrical-licensing",
       "title": "NT electrical licensing",
+      "summary": "In the NT, wiring needs a licensed electrician. You should get a certificate, except for a like-for-like swap.",
+      "audience": "home",
       "instrument": "Electrical Safety Act 2022 (NT); Electrical Safety Regulations 2024 (NT)",
       "jurisdiction": "NT",
       "products": [
@@ -1408,6 +1504,8 @@
     {
       "id": "nsw-front-fence-exempt",
       "title": "NSW front fences: exempt development limits in residential zones",
+      "summary": "In many NSW home zones, a front fence up to 1.2 metres high can go up without approval if it is partly see-through.",
+      "audience": "home",
       "instrument": "State Environmental Planning Policy (Exempt and Complying Development Codes) 2008 (NSW), fence provisions",
       "jurisdiction": "NSW",
       "products": [
@@ -1431,6 +1529,8 @@
     {
       "id": "nsw-gate-not-open-outwards",
       "title": "NSW: an outward-opening gate takes a fence outside the exemption",
+      "summary": "In NSW, a front fence whose gate opens outwards can’t use the no-approval rule.",
+      "audience": "home",
       "instrument": "State Environmental Planning Policy (Exempt and Complying Development Codes) 2008 (NSW), fence provisions",
       "jurisdiction": "NSW",
       "products": [
@@ -1453,6 +1553,8 @@
     {
       "id": "nsw-fence-heritage-bushfire",
       "title": "NSW fences: heritage and bush fire prone land limits",
+      "summary": "In NSW, heritage places can’t use the no-approval rule for some or all fences, and bushfire areas limit what a fence is made of.",
+      "audience": "home",
       "instrument": "State Environmental Planning Policy (Exempt and Complying Development Codes) 2008 (NSW), fence provisions",
       "jurisdiction": "NSW",
       "products": [
@@ -1476,6 +1578,8 @@
     {
       "id": "nsw-roller-door-lane",
       "title": "NSW: roller shutter doors on lane boundaries",
+      "summary": "In NSW, a roller door facing a back lane can go in without approval if it is within set sizes and doesn’t stick out.",
+      "audience": "home",
       "instrument": "State Environmental Planning Policy (Exempt and Complying Development Codes) 2008 (NSW), Part 2, Subdivision 33A (roller shutter doors adjoining lanes)",
       "jurisdiction": "NSW",
       "products": [
@@ -1497,6 +1601,8 @@
     {
       "id": "nsw-carport-exempt",
       "title": "NSW carports: exempt development",
+      "summary": "In NSW, a carport can go up without approval if it meets every condition. Adding a door may turn it into a garage, so check first.",
+      "audience": "home",
       "instrument": "NSW Planning guidance on State Environmental Planning Policy (Exempt and Complying Development Codes) 2008 (NSW)",
       "jurisdiction": "NSW",
       "products": [
@@ -1517,6 +1623,8 @@
     {
       "id": "nsw-dividing-fences-act",
       "title": "NSW dividing fences: cost sharing and fencing notice",
+      "summary": "In NSW, neighbours usually split the cost of a basic fence. If you want a better one, you pay the extra.",
+      "audience": "home",
       "instrument": "Dividing Fences Act 1991 (NSW)",
       "jurisdiction": "NSW",
       "products": [
@@ -1537,6 +1645,8 @@
     {
       "id": "nsw-lismore-gates-footpath",
       "title": "Lismore council: gates and doors must not cross the footpath",
+      "summary": "In Lismore, gates and doors must not open across a footpath.",
+      "audience": "home",
       "instrument": "Lismore City Council Handbook for Driveway Access to Property",
       "jurisdiction": "NSW",
       "products": [
@@ -1559,6 +1669,8 @@
     {
       "id": "nsw-tweed-roads-act",
       "title": "Tweed council: gates swing into private property; works on the road reserve need consent",
+      "summary": "In Tweed, gates must swing into your own land. Work on the council’s strip near the road needs approval.",
+      "audience": "home",
       "instrument": "Tweed Shire Council Driveway Access to Property - Design Specification; Roads Act 1993 (NSW) s 138",
       "jurisdiction": "NSW",
       "products": [
@@ -1582,6 +1694,8 @@
     {
       "id": "vic-fence-permit-exemption",
       "title": "Victoria: when a fence needs a building permit",
+      "summary": "In Victoria, a fence up to 2 metres usually needs no building permit. The limit is lower near a street or corner.",
+      "audience": "home",
       "instrument": "Building Regulations 2018 (Vic), regulation 23 and Schedule 3; BPC Practice Note BP-01",
       "jurisdiction": "VIC",
       "products": [
@@ -1602,6 +1716,8 @@
     {
       "id": "vic-front-fence-height",
       "title": "Victoria: maximum front fence height still applies when no permit is needed",
+      "summary": "Victoria limits the height of front fences even when you don’t need a permit. Going higher needs council consent.",
+      "audience": "home",
       "instrument": "Building Regulations 2018 (Vic), regulation 89",
       "jurisdiction": "VIC",
       "products": [
@@ -1622,6 +1738,8 @@
     {
       "id": "vic-yarra-ranges-gates",
       "title": "Yarra Ranges council: gates must not swing over the footpath",
+      "summary": "In Yarra Ranges, gates must not swing out over the footpath or road.",
+      "audience": "home",
       "instrument": "Yarra Ranges Council building advice - Fences",
       "jurisdiction": "VIC",
       "products": [
@@ -1643,6 +1761,8 @@
     {
       "id": "vic-heritage-overlay",
       "title": "Victoria: Heritage Overlay permits for fences and external changes",
+      "summary": "In Victoria’s heritage areas, you usually need a permit for a fence people can see from the street, or to change the outside of a building.",
+      "audience": "home",
       "instrument": "Victoria Planning Provisions, clause 43.01 Heritage Overlay",
       "jurisdiction": "VIC",
       "products": [
@@ -1669,6 +1789,8 @@
     {
       "id": "vic-fences-act",
       "title": "Victoria dividing fences: notice and cost sharing",
+      "summary": "In Victoria, neighbours usually split the cost of a basic fence. Send a written notice with the price first.",
+      "audience": "home",
       "instrument": "Fences Act 1968 (Vic), including ss 6, 7 and 13",
       "jurisdiction": "VIC",
       "products": [
@@ -1689,6 +1811,8 @@
     {
       "id": "qld-fence-2m",
       "title": "Queensland: fences up to 2 m generally need no building approval",
+      "summary": "In Queensland, a fence up to 2 metres that isn’t around a pool usually needs no building approval. Check your council’s planning rules.",
+      "audience": "home",
       "instrument": "Building Regulation 2021 (Qld), Schedule 1",
       "jurisdiction": "QLD",
       "products": [
@@ -1709,6 +1833,8 @@
     {
       "id": "qld-dividing-fences",
       "title": "Queensland dividing fences: sufficient fence, notice and cost",
+      "summary": "In Queensland, neighbours split the cost of a basic fence. Give notice and agree before work starts.",
+      "audience": "home",
       "instrument": "Neighbourhood Disputes (Dividing Fences and Trees) Act 2011 (Qld), including ss 13 and 21",
       "jurisdiction": "QLD",
       "products": [
@@ -1729,6 +1855,8 @@
     {
       "id": "wa-fence-building-permit",
       "title": "WA: fences that need no building permit",
+      "summary": "In WA, many fences need no building permit if they follow the council’s fencing rules. Pool fences aren’t included.",
+      "audience": "home",
       "instrument": "Building Regulations 2012 (WA), Schedule 4 clause 2, item 4",
       "jurisdiction": "WA",
       "products": [
@@ -1749,6 +1877,8 @@
     {
       "id": "wa-rcodes-street-fence",
       "title": "WA residential front fences and driveway sight lines",
+      "summary": "In WA, front fences above 1.2 metres should be see-through, and low near a driveway so drivers can see.",
+      "audience": "home",
       "instrument": "State Planning Policy 7.3 Residential Design Codes Volume 1 (WA), clauses 5.2.4 (street walls and fences) and 5.2.5 (sight lines), and 2024 explanatory guidelines",
       "jurisdiction": "WA",
       "products": [
@@ -1772,6 +1902,8 @@
     {
       "id": "wa-dividing-fences-act",
       "title": "WA dividing fences: notice and half cost",
+      "summary": "In WA, neighbours usually split the cost of a basic fence. Send a written notice first.",
+      "audience": "home",
       "instrument": "Dividing Fences Act 1961 (WA)",
       "jurisdiction": "WA",
       "products": [
@@ -1792,6 +1924,8 @@
     {
       "id": "sa-fence-approval",
       "title": "South Australia: when a fence needs development approval",
+      "summary": "In South Australia, many fences up to 2.1 metres need no approval. For brick or stone the limit is 1 metre.",
+      "audience": "home",
       "instrument": "Planning, Development and Infrastructure (General) Regulations 2017 (SA), Schedule 4",
       "jurisdiction": "SA",
       "products": [
@@ -1812,6 +1946,8 @@
     {
       "id": "sa-masonry-fence",
       "title": "South Australia: masonry fences over 1 m generally need approval",
+      "summary": "In South Australia, a brick or stone fence over 1 metre usually needs approval.",
+      "audience": "home",
       "instrument": "Legal Services Commission of SA guide, Fences and the Law, citing PDI (General) Regulations 2017",
       "jurisdiction": "SA",
       "products": [
@@ -1832,6 +1968,8 @@
     {
       "id": "sa-coorong-gates",
       "title": "Coorong council: front gates slide or open inwards",
+      "summary": "In Coorong, front gates must slide or open inwards.",
+      "audience": "home",
       "instrument": "Coorong District Council Sustainable Development Information Guide 7 - Fences and Retaining Walls",
       "jurisdiction": "SA",
       "products": [
@@ -1854,6 +1992,8 @@
     {
       "id": "sa-fences-act",
       "title": "South Australia dividing fences: Form 1 notice and 30 days",
+      "summary": "In South Australia, use the set form to ask a neighbour to share the cost of a fence. They have 30 days to object.",
+      "audience": "home",
       "instrument": "Fences Act 1975 (SA), including ss 5 and 6",
       "jurisdiction": "SA",
       "products": [
@@ -1874,6 +2014,8 @@
     {
       "id": "tas-front-fence-exemption",
       "title": "Tasmania: planning exemption for front fences",
+      "summary": "In parts of Tasmania, a front fence up to 1.2 metres needs no planning permit, or up to 1.8 metres if the top is partly see-through.",
+      "audience": "home",
       "instrument": "Tasmanian Planning Scheme - State Planning Provisions, exemption 4.6.3",
       "jurisdiction": "TAS",
       "products": [
@@ -1894,6 +2036,8 @@
     {
       "id": "tas-fence-building-category",
       "title": "Tasmania: low risk building work limits for fences",
+      "summary": "In Tasmania, fences up to 2.1 metres count as low-risk work. For brick or concrete the limit is 1.2 metres.",
+      "audience": "home",
       "instrument": "Director's Determination - Categories of Building and Demolition Work (Tas), version 1.4 (2021), items 1.3.6 and 1.3.7",
       "jurisdiction": "TAS",
       "products": [
@@ -1914,6 +2058,8 @@
     {
       "id": "tas-boundary-fences-act",
       "title": "Tasmania boundary fences: notice and half cost",
+      "summary": "In Tasmania, send your neighbour a notice to share a boundary fence. They have 21 days to object.",
+      "audience": "home",
       "instrument": "Boundary Fences Act 1908 (Tas), including s 9 (notice); Boundary Fences Regulations 2018 (Tas)",
       "jurisdiction": "TAS",
       "products": [
@@ -1934,6 +2080,8 @@
     {
       "id": "act-front-fence",
       "title": "ACT: most fences forward of the building line are not exempt",
+      "summary": "In the ACT, a fence in front of the house usually needs approval. Many other fences don’t.",
+      "audience": "home",
       "instrument": "Planning (Exempt Development) Regulation 2023 (ACT), Schedule 1, s 1.48",
       "jurisdiction": "ACT",
       "products": [
@@ -1957,6 +2105,8 @@
     {
       "id": "act-common-boundaries",
       "title": "ACT dividing fences: notice, cost and ACAT",
+      "summary": "In the ACT, write to your neighbour about a shared fence first. Usually nobody has to pay more than half of a basic one.",
+      "audience": "home",
       "instrument": "Common Boundaries Act 1981 (ACT)",
       "jurisdiction": "ACT",
       "products": [
@@ -1977,6 +2127,8 @@
     {
       "id": "nt-fence-building",
       "title": "NT: fences and building permits",
+      "summary": "In the NT, many solid fences over 1 metre need a permit. Chain mesh and lower fences don’t.",
+      "audience": "home",
       "instrument": "Building Regulations 1993 (NT); NT Building and Renovating Consumer Guide",
       "jurisdiction": "NT",
       "products": [
@@ -1997,6 +2149,8 @@
     {
       "id": "nt-fence-mr-hr",
       "title": "NT: road-front fences in medium and high density zones",
+      "summary": "In the NT’s medium and high density zones, fences facing a road can’t be over 2 metres and must be partly open.",
+      "audience": "home",
       "instrument": "NT Planning Scheme 2020, fencing in zones MR and HR",
       "jurisdiction": "NT",
       "products": [
@@ -2017,6 +2171,8 @@
     {
       "id": "nt-fences-act",
       "title": "NT dividing fences: notice and cost sharing",
+      "summary": "In the NT, neighbours usually split the cost of a basic fence. You can send a written notice.",
+      "audience": "home",
       "instrument": "Fences Act 1972 (NT)",
       "jurisdiction": "NT",
       "products": [
@@ -2037,6 +2193,8 @@
     {
       "id": "nsw-contractor-licence-5000",
       "title": "NSW contractor licence over $5,000",
+      "summary": "In NSW, anyone doing home building work worth more than $5,000 needs a licence. Ask for the number.",
+      "audience": "home",
       "instrument": "Home Building Act 1989 (NSW); Home Building Regulation 2014 (NSW)",
       "jurisdiction": "NSW",
       "products": [
@@ -2057,6 +2215,8 @@
     {
       "id": "nsw-minor-trade-work-category",
       "title": "NSW 'minor trade work' category",
+      "summary": "NSW has a licence type for small jobs outside the main trades. Check it is the right one for doors and shutters.",
+      "audience": "business",
       "instrument": "Home Building Regulation 2014 (NSW), Schedule 4",
       "jurisdiction": "NSW",
       "products": [
@@ -2079,6 +2239,8 @@
     {
       "id": "nsw-fencing-category",
       "title": "NSW fencing licence covers residential fences and gates",
+      "summary": "In NSW, putting up fences and gates at homes needs a licence above $5,000. Metal ones may need a different licence type.",
+      "audience": "business",
       "instrument": "Home Building Regulation 2014 (NSW), Schedule 4",
       "jurisdiction": "NSW",
       "products": [
@@ -2102,6 +2264,8 @@
     {
       "id": "nsw-metal-fabrication-category",
       "title": "NSW metal fabrication licence",
+      "summary": "NSW has a licence type for metal work such as fences and gates. Check whether it covers your doors and shutters.",
+      "audience": "business",
       "instrument": "Home Building Regulation 2014 (NSW), Schedule 4",
       "jurisdiction": "NSW",
       "products": [
@@ -2126,6 +2290,8 @@
     {
       "id": "nsw-contract-deposit",
       "title": "NSW written contract and 10% deposit cap",
+      "summary": "In NSW, home building jobs from $5,000 to $20,000 need a written contract, and the deposit can’t be more than 10%.",
+      "audience": "home",
       "instrument": "Home Building Act 1989 (NSW)",
       "jurisdiction": "NSW",
       "products": [
@@ -2146,6 +2312,8 @@
     {
       "id": "nsw-home-building-compensation",
       "title": "NSW home building compensation cover over $20,000",
+      "summary": "In NSW, home building jobs over $20,000 need insurance that protects you. See proof before you pay anything.",
+      "audience": "home",
       "instrument": "Home Building Act 1989 (NSW)",
       "jurisdiction": "NSW",
       "products": [
@@ -2166,6 +2334,8 @@
     {
       "id": "nsw-building-reform-2026",
       "title": "NSW Building (Approvals and Practitioners) Act 2026",
+      "summary": "NSW has passed new building licence laws, but the main parts haven’t started. Keep following the current rules.",
+      "audience": "business",
       "instrument": "Building (Approvals and Practitioners) Act 2026 No 26 (NSW)",
       "jurisdiction": "NSW",
       "products": [
@@ -2186,6 +2356,8 @@
     {
       "id": "nsw-security-2c",
       "title": "NSW security licence for security shutters, doors and barriers",
+      "summary": "In NSW, selling or fitting security shutters or doors can need a security licence. Check with the police licensing branch.",
+      "audience": "business",
       "instrument": "Security Industry Act 1997 (NSW); Security Industry Regulation 2026 (NSW)",
       "jurisdiction": "NSW",
       "products": [
@@ -2209,6 +2381,8 @@
     {
       "id": "vic-domestic-builder-registration",
       "title": "Victorian registration for domestic work over $10,000",
+      "summary": "In Victoria, home building work over $10,000 usually needs a registered builder, and so does any job that needs a permit.",
+      "audience": "home",
       "instrument": "Building Act 1993 (Vic)",
       "jurisdiction": "VIC",
       "products": [
@@ -2229,6 +2403,8 @@
     {
       "id": "vic-fencing-gates-class",
       "title": "Victorian limited registration class for fences and gates",
+      "summary": "Victoria has a builder registration just for fences and gates. Jobs up to $10,000 may not need it.",
+      "audience": "business",
       "instrument": "Building practitioner registration, Domestic Builder (Limited) - Victoria",
       "jurisdiction": "VIC",
       "products": [
@@ -2252,6 +2428,8 @@
     {
       "id": "vic-deposit-current",
       "title": "Victorian deposit caps now",
+      "summary": "In Victoria, the deposit can’t be more than 10% under $20,000, or 5% from $20,000.",
+      "audience": "home",
       "instrument": "Domestic Building Contracts Act 1995 (Vic)",
       "jurisdiction": "VIC",
       "products": [
@@ -2272,6 +2450,8 @@
     {
       "id": "vic-contract-reform-2027",
       "title": "Victorian contract changes on 31 March 2027",
+      "summary": "Victoria’s home building contract rules and deposit limits change on 31 March 2027.",
+      "audience": "business",
       "instrument": "Domestic Building Contracts Amendment Act 2025 (Vic); Domestic Building Contracts Amendment Regulations 2026 (Vic)",
       "jurisdiction": "VIC",
       "products": [
@@ -2292,6 +2472,8 @@
     {
       "id": "vic-home-warranty-2026",
       "title": "Victorian first resort Home Warranty",
+      "summary": "In Victoria, home building jobs from $20,000 now come with a home warranty that can cover lost deposits and unfinished or faulty work.",
+      "audience": "home",
       "instrument": "Building Legislation Amendment (Buyer Protections) Act 2025 (Vic)",
       "jurisdiction": "VIC",
       "products": [
@@ -2312,6 +2494,8 @@
     {
       "id": "vic-security-installer-licence",
       "title": "Victorian security equipment installer licence",
+      "summary": "In Victoria, fitting alarms, cameras or electric locks for pay needs a security licence.",
+      "audience": "business",
       "instrument": "Private Security Act 2004 (Vic)",
       "jurisdiction": "VIC",
       "products": [
@@ -2332,6 +2516,8 @@
     {
       "id": "qld-qbcc-3300",
       "title": "QBCC licence threshold of $3,300",
+      "summary": "In Queensland, building work over $3,300 usually needs a QBCC licence. Look yours up before you hire.",
+      "audience": "home",
       "instrument": "Queensland Building and Construction Commission Regulation 2018 (Qld), Schedule 1",
       "jurisdiction": "QLD",
       "products": [
@@ -2352,6 +2538,8 @@
     {
       "id": "qld-fence-licence",
       "title": "QBCC licence for fences of $3,300 or more",
+      "summary": "In Queensland, building a fence worth $3,300 or more usually needs a QBCC licence.",
+      "audience": "home",
       "instrument": "Queensland Building and Construction Commission Act 1991 and Regulation 2018 (Qld)",
       "jurisdiction": "QLD",
       "products": [
@@ -2372,6 +2560,8 @@
     {
       "id": "qld-non-structural-metal-class",
       "title": "QBCC non-structural metal fabrication and installation class",
+      "summary": "A QBCC licence type for metal work that may suit doors, shutters and gates. Check with QBCC.",
+      "audience": "business",
       "instrument": "Queensland Building and Construction Commission Regulation 2018 (Qld)",
       "jurisdiction": "QLD",
       "products": [
@@ -2398,6 +2588,8 @@
     {
       "id": "qld-deposit-caps",
       "title": "Queensland deposit caps",
+      "summary": "In Queensland, the deposit can’t be more than 10% from $3,301 to $19,999, or 5% from $20,000. Some made-to-order work allows 20%.",
+      "audience": "home",
       "instrument": "Queensland Building and Construction Commission Act 1991 (Qld), Schedule 1B, section 33",
       "jurisdiction": "QLD",
       "products": [
@@ -2418,6 +2610,8 @@
     {
       "id": "qld-home-warranty-garage-doors",
       "title": "Queensland home warranty: garage doors in, security doors alone out",
+      "summary": "In Queensland, garage door work over $3,300 is usually covered by home warranty insurance. Security doors on their own aren’t.",
+      "audience": "home",
       "instrument": "Queensland Home Warranty Scheme (QBCC)",
       "jurisdiction": "QLD",
       "products": [
@@ -2440,6 +2634,8 @@
     {
       "id": "qld-security-installer",
       "title": "Queensland security equipment installer licence",
+      "summary": "In Queensland, fitting security equipment for pay needs a licence. Garage doors and shutters weren’t on the list we saw.",
+      "audience": "business",
       "instrument": "Security Providers Act 1993 (Qld)",
       "jurisdiction": "QLD",
       "products": [
@@ -2460,6 +2656,8 @@
     {
       "id": "wa-builder-registration",
       "title": "WA builder registration and fencing exemption",
+      "summary": "In WA, a registered builder is usually needed only for bigger jobs that need a permit. Fences don’t need one.",
+      "audience": "business",
       "instrument": "Building Services (Registration) Act 2011 (WA); Building Services (Registration) Regulations 2011 (WA)",
       "jurisdiction": "WA",
       "products": [
@@ -2480,6 +2678,8 @@
     {
       "id": "wa-home-building-contracts",
       "title": "WA written contract and 6.5% deposit cap",
+      "summary": "In WA, home building jobs from $7,500 need a written contract, and the deposit can’t be more than 6.5%.",
+      "audience": "home",
       "instrument": "Home Building Contracts Act 1991 (WA); Home Building Contracts Regulations 1992 (WA)",
       "jurisdiction": "WA",
       "products": [
@@ -2500,6 +2700,8 @@
     {
       "id": "wa-home-indemnity",
       "title": "WA home indemnity insurance over $20,000",
+      "summary": "In WA, bigger home building jobs that need a permit must have insurance that protects you. See the certificate before you pay.",
+      "audience": "home",
       "instrument": "Home Building Contracts Act 1991 (WA)",
       "jurisdiction": "WA",
       "products": [
@@ -2520,6 +2722,8 @@
     {
       "id": "wa-security-installer",
       "title": "WA security installer licence",
+      "summary": "In WA, fitting alarms, cameras and certain security doors needs a security licence. Check with WA Police.",
+      "audience": "business",
       "instrument": "Security and Related Activities (Control) Act 1996 (WA); Security and Related Activities (Control) Regulations 1997 (WA)",
       "jurisdiction": "WA",
       "products": [
@@ -2542,6 +2746,8 @@
     {
       "id": "sa-licence-roller-doors-fences",
       "title": "SA licence covers roller doors, shutters, fences and gates",
+      "summary": "In South Australia, whoever you hire for roller doors, shutters, fences or gates needs a building work licence.",
+      "audience": "home",
       "instrument": "Building Work Contractors Act 1995 (SA); Building Work Contractors Regulations 2026 (SA)",
       "jurisdiction": "SA",
       "products": [
@@ -2568,6 +2774,8 @@
     {
       "id": "sa-contract-threshold",
       "title": "SA written contract and indemnity insurance at $20,000",
+      "summary": "In South Australia, home building jobs from $20,000 need a written contract. Smaller jobs still need a licensed contractor.",
+      "audience": "home",
       "instrument": "Building Work Contractors Act 1995 (SA); Building Work Contractors Regulations 2026 (SA)",
       "jurisdiction": "SA",
       "products": [
@@ -2588,6 +2796,8 @@
     {
       "id": "sa-deposit-cap",
       "title": "SA deposit cap",
+      "summary": "In South Australia, the deposit limit is $1,000 under $20,000, or 5% from $20,000. It’s unclear if the limit is binding on small jobs.",
+      "audience": "home",
       "instrument": "Building Work Contractors Act 1995 (SA)",
       "jurisdiction": "SA",
       "products": [
@@ -2608,6 +2818,8 @@
     {
       "id": "sa-security-agent",
       "title": "SA security agent licence for alarm and surveillance systems",
+      "summary": "In South Australia, fitting alarms or cameras for others needs a security licence.",
+      "audience": "business",
       "instrument": "Security and Investigation Industry Act 1995 (SA)",
       "jurisdiction": "SA",
       "products": [
@@ -2628,6 +2840,8 @@
     {
       "id": "tas-low-risk-categories",
       "title": "Tasmanian categories of building work",
+      "summary": "In Tasmania, a job’s risk level decides who can do it. Lower fences are low risk, so you can build one yourself.",
+      "audience": "home",
       "instrument": "Building Act 2016 (Tas); Director's Determination - Categories of Building and Demolition Work v1.4",
       "jurisdiction": "TAS",
       "products": [
@@ -2648,6 +2862,8 @@
     {
       "id": "tas-contracts-deposit",
       "title": "Tasmanian residential contracts from $20,000",
+      "summary": "In Tasmania, home building jobs from $20,000 have deposit limits and a five business day cooling-off period.",
+      "audience": "home",
       "instrument": "Residential Building Work Contracts and Dispute Resolution Act 2016 (Tas), section 41; Residential Building Work Contracts and Dispute Resolution Regulations 2026 (Tas)",
       "jurisdiction": "TAS",
       "products": [
@@ -2668,6 +2884,8 @@
     {
       "id": "tas-home-warranty-pending",
       "title": "Tasmanian home warranty insurance not confirmed in force",
+      "summary": "We couldn’t confirm that Tasmania’s home warranty insurance has started. Ask what cover you would have.",
+      "audience": "home",
       "instrument": "Residential Building (Home Warranty Insurance Amendments) Act 2023 (Tas)",
       "jurisdiction": "TAS",
       "products": [
@@ -2688,6 +2906,8 @@
     {
       "id": "act-builder-licence",
       "title": "ACT builder licence, including non-structural work",
+      "summary": "In the ACT, building work needs a licensed builder. Most fences up to 1.8 metres don’t.",
+      "audience": "home",
       "instrument": "Construction Occupations (Licensing) Act 2004 (ACT); Building Act 2004 (ACT); Building (General) Regulation 2008 (ACT), Schedule 1",
       "jurisdiction": "ACT",
       "products": [
@@ -2708,6 +2928,8 @@
     {
       "id": "act-deposit",
       "title": "ACT has no legal deposit cap",
+      "summary": "The ACT has no legal limit on deposits. Up to 10% is usual, so think twice about paying more.",
+      "audience": "home",
       "instrument": "ACT Government building contract guidance",
       "jurisdiction": "ACT",
       "products": [
@@ -2728,6 +2950,8 @@
     {
       "id": "act-residential-insurance",
       "title": "ACT residential building insurance from $12,000",
+      "summary": "In the ACT, bigger home building jobs need insurance. Separate garages, carports and fences usually aren’t covered.",
+      "audience": "home",
       "instrument": "Building Act 2004 (ACT), Part 6; Building (General) Regulation 2008 (ACT)",
       "jurisdiction": "ACT",
       "products": [
@@ -2749,6 +2973,8 @@
     {
       "id": "act-security-2e",
       "title": "ACT security licence can catch lockable shutters and some garage doors",
+      "summary": "In the ACT, fitting lockable shutters can need a security licence. Some garage doors may too.",
+      "audience": "business",
       "instrument": "Security Industry Act 2003 (ACT); Security Industry Regulation 2003 (ACT)",
       "jurisdiction": "ACT",
       "products": [
@@ -2771,6 +2997,8 @@
     {
       "id": "nt-registration-fences",
       "title": "NT registered contractor needed only for prescribed work",
+      "summary": "In the NT, a fence may need a permit but doesn’t need a registered builder.",
+      "audience": "home",
       "instrument": "Building Act 1993 (NT); Building Regulations 1993 (NT)",
       "jurisdiction": "NT",
       "products": [
@@ -2791,6 +3019,8 @@
     {
       "id": "nt-contract-deposit",
       "title": "NT residential contract and 5% deposit cap",
+      "summary": "In the NT, the deposit on big home building jobs can’t be more than 5%. A single door, gate or fence probably isn’t included.",
+      "audience": "home",
       "instrument": "Building Regulations 1993 (NT), regulation 41H",
       "jurisdiction": "NT",
       "products": [
@@ -2811,6 +3041,8 @@
     {
       "id": "national-acl-consumer-guarantees",
       "title": "Consumer guarantees and refunds",
+      "summary": "If something you bought is faulty, you have a right to a repair, replacement or refund. A “no refunds” sign can’t take that away.",
+      "audience": "home",
       "instrument": "Australian Consumer Law (Competition and Consumer Act 2010, Schedule 2)",
       "jurisdiction": "National",
       "products": [
@@ -2831,6 +3063,8 @@
     {
       "id": "national-acl-warranty-against-defects",
       "title": "Warranties against defects: required content and wording",
+      "summary": "If you give a written warranty, it must include set wording and your contact details.",
+      "audience": "business",
       "instrument": "Competition and Consumer Regulations 2010, regulation 90; Australian Consumer Law section 102",
       "jurisdiction": "National",
       "products": [
@@ -2851,6 +3085,8 @@
     {
       "id": "national-acl-warranty-delivery",
       "title": "Warranty text must come with the product",
+      "summary": "Give the warranty details with the product itself. A link to a website isn’t enough.",
+      "audience": "business",
       "instrument": "Australian Consumer Law; ACCC guidance on warranties against defects",
       "jurisdiction": "National",
       "products": [
@@ -2871,6 +3107,8 @@
     {
       "id": "national-acl-unfair-contract-terms",
       "title": "Unfair contract terms in standard form contracts",
+      "summary": "Your standard terms with customers and small businesses can’t include unfair conditions.",
+      "audience": "business",
       "instrument": "Australian Consumer Law, unfair contract terms provisions, as amended by the Treasury Laws Amendment (Doubling Penalties for ACCC Enforcement) Act 2026 (No. 19, 2026)",
       "jurisdiction": "National",
       "products": [
@@ -2891,6 +3129,8 @@
     {
       "id": "national-acl-price-display",
       "title": "Show one total price including GST and unavoidable fees",
+      "summary": "The price you’re shown must be the full total, with GST and any fee you can’t avoid.",
+      "audience": "home",
       "instrument": "Australian Consumer Law, single (component) pricing rules; ACCC price displays guidance",
       "jurisdiction": "National",
       "products": [
@@ -2911,6 +3151,8 @@
     {
       "id": "national-acl-online-reviews",
       "title": "Online reviews and testimonials",
+      "summary": "Never write or buy fake reviews, or hide real bad ones.",
+      "audience": "business",
       "instrument": "Australian Consumer Law, misleading conduct provisions; ACCC online reviews guidance",
       "jurisdiction": "National",
       "products": [
@@ -2931,6 +3173,8 @@
     {
       "id": "national-acl-platform-review-moderation",
       "title": "Platform operator duties: claims and review moderation",
+      "summary": "Websites that show reviews must be honest about how they check them, and can’t remove one just because a business complains.",
+      "audience": "business",
       "instrument": "ACCC guide: Platform Operators in the Sharing Economy (Australian Consumer Law)",
       "jurisdiction": "National",
       "products": [
@@ -2951,6 +3195,8 @@
     {
       "id": "national-acl-unsolicited-agreements",
       "title": "Unsolicited consumer agreements, including sales made on a quote visit",
+      "summary": "If you sign up while someone is at your home to quote, you may have 10 business days to change your mind.",
+      "audience": "home",
       "instrument": "Australian Consumer Law, section 69 and unsolicited consumer agreement provisions",
       "jurisdiction": "National",
       "products": [
@@ -2971,6 +3217,8 @@
     {
       "id": "national-acl-unfair-trading-2027",
       "title": "New unfair trading practices ban, drip pricing and subscription rules",
+      "summary": "New laws on unfair selling, added fees and subscriptions start on 1 July 2027.",
+      "audience": "business",
       "instrument": "Competition and Consumer Amendment (Unfair Trading Practices) Act 2026 (No. 64, 2026)",
       "jurisdiction": "National",
       "products": [
@@ -2991,6 +3239,8 @@
     {
       "id": "national-card-surcharge-ban",
       "title": "Card surcharges removed on eftpos, Mastercard and Visa",
+      "summary": "Since 1 October 2026, businesses can’t add a surcharge for paying with eftpos, Mastercard or Visa.",
+      "audience": "home",
       "instrument": "RBA Review of Merchant Card Payment Costs and Surcharging (March 2026 conclusions); card network no-surcharge rules",
       "jurisdiction": "National",
       "products": [
@@ -3011,6 +3261,8 @@
     {
       "id": "national-privacy-small-business",
       "title": "Who the Privacy Act covers: small business exemption",
+      "summary": "Businesses with sales of $3 million a year or less are usually outside the Privacy Act, with some exceptions.",
+      "audience": "business",
       "instrument": "Privacy Act 1988 (Cth), small business operator exemption and section 6EA opt-in",
       "jurisdiction": "National",
       "products": [
@@ -3031,6 +3283,8 @@
     {
       "id": "national-privacy-app1-adm",
       "title": "Privacy policy and automated decision-making disclosure",
+      "summary": "If the Privacy Act covers you, you need a privacy policy. It must say when a computer helps make important decisions about people.",
+      "audience": "business",
       "instrument": "Privacy Act 1988, Australian Privacy Principle 1 (APP 1.7 to 1.9); OAIC APP Guidelines Chapter 1 (September 2026)",
       "jurisdiction": "National",
       "products": [
@@ -3051,6 +3305,8 @@
     {
       "id": "national-privacy-app5-collection-notice",
       "title": "Collection notices",
+      "summary": "If the Privacy Act covers you, tell people when you collect their details and why.",
+      "audience": "business",
       "instrument": "Privacy Act 1988, Australian Privacy Principle 5",
       "jurisdiction": "National",
       "products": [
@@ -3071,6 +3327,8 @@
     {
       "id": "national-privacy-app8-overseas",
       "title": "Sending personal information overseas",
+      "summary": "If the Privacy Act covers you, take care before sending people’s details overseas. You can be held responsible for what happens to them.",
+      "audience": "business",
       "instrument": "Privacy Act 1988, Australian Privacy Principle 8 and section 16C",
       "jurisdiction": "National",
       "products": [
@@ -3091,6 +3349,8 @@
     {
       "id": "national-privacy-data-breaches",
       "title": "Notifiable data breaches",
+      "summary": "If the Privacy Act covers you and private details leak, look into it within 30 days and tell people if they could be seriously harmed.",
+      "audience": "business",
       "instrument": "Privacy Act 1988, Notifiable Data Breaches scheme",
       "jurisdiction": "National",
       "products": [
@@ -3111,6 +3371,8 @@
     {
       "id": "national-privacy-statutory-tort",
       "title": "Right to sue for serious invasion of privacy",
+      "summary": "People can now sue for a serious invasion of privacy, even by a small business.",
+      "audience": "business",
       "instrument": "Privacy Act 1988, Schedule 2 (statutory tort for serious invasions of privacy)",
       "jurisdiction": "National",
       "products": [
@@ -3131,6 +3393,8 @@
     {
       "id": "national-privacy-photos",
       "title": "Photos taken for quotes, jobs and reviews",
+      "summary": "A photo that shows who someone is counts as personal information. Tell people why you are taking it.",
+      "audience": "business",
       "instrument": "Privacy Act 1988; OAIC guidance on posting photos and videos",
       "jurisdiction": "National",
       "products": [
@@ -3151,6 +3415,8 @@
     {
       "id": "national-privacy-ai-products",
       "title": "Using AI products with customer information",
+      "summary": "Be careful about putting customers’ details into AI tools. Privacy rules still apply.",
+      "audience": "business",
       "instrument": "Privacy Act 1988; OAIC guidance on commercially available AI products",
       "jurisdiction": "National",
       "products": [
@@ -3171,6 +3437,8 @@
     {
       "id": "national-spam-act",
       "title": "Marketing emails and SMS",
+      "summary": "Marketing emails and texts need the person’s consent, your contact details and an easy way to stop them.",
+      "audience": "business",
       "instrument": "Spam Act 2003 (Cth); ACMA email and SMS unsubscribe rules",
       "jurisdiction": "National",
       "products": [
@@ -3191,6 +3459,8 @@
     {
       "id": "national-sms-sender-id",
       "title": "SMS Sender ID Register",
+      "summary": "If you text customers under a business name, register the name or your texts will be marked “Unverified”.",
+      "audience": "business",
       "instrument": "ACMA SMS Sender ID Register",
       "jurisdiction": "National",
       "products": [
@@ -3211,6 +3481,8 @@
     {
       "id": "national-whs-pcbu-duty",
       "title": "Primary duty of care under model WHS laws",
+      "summary": "Every business must keep its workers and other people safe, as far as is reasonably practical.",
+      "audience": "business",
       "instrument": "Model Work Health and Safety Act, section 19 (as enacted in each jurisdiction except Victoria)",
       "jurisdiction": "National",
       "products": [
@@ -3231,6 +3503,8 @@
     {
       "id": "national-whs-incident-notification",
       "title": "Notifiable incidents",
+      "summary": "Tell the safety regulator straight away about a death, a serious injury or a dangerous incident at work.",
+      "audience": "business",
       "instrument": "Model WHS Act incident notification provisions; Model Work Health and Safety Legislation Amendment (Incident Notification) 2025",
       "jurisdiction": "National",
       "products": [
@@ -3251,6 +3525,8 @@
     {
       "id": "national-whs-swms",
       "title": "High risk construction work and SWMS",
+      "summary": "Write a safe work plan before high-risk work, such as where someone could fall more than 2 metres.",
+      "audience": "business",
       "instrument": "Model WHS Regulations; Model Code of Practice: Construction Work (November 2024)",
       "jurisdiction": "National",
       "products": [
@@ -3271,6 +3547,8 @@
     {
       "id": "national-whs-plant",
       "title": "Plant safety: suppliers, installers and guarding",
+      "summary": "Anyone who supplies or installs machinery must make sure it is safe, as far as is reasonably practical.",
+      "audience": "business",
       "instrument": "Model Code of Practice: Managing the risks of plant in the workplace (November 2024)",
       "jurisdiction": "National",
       "products": [
@@ -3291,6 +3569,8 @@
     {
       "id": "national-whs-silica",
       "title": "Cutting and drilling concrete, brick and stone (silica)",
+      "summary": "Control the dust when you cut or drill concrete, brick or stone. High-risk work needs a written plan first.",
+      "audience": "business",
       "instrument": "Model WHS Regulations, crystalline silica substances amendments 2024",
       "jurisdiction": "National",
       "products": [
@@ -3311,6 +3591,8 @@
     {
       "id": "national-whs-exposure-limits",
       "title": "Workplace exposure limits replaced exposure standards",
+      "summary": "New limits on dust and fumes at work started on 1 December 2026. States are bringing them in at different times.",
+      "audience": "business",
       "instrument": "Model Work Health and Safety (Workplace Exposure Limits) Amendment Regulations 2026",
       "jurisdiction": "National",
       "products": [
@@ -3331,6 +3613,8 @@
     {
       "id": "national-whs-first-aid",
       "title": "First aid at work",
+      "summary": "Every worker must be able to reach a first aid kit, and building sites should have trained first aiders.",
+      "audience": "business",
       "instrument": "Model Code of Practice: First aid in the workplace",
       "jurisdiction": "National",
       "products": [
@@ -3351,6 +3635,8 @@
     {
       "id": "national-whs-psychosocial",
       "title": "Psychosocial hazards",
+      "summary": "Businesses must also manage risks to workers’ mental health.",
+      "audience": "business",
       "instrument": "Model WHS Regulations psychosocial provisions; Model Code of Practice: Managing psychosocial hazards at work",
       "jurisdiction": "National",
       "products": [
@@ -3371,6 +3657,8 @@
     {
       "id": "qld-drug-alcohol-testing",
       "title": "Workplace drug and alcohol testing",
+      "summary": "Queensland law doesn’t require or ban drug and alcohol tests at work. Talk with workers before deciding.",
+      "audience": "business",
       "instrument": "WorkSafe Queensland framework: alcohol and other drugs at work (official guidance)",
       "jurisdiction": "QLD",
       "products": [
@@ -3391,6 +3679,8 @@
     {
       "id": "wa-drug-testing-limits",
       "title": "Drug tests do not measure impairment",
+      "summary": "A drug test shows someone has used a drug, not that they are affected by it. Don’t rely on tests alone.",
+      "audience": "business",
       "instrument": "WorkSafe WA guidance note: Alcohol and other drugs at the workplace",
       "jurisdiction": "WA",
       "products": [
@@ -3411,6 +3701,8 @@
     {
       "id": "vic-ohs-act",
       "title": "Victoria uses its own OHS law, not the model WHS Act",
+      "summary": "Victoria has its own work safety law, so documents written for other states need changing.",
+      "audience": "business",
       "instrument": "Occupational Health and Safety Act 2004 (Vic); Occupational Health and Safety Regulations 2017 (Vic)",
       "jurisdiction": "VIC",
       "products": [
@@ -3431,6 +3723,8 @@
     {
       "id": "vic-incident-notification",
       "title": "Victorian incident notification",
+      "summary": "In Victoria, call WorkSafe on 13 23 60 straight away after a serious incident, then write within 48 hours.",
+      "audience": "business",
       "instrument": "Occupational Health and Safety Act 2004 (Vic), notifiable incident provisions",
       "jurisdiction": "VIC",
       "products": [
@@ -3451,6 +3745,8 @@
     {
       "id": "vic-psychological-health-regs",
       "title": "Victorian psychological health regulations",
+      "summary": "Victorian employers must find and reduce risks to mental health at work. Training alone isn’t enough.",
+      "audience": "business",
       "instrument": "Occupational Health and Safety (Psychological Health) Regulations 2025 (Vic)",
       "jurisdiction": "VIC",
       "products": [
@@ -3471,6 +3767,8 @@
     {
       "id": "nsw-whs-codes-of-practice",
       "title": "NSW: approved codes of practice must be followed or matched",
+      "summary": "In NSW, follow the approved safety codes or do something at least as safe.",
+      "audience": "business",
       "instrument": "Work Health and Safety Act 2011 (NSW), section 26A",
       "jurisdiction": "NSW",
       "products": [
@@ -3491,6 +3789,8 @@
     {
       "id": "nsw-digital-work-systems",
       "title": "NSW: digital systems that allocate work",
+      "summary": "NSW has passed a law about the safety of apps that hand out work. The main parts haven’t started yet.",
+      "audience": "business",
       "instrument": "Work Health and Safety Amendment (Digital Work Systems) Act 2026 (NSW) (No. 5, 2026)",
       "jurisdiction": "NSW",
       "products": [
@@ -3511,6 +3811,8 @@
     {
       "id": "sa-swms-two-metres",
       "title": "SA: SWMS fall height lowered to 2 metres",
+      "summary": "In South Australia, building work with a possible fall of more than 2 metres now needs a written safe work plan.",
+      "audience": "business",
       "instrument": "Work Health and Safety Regulations 2012 (SA)",
       "jurisdiction": "SA",
       "products": [
@@ -3531,6 +3833,8 @@
     {
       "id": "qld-work-at-heights",
       "title": "QLD: work at heights thresholds",
+      "summary": "In Queensland, building work with a possible fall of more than 2 metres needs a written safe work plan.",
+      "audience": "business",
       "instrument": "Work Health and Safety Regulation 2011 (Qld)",
       "jurisdiction": "QLD",
       "products": [
@@ -3551,6 +3855,8 @@
     {
       "id": "tas-whs-regulator",
       "title": "WorkSafe Tasmania is the WHS regulator",
+      "summary": "WorkSafe Tasmania is who to call about work safety in Tasmania.",
+      "audience": "business",
       "instrument": "Model WHS laws as implemented in TAS",
       "jurisdiction": "TAS",
       "products": [
@@ -3571,6 +3877,8 @@
     {
       "id": "act-whs-regulator",
       "title": "WorkSafe ACT is the WHS regulator",
+      "summary": "WorkSafe ACT is who to call about work safety in the ACT.",
+      "audience": "business",
       "instrument": "Model WHS laws as implemented in ACT",
       "jurisdiction": "ACT",
       "products": [
@@ -3591,6 +3899,8 @@
     {
       "id": "nt-whs-regulator",
       "title": "NT WorkSafe is the WHS regulator",
+      "summary": "NT WorkSafe is who to call about work safety in the NT.",
+      "audience": "business",
       "instrument": "Model WHS laws as implemented in NT",
       "jurisdiction": "NT",
       "products": [
@@ -3611,6 +3921,8 @@
     {
       "id": "national-gst-tax-invoice",
       "title": "GST tax invoices",
+      "summary": "If a business charges GST and you spend more than $82.50, you can ask for a tax invoice and get it within 28 days.",
+      "audience": "home",
       "instrument": "A New Tax System (Goods and Services Tax) Act 1999; ATO ruling GSTR 2013/1 and tax invoice guidance",
       "jurisdiction": "National",
       "products": [
@@ -3631,6 +3943,8 @@
     {
       "id": "national-contractor-or-employee",
       "title": "Contractor or employee test",
+      "summary": "Whether someone is your employee depends on how the work is really done, not what the contract calls it.",
+      "audience": "business",
       "instrument": "Fair Work Act 2009 (Cth), section 15AA",
       "jurisdiction": "National",
       "products": [
@@ -3651,6 +3965,8 @@
     {
       "id": "vic-security-of-payment",
       "title": "Victoria: security of payment changes",
+      "summary": "Victoria gives builders longer to claim payment from other businesses, and limits how long payment can take.",
+      "audience": "business",
       "instrument": "Building and Construction Industry Security of Payment Act 2002 (Vic)",
       "jurisdiction": "VIC",
       "products": [
@@ -3671,6 +3987,8 @@
     {
       "id": "nsw-security-of-payment",
       "title": "NSW: security of payment",
+      "summary": "In NSW, builders can use a formal claim to get paid as work goes on, including from homeowners.",
+      "audience": "business",
       "instrument": "Building and Construction Industry Security of Payment Act 1999 (NSW)",
       "jurisdiction": "NSW",
       "products": [

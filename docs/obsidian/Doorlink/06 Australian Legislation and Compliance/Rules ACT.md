@@ -9,7 +9,7 @@ updated: 2026-12-30
 > [!info] Made from the app
 > Run `npm run notes:build` to refresh this page. Edits here are lost.
 
-Back to [[Legislation and Compliance]]. 9 rules, register version 2026.12.1.
+Back to [[Legislation and Compliance]]. 9 rules, register version 2026.12.2.
 
 > [!warning] A guide, not advice
 > Open the source and check with the council, certifier or regulator before acting.

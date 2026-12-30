@@ -27,6 +27,7 @@ const STATIC_ROUTES = [
   '/rules',
   '/data-sources',
   '/legal',
+  '/support/contact',
   ...LEGAL_CATALOGUE.map((doc) => legalHref(doc.id)),
 ]
 

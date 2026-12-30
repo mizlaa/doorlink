@@ -14,13 +14,17 @@ import { NotConnected } from '@/components/ui/NotConnected'
 import { SpecList } from '@/components/ui/Table'
 import { timingLabel } from '@/lib/pricing/booking'
 import { formatAddress } from '@/lib/business/crm'
+import { workDescription } from '@/lib/jobs/description'
+import { needsPrice } from '@/lib/jobs/measured-price'
 import { jobTitle } from '@/lib/jobs/title'
+import { lineAmountCents, type LineInput } from '@/lib/invoices/money'
+import { coveredPayments, directPaymentLabel, isDirectPayment } from '@/lib/payments/direct'
 import { jobStatus, TRANSACTION_STATUS_LABELS, type JobStatusViewer } from '@/lib/labels'
 import { BusinessTop } from '@/components/business/BusinessShell'
 import { Card, Notice, PageHeader, PrimaryLink, SectionTitle } from '@/components/business/ui'
 import { JobStatusBadge } from '@/components/jobs/JobStatusBadge'
 import { JobTransitionControls, ReviewForm, ReviewReplyForm } from './JobControls'
-import { AcceptAndPayForm, ConfirmBookingForm, JobUpdateForm, PayBalanceForm } from './FlowForms'
+import { AcceptAndPayForm, ConfirmBookingForm, JobUpdateForm, PayBalanceForm, SetPriceForm } from './FlowForms'
 import { completeOverdueJobs } from '@/lib/jobs/auto-complete'
 import { connectConfigured } from '@/lib/payments/connect'
 import { jobHasOnlinePayment } from '@/lib/payments/job-payments'
@@ -119,11 +123,12 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
         property: {
           select: { addressLine: true, suburb: true, state: true, postcode: true, accessNotes: true },
         },
-        invoices: { select: { status: true } },
+        invoices: { select: { status: true, paidCents: true } },
         appointments: {
           where: { status: { in: ['BOOKED', 'EN_ROUTE', 'IN_PROGRESS'] } },
           select: { id: true },
         },
+        _count: { select: { appointments: { where: { kind: 'MEASURE', status: 'COMPLETED' } } } },
         transactions: { orderBy: { createdAt: 'asc' } },
         updates: { orderBy: { createdAt: 'desc' }, include: { author: { select: { name: true } } } },
         workerReview: true,
@@ -158,10 +163,13 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
     mayRefund: await mayRefundJob(job, session, actor),
   })
   // Booking a visit in the calendar sets the time, so the owner isn't given a second way to do it.
-  const moves =
-    workViewer === 'manager' && job.businessId
-      ? transitions.filter((status) => status !== JobStatus.SCHEDULED)
-      : transitions
+  // Work can't be marked finished before its price is set.
+  const unpriced = needsPrice(job)
+  const moves = transitions.filter(
+    (status) =>
+      !(status === JobStatus.SCHEDULED && workViewer === 'manager' && job.businessId) &&
+      !(status === JobStatus.BUSINESS_COMPLETED && unpriced && actor !== 'admin')
+  )
   const upfront = job.transactions.find((t) => t.kind !== 'BALANCE')
   const balance = job.transactions.find((t) => t.kind === 'BALANCE')
   const online = !!upfront?.stripeAccountId && connectConfigured()
@@ -256,6 +264,15 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
   // GST is only mentioned when it is really in the price.
   const gstInPrice =
     !!job.business?.gstRegistered && job.agreedExGstCents !== null && job.agreedExGstCents < (job.agreedPriceCents ?? 0)
+  const priceLines = Array.isArray(job.priceLines) ? (job.priceLines as unknown as LineInput[]) : []
+  const measured = job._count.appointments > 0
+  // Money the business has recorded on the job's invoices, against the payments due.
+  const direct = job.transactions.filter(isDirectPayment)
+  const covered = coveredPayments(
+    direct,
+    job.invoices.filter((i) => i.status === InvoiceStatus.ISSUED).reduce((sum, i) => sum + i.paidCents, 0)
+  )
+  const closed = job.status === JobStatus.CANCELLED || job.status === JobStatus.DECLINED
   function NextStep() {
     const box = 'mb-5 rounded-lg border p-4 shadow-panel sm:p-5'
     if (current.status === JobStatus.REQUESTED) {
@@ -300,6 +317,16 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
             Accepted by {counterparty.name}. Final price {price}
             {gstInPrice ? ' inc GST' : ''}
           </p>
+          {priceLines.length > 0 && (
+            <ul className="mt-3 divide-y divide-line border-y border-line text-sm">
+              {priceLines.map((line, i) => (
+                <li key={i} className="flex justify-between gap-4 py-2">
+                  <span className="text-graphite">{line.description}</span>
+                  <span className="shrink-0 tabular-nums text-graphite">{formatMoney(lineAmountCents(line), current.currency)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
           {current.businessNote && (
             <p className="mt-2 rounded bg-paper px-3 py-2 text-sm text-graphite">“{current.businessNote}”</p>
           )}
@@ -373,6 +400,36 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
         </div>
       )
     }
+    if (unpriced && measured && actor === 'customer') {
+      return (
+        <div className={`${box} border-line bg-rail`}>
+          <p className="font-medium text-graphite">Your measure is done</p>
+          <p className="mt-1 text-sm text-graphite-soft">
+            {counterparty.name ?? 'The business'} is working out your price. You’ll be asked to accept it before any work is booked.
+          </p>
+        </div>
+      )
+    }
+    if (unpriced && measured && manager) {
+      return (
+        <div className={`${box} border-signal/40 bg-rail`}>
+          <p className="font-medium text-graphite">Next: set your price</p>
+          <p className="mb-4 mt-1 text-sm text-graphite-soft">
+            List what you’ll supply and do. The customer accepts it before you book the work or send an invoice.
+          </p>
+          <SetPriceForm jobId={current.id} gstRegistered={!!current.business?.gstRegistered} />
+        </div>
+      )
+    }
+    // The measure may have been done without anyone pressing Complete on the visit.
+    const alreadyMeasured = unpriced && manager && (
+      <details className="border-t border-line pt-1 text-sm">
+        <summary className="cursor-pointer py-3 font-medium text-signal hover:text-signal-hover">Already measured? Set your price</summary>
+        <div className="pt-2">
+          <SetPriceForm jobId={current.id} gstRegistered={!!current.business?.gstRegistered} />
+        </div>
+      </details>
+    )
     if (
       manager &&
       current.appointments.length === 0 &&
@@ -381,14 +438,16 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
       )
     ) {
       return (
-        <div
-          className={`${box} flex flex-col gap-3 border-signal/40 bg-rail sm:flex-row sm:items-center sm:justify-between`}
-        >
-          <p className="font-medium text-graphite">Next: book a visit</p>
-          <PrimaryLink href={`/business/calendar/new?job=${current.id}`}>Book a visit</PrimaryLink>
+        <div className={`${box} flex flex-col gap-3 border-signal/40 bg-rail`}>
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="font-medium text-graphite">{unpriced ? 'Next: book the measure' : 'Next: book a visit'}</p>
+            <PrimaryLink href={`/business/calendar/new?job=${current.id}`}>Book a visit</PrimaryLink>
+          </div>
+          {alreadyMeasured}
         </div>
       )
     }
+    if (alreadyMeasured) return <div className={`${box} border-line bg-rail !py-1`}>{alreadyMeasured}</div>
     if (
       manager &&
       current.invoices.every((i) => i.status === InvoiceStatus.VOID || i.status === InvoiceStatus.DRAFT) &&
@@ -518,7 +577,9 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
 
             <Card className="mb-5">
               <SectionTitle>The work</SectionTitle>
-              <p className="whitespace-pre-wrap text-sm text-graphite">{job.description}</p>
+              <p className="whitespace-pre-wrap text-sm text-graphite">
+                {workDescription(job.description, booking ? { estimate: job.priceType === 'ESTIMATE' } : null)}
+              </p>
               {job.quote?.message && (
                 <div className="mt-4 border-t border-line pt-3">
                   <p className="text-micro text-zinc-deep">What the quote covers</p>
@@ -703,9 +764,9 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
                         </span>
                       </div>
                       <p className="mt-0.5 text-micro text-zinc-deep">
-                        {payment.stripeAccountId
-                          ? TRANSACTION_STATUS_LABELS[payment.status]
-                          : 'Paid to the business directly'}
+                        {isDirectPayment(payment)
+                          ? directPaymentLabel({ paid: covered.has(payment.id), closed, viewer: actor === 'customer' ? 'customer' : 'business' })
+                          : TRANSACTION_STATUS_LABELS[payment.status]}
                         {payment.refundedCents > 0 &&
                           ` · ${formatMoney(payment.refundedCents, payment.currency)} refunded`}
                       </p>
@@ -717,9 +778,10 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
                           <div className="flex justify-between">
                             <dt className="text-graphite-soft">
                               Doorlink fee ({formatCommissionRate(payment.commissionRateBps)}{gstInPrice ? ' of ex GST' : ''})
+                              {isDirectPayment(payment) && ', recorded but not taken from this payment'}
                             </dt>
-                            <dd className="text-graphite">
-                              −{formatMoney(payment.commissionCents, payment.currency)}
+                            <dd className="shrink-0 pl-3 text-graphite">
+                              {isDirectPayment(payment) ? '' : '−'}{formatMoney(payment.commissionCents, payment.currency)}
                             </dd>
                           </div>
                           {payment.processingFeeCents !== null && (
@@ -736,7 +798,7 @@ export default async function JobDetailPage({ params, searchParams }: PageProps)
                             </dt>
                             <dd className="text-graphite">
                               {formatMoney(
-                                payment.workerPayoutCents - (payment.processingFeeCents ?? 0),
+                                isDirectPayment(payment) ? payment.grossCents : payment.workerPayoutCents - (payment.processingFeeCents ?? 0),
                                 payment.currency
                               )}
                             </dd>

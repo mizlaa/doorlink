@@ -10,7 +10,7 @@ import { notify } from '@/lib/notifications'
 import { notifyCustomer } from '@/lib/pricing/notify'
 import { prisma } from '@/lib/prisma'
 import { makeReference } from '@/lib/reference'
-import { formatTimeRange, formatWhen } from '@/lib/timezone'
+import { formatTimeRange, formatWhen, localDateString } from '@/lib/timezone'
 import { APPOINTMENT_KINDS, canMove, isLive, KIND_LABELS, LIVE_STATUSES, slotFromForm, withinWorkingHours, type AppointmentKindId } from './rules'
 
 /**
@@ -51,6 +51,10 @@ export interface BookingInput {
 }
 
 const LIVE = LIVE_STATUSES as AppointmentStatus[]
+
+/** Jobs that are over: nobody should be sent to, or reminded of, a visit on one. */
+const OVER: JobStatus[] = [JobStatus.CANCELLED, JobStatus.DECLINED, JobStatus.BUSINESS_COMPLETED, JobStatus.COMPLETED]
+export const VISIT_STILL_ON = { OR: [{ jobId: null }, { job: { status: { notIn: OVER } } }] } satisfies Prisma.AppointmentWhereInput
 
 class Clash extends Error {
   constructor(public detail: string) {
@@ -356,16 +360,48 @@ async function jobBusiness(jobId: string): Promise<BusinessContext | null> {
 }
 
 /** A cancelled job's visits leave the calendar with it, and its technicians are told. */
-export async function cancelJobVisits(tx: Tx, jobId: string, actorId: string, reason: string): Promise<void> {
-  const visits = await tx.appointment.findMany({ where: { jobId, status: { in: LIVE } }, select: { id: true, title: true, technicianId: true, startsAt: true, timezone: true } })
+export async function cancelJobVisits(tx: Tx, jobId: string, actorId: string | null, reason: string): Promise<void> {
+  await cancelVisits(tx, await liveVisits(tx, jobId), actorId, reason, 'The job was cancelled.')
+}
+
+/**
+ * Finished work closes the job's visits too: today's and earlier ones
+ * happened, and one booked for a later day is no longer needed.
+ */
+export async function finishJobVisits(tx: Tx, jobId: string, actorId: string | null): Promise<void> {
+  const now = new Date()
+  const visits = await liveVisits(tx, jobId)
+  const later = visits.filter((v) => v.status === AppointmentStatus.BOOKED && localDateString(v.startsAt, v.timezone) > localDateString(now, v.timezone))
+  await completeVisits(tx, visits.filter((v) => !later.includes(v)), actorId, 'The work was marked finished.')
+  await cancelVisits(tx, later, actorId, 'The work was finished before this visit.', 'The work is already finished.')
+}
+
+/** Pricing a job says its measure has been done, whether or not anyone pressed "Complete" on the visit. */
+export async function finishJobMeasures(tx: Tx, jobId: string, actorId: string): Promise<void> {
+  const visits = await liveVisits(tx, jobId)
+  await completeVisits(tx, visits.filter((v) => v.kind === AppointmentKind.MEASURE && v.startsAt <= new Date()), actorId, 'The price was set.')
+}
+
+const liveVisits = (tx: Tx, jobId: string) =>
+  tx.appointment.findMany({ where: { jobId, status: { in: LIVE } }, select: { id: true, title: true, kind: true, status: true, technicianId: true, startsAt: true, timezone: true } })
+type LiveVisit = Awaited<ReturnType<typeof liveVisits>>[number]
+
+async function completeVisits(tx: Tx, visits: LiveVisit[], actorId: string | null, note: string): Promise<void> {
+  for (const visit of visits) {
+    await tx.appointment.update({ where: { id: visit.id }, data: { status: AppointmentStatus.COMPLETED, completedAt: new Date(), version: { increment: 1 } } })
+    await tx.appointmentEvent.create({ data: { appointmentId: visit.id, type: 'COMPLETED', actorId, note } })
+  }
+}
+
+async function cancelVisits(tx: Tx, visits: LiveVisit[], actorId: string | null, reason: string, note: string): Promise<void> {
   for (const visit of visits) {
     await tx.appointment.update({
       where: { id: visit.id },
       data: { status: AppointmentStatus.CANCELLED, cancelledAt: new Date(), cancelReason: reason, version: { increment: 1 } },
     })
-    await tx.appointmentEvent.create({ data: { appointmentId: visit.id, type: 'CANCELLED', actorId, note: 'The job was cancelled.' } })
+    await tx.appointmentEvent.create({ data: { appointmentId: visit.id, type: 'CANCELLED', actorId, note } })
     if (visit.technicianId && visit.technicianId !== actorId)
-      await notify({ userId: visit.technicianId, type: NotificationType.APPOINTMENT, title: `Visit cancelled: ${visit.title}`, body: `${formatWhen(visit.startsAt, visit.timezone)}. The job was cancelled.`, href: '/today' }, tx)
+      await notify({ userId: visit.technicianId, type: NotificationType.APPOINTMENT, title: `Visit cancelled: ${visit.title}`, body: `${formatWhen(visit.startsAt, visit.timezone)}. ${note}`, href: '/today' }, tx)
   }
 }
 
@@ -405,7 +441,7 @@ export async function moveAppointment(
 ): Promise<{ ok: boolean; error?: string }> {
   const appointment = await prisma.appointment.findFirst({
     where: { id, businessId: context.businessId },
-    include: { job: { select: { id: true, status: true, reference: true, customerId: true, workerId: true } } },
+    include: { job: { select: { id: true, status: true, reference: true, customerId: true, workerId: true, agreedPriceCents: true } } },
   })
   if (!appointment) return { ok: false, error: 'Visit not found.' }
   // A technician works their own visits; the office can move any.
@@ -453,9 +489,12 @@ export async function moveAppointment(
         await tx.jobStatusEvent.create({ data: { jobId: job.id, fromStatus: JobStatus.IN_PROGRESS, toStatus: JobStatus.BUSINESS_COMPLETED, actorId: actor.userId, note: 'Work completed on site.' } })
         jobBusinessCompleted = true
       } else if (!jobDone && current === JobStatus.IN_PROGRESS) {
-        // A measure is done; the job goes back to waiting for its price.
-        await tx.job.update({ where: { id: job.id }, data: { status: JobStatus.ACCEPTED, scheduledAt: null } })
-        await tx.jobStatusEvent.create({ data: { jobId: job.id, fromStatus: JobStatus.IN_PROGRESS, toStatus: JobStatus.ACCEPTED, actorId: actor.userId, note: 'Measure completed. Awaiting price.' } })
+        // A measure is done; the job goes back to waiting for its price, or for its next visit when it has one.
+        const paid = await tx.transaction.count({ where: { jobId: job.id, status: TransactionStatus.PAID } })
+        const back = paid > 0 ? JobStatus.PAYMENT_CONFIRMED : JobStatus.ACCEPTED
+        await tx.job.update({ where: { id: job.id }, data: { status: back, scheduledAt: null } })
+        await tx.jobStatusEvent.create({ data: { jobId: job.id, fromStatus: JobStatus.IN_PROGRESS, toStatus: back, actorId: actor.userId, note: job.agreedPriceCents === null ? 'Measure completed. Awaiting price.' : 'Measure completed.' } })
+        await syncJobWithAppointments(tx, job.id, actor.userId)
       } else {
         await syncJobWithAppointments(tx, job.id, actor.userId)
       }
@@ -485,7 +524,7 @@ export async function moveAppointment(
       await notifyCustomer(job.customerId, {
         type: NotificationType.APPOINTMENT,
         title: 'Your measure is done',
-        body: `${context.name} will send your price shortly.`,
+        body: job.agreedPriceCents === null ? `${context.name} will send your price to accept next.` : `${context.name} will book the next visit with you.`,
         href: `/jobs/${job.id}`,
       }, { email: false })
   }

@@ -45,10 +45,10 @@ export function ReviewStep({
 
   return (
     <>
-      <dl className="dz-review">
+      <div className="dz-review">
         {reviewGroups(spec).map((group) => (
           <div key={group.step} className="dz-review-group">
-            <div>
+            <dl>
               {[...group.rows, ...(group.step === 'size' && clear ? [clear] : [])].map((row) => (
                 <div key={row.label} className="dz-review-row">
                   <dt>{row.label}</dt>
@@ -58,13 +58,13 @@ export function ReviewStep({
                   </dd>
                 </div>
               ))}
-            </div>
+            </dl>
             <button type="button" className="dz-link" onClick={() => onStep(group.step)}>
               Change<span className="sr-only"> {STEP_LABELS[group.step].toLowerCase()}</span>
             </button>
           </div>
         ))}
-      </dl>
+      </div>
 
       <div className="dz-export">
         <button type="button" className="dz-chip" onClick={() => window.print()}>

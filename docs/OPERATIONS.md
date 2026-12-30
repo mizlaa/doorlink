@@ -22,16 +22,22 @@ npm run db:deploy        # all migrations, row security, then the rows the app n
 
 # A database first made with `prisma db push` (production today), once only.
 # Back up first (section 6), and try it on a copy.
+npm run db:check         # look first: only LegalAcceptance and ContactMessage should be missing, or nothing
 npm run db:constraints
 npx prisma migrate resolve --applied 0_init
 npm run db:deploy
 
-# Either way, confirm nothing is left to apply ("No difference detected."):
+# Either way, confirm nothing is left to apply ("No difference detected." and
+# "All 6 database rules are in place."):
 npm run db:check
 ```
 
 `migrate resolve` runs nothing. It records that the first migration is already
 there. Skipping it makes `db:deploy` stop safely with error P3005.
+
+The newer migrations skip tables that `db:push` already made. If `db:deploy`
+says P3009 ("found failed migrations"), follow "If it gets stuck" in
+`MIGRATION.md`. `scripts/ops/test-upgrade.sh` tests all of this.
 
 The last part of `db:deploy` is `npm run db:reference`. It adds the rows the
 app can't do without: the services installers and customers choose from, the
@@ -41,8 +47,9 @@ again on the live database and never undoes a change made in Admin. The demo
 seed (`db:seed`, never on the live database) uses the same list.
 
 To change the database: edit `prisma/schema.prisma`, run `npm run db:migrate`
-on a local database, and commit the new folder. `npm run db:push` is still
-fine for a throwaway local database, but never use it on production. The older
+on a local database, and commit the new folder. Write new tables with
+`IF NOT EXISTS`. `npm run db:push` is still fine for a throwaway local
+database, but never use it on production. The older
 `prisma/sql/2026-11-operations.sql` is history: `0_init` includes it.
 
 Replit note: the enum `AssetType` is mapped to `asset_type` in the schema. If
@@ -79,7 +86,8 @@ get in: the app refuses a login whose address isn't confirmed, but with the
 setting off Supabase marks every address as confirmed. After signing up,
 people see "Check your email to finish signing up", with a button to send it
 again. Signing in too early shows the same thing. `@demo.doorlink`
-accounts are always refused in production. URL configuration: add
+accounts are always refused in production. URL configuration: set the
+Site URL to `https://<site>` (the emailed links start with it) and add
 `https://<site>/auth/confirm` to the redirect URLs. Set the "Confirm signup"
 email template's link to
 `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email&next=/welcome`

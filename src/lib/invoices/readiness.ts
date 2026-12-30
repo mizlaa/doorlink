@@ -1,4 +1,5 @@
 import type { JobStatus } from '@prisma/client'
+import { needsPrice } from '@/lib/jobs/measured-price'
 
 /** Job stages that can be invoiced: the price is agreed and the job is going ahead or done. */
 export const BILLABLE_STATUSES: JobStatus[] = [
@@ -11,7 +12,8 @@ export const BILLABLE_STATUSES: JobStatus[] = [
 ]
 
 /** Why a job can't be invoiced yet, in one line, or null when it can. */
-export function invoiceProblem(status: JobStatus): string | null {
+export function invoiceProblem({ status, agreedPriceCents }: { status: JobStatus; agreedPriceCents: number | null }): string | null {
+  if (needsPrice({ status, agreedPriceCents })) return 'This job has no agreed price yet. Set your price on the job, then invoice it once the customer accepts.'
   if (BILLABLE_STATUSES.includes(status)) return null
   switch (status) {
     case 'REQUESTED':

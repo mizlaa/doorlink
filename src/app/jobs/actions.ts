@@ -14,8 +14,9 @@ import { notifyCustomer } from '@/lib/pricing/notify'
 import { mediaUploadsAvailable, readImageFiles, saveImages } from '@/lib/media'
 import { notify } from '@/lib/notifications'
 import { ADMIN_TWO_STEP_MESSAGE, adminTwoStepMissing } from '@/lib/admin-access'
-import { cancelJobVisits, scheduleJobVisit } from '@/lib/appointments'
+import { cancelJobVisits, finishJobVisits, scheduleJobVisit } from '@/lib/appointments'
 import { jobTimezone, mayRefundJob, resolveJobActor } from '@/lib/business/access'
+import { needsPrice } from '@/lib/jobs/measured-price'
 import { jobStatus } from '@/lib/labels'
 import { parseZonedDateTime } from '@/lib/timezone'
 
@@ -90,6 +91,8 @@ export async function transitionJobAction(
             : `You can't move this job from ${named(job.status)} to ${named(next)}.`,
       }
     }
+    if (next === JobStatus.BUSINESS_COMPLETED && actor !== 'admin' && needsPrice(job))
+      return { error: actor === 'technician' ? 'This job has no price yet. Ask the owner or a manager to set it first.' : 'Set your price first, so the customer can accept it.' }
     // A job's time lives on its visit in the calendar, so this books one or
     // moves it. That sets the job's status and tells the customer too.
     if (next === JobStatus.SCHEDULED) {
@@ -139,6 +142,7 @@ export async function transitionJobAction(
       })
       if (moved.count === 0) throw new StaleJobError()
       if (next === JobStatus.CANCELLED) await cancelJobVisits(tx, job.id, session.userId, parsed.data.note ?? 'The job was cancelled.')
+      if (next === JobStatus.BUSINESS_COMPLETED || next === JobStatus.COMPLETED) await finishJobVisits(tx, job.id, session.userId)
 
       if (next === JobStatus.DISPUTED && job.customerId) {
         await tx.dispute.create({

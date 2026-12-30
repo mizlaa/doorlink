@@ -9,7 +9,7 @@ updated: 2026-12-30
 > [!info] Made from the app
 > Run `npm run notes:build` to refresh this page. Edits here are lost.
 
-Back to [[Legislation and Compliance]]. 66 rules, register version 2026.12.1.
+Back to [[Legislation and Compliance]]. 64 rules, register version 2026.12.2.
 
 > [!warning] A guide, not advice
 > Open the source and check with the council, certifier or regulator before acting.
@@ -64,25 +64,14 @@ Where the Livable Housing Design Standard applies to a new dwelling, any gate al
 
 ### Garage doors and other large access doors standard
 
-Covers design, construction and installation of garage doors and other large access doors in external walls for openings up to three metres high. It sets door classifications, ultimate wind pressure ratings and wind-borne debris impact ratings, and deals with loads passed to the supporting structure. It is not a gate, fence or motor standard.
+Covers design, construction and installation of garage doors and other large access doors in external walls for openings up to 3 m high. It sets door classifications, ultimate wind pressure ratings and wind-borne debris impact ratings, and deals with the loads the door passes to the building. NCC 2025 references the 2012 edition with Amendment 1. It is not a gate, fence, window shutter or motor standard.
 
 - **Comes from:** AS/NZS 4505:2012 incorporating Amendment 1:2015 (reconfirmed 2017)
 - **Applies to:** Garage doors, Roller shutters
 - **Status:** Listed as current; reconfirmed 2017. No newer edition was found. One trade source says it is under revision, which was not confirmed.
-- **Who signs it off:** Door manufacturer supplies the wind rating; an engineer is needed for designs outside the standard.
+- **Who signs it off:** Door manufacturer or an engineer supplies the wind rating; doors over 3 m high fall outside the standard and need an engineer.
 - **Source:** [Intertek Inform](https://www.intertekinform.com/en-au/standards/as-nzs-4505-2012-116201_saig_as_as_251817/)
 - **Paid standard:** the full text has not been read
-- **Checked:** 2026-12-30, from a search extract
-
-### Building code calls up AS/NZS 4505 in higher wind regions
-
-NCC 2022 lists AS/NZS 4505 for garage and other large access doors in openings up to 3 m high in external walls in wind regions B, C or D. The NCC 2025 text refers to regions B2, C or D. Other buildings and wind regions still have general structural requirements. Which edition applies depends on the state or territory.
-
-- **Comes from:** NCC Housing Provisions clause 2.2.4 (NCC 2022 and NCC 2025)
-- **Applies to:** Garage doors, Roller shutters
-- **Status:** NCC 2025: VIC from 1 May 2026; WA and ACT from 1 May 2026 with a 12-month transition listed by the ABCB (one trade source says 6 months for the ACT); NSW, QLD and SA building volumes from 1 May 2027. Tasmania used it from 1 May 2026, returned to NCC 2022 from 5 June 2026, and moves to NCC 2025 on 1 May 2027. NT has set no date.
-- **Who signs it off:** Building certifier or surveyor; structural engineer where the deemed-to-satisfy path does not fit.
-- **Source:** [ABCB National Construction Code](https://www.abcb.gov.au/editions/ncc-2025/adopted/housing-provisions/2-structure/part-22-structural-provisions)
 - **Checked:** 2026-12-30, from a search extract
 
 ### Garage doors in high-wind regions (NCC 2025)
@@ -90,7 +79,7 @@ NCC 2022 lists AS/NZS 4505 for garage and other large access doors in openings u
 Where NCC 2025 applies, garage doors and other large access doors in openings up to 3 m high in external walls must meet AS/NZS 4505 if the building is in wind region B2, C or D. This clause does not address gates or fences.
 
 - **Comes from:** ABCB Housing Provisions Standard, NCC 2025, clause 2.2.4
-- **Applies to:** Garage doors
+- **Applies to:** Garage doors, Roller shutters
 - **Status:** In force where NCC 2025 is adopted; from 1 May 2027 in NSW, QLD, SA and TAS
 - **Who signs it off:** Site wind classification by a building designer or structural engineer; manufacturer evidence of door rating; certifier accepts
 - **Source:** [ABCB - NCC 2025 Housing Provisions Part 2.2 Structural provisions](https://www.abcb.gov.au/editions/ncc-2025/adopted/housing-provisions/2-structure/part-22-structural-provisions)
@@ -98,25 +87,13 @@ Where NCC 2025 applies, garage doors and other large access doors in openings up
 
 ### Garage doors in cyclonic regions (NCC 2022)
 
-Where NCC 2022 still applies, the national clause calls up AS/NZS 4505 for garage doors and other large access doors in external wall openings up to 3 m high in wind regions C and D only. Region B2 was added in NCC 2025.
+Where NCC 2022 still applies, the national clause calls up AS/NZS 4505 for garage doors and other large access doors in external wall openings up to 3 m high in wind regions C and D only. Western Australia's variation adds region B. Region B2 was added to the national clause in NCC 2025. Other regions still have general structural requirements.
 
 - **Comes from:** ABCB Housing Provisions Standard, NCC 2022, clause 2.2.4(q)
-- **Applies to:** Garage doors
+- **Applies to:** Garage doors, Roller shutters
 - **Status:** In force in NSW, QLD, SA, TAS and NT; optional during the ACT and WA transitions
 - **Who signs it off:** Site wind classification by a building designer or structural engineer; certifier accepts
 - **Source:** [ABCB - NCC 2022 Housing Provisions Part 2.2 Structural provisions](https://ncc.abcb.gov.au/editions/ncc-2022/adopted/housing-provisions/2-structure/part-22-structural-provisions)
-- **Checked:** 2026-12-30, from a search extract
-
-### Garage door wind standard
-
-The published scope covers design, construction and installation of garage doors and other large access doors in external walls, for openings up to 3 m high, including evaluating the loads the door transfers to the building. NCC 2025 references the 2012 edition with Amendment 1. Do not assume it covers gates or window shutters.
-
-- **Comes from:** AS/NZS 4505:2012 (incorporating Amendment 1) Garage doors and other large access doors
-- **Applies to:** Garage doors
-- **Status:** Current edition referenced by NCC 2025; reported as reconfirmed 2017
-- **Who signs it off:** Manufacturer or engineer provides compliance evidence; doors over 3 m high fall outside the scope
-- **Source:** [ABCB - NCC 2025 Volume Two Referenced documents](https://ncc.abcb.gov.au/editions/ncc-2025/adopted/volume-two/2-referenced-documents/referenced-documents)
-- **Paid standard:** the full text has not been read
 - **Checked:** 2026-12-30, from a search extract
 
 ### Wind loads: AS 4055 or AS/NZS 1170.2

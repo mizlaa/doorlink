@@ -144,12 +144,12 @@ git reset --hard origin/replit-ui-improvements
 
 ```
 npm install
-npm run db:push
+npm run db:deploy
 npm run db:seed
 npm run dev
 ```
 
-A 500 about a missing table means `db:push` has not run — that should stay loud.
+A 500 about a missing table means `db:deploy` has not run — that should stay loud.
 
 ## If the Repl disappears
 

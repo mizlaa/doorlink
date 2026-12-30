@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { businessContexts, roleAtLeast } from '@/lib/business/access'
 import { formatAddress } from '@/lib/business/crm'
-import { APPOINTMENT_INCLUDE, type AppointmentWithRelations } from '@/lib/appointments'
+import { APPOINTMENT_INCLUDE, VISIT_STILL_ON, type AppointmentWithRelations } from '@/lib/appointments'
 import { isLive, KIND_LABELS, STATUS_LABELS } from '@/lib/appointments/rules'
 import { parseDesign } from '@/lib/configurator/design'
 import { mediaUploadsAvailable } from '@/lib/media'
@@ -66,6 +66,7 @@ export default async function TodayPage() {
       }),
       prisma.appointment.findMany({
         where: {
+          ...VISIT_STILL_ON,
           businessId: context.businessId,
           technicianId: session.userId,
           startsAt: { gte: range.end },

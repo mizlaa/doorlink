@@ -89,7 +89,7 @@ export async function bookQuoteAction(_prev: BookingState, formData: FormData): 
           ? `motor included${option.motorBrand ? ` (${motorLabel(quote.product, option.motorBrand)})` : ''}`
           : 'no motor'
       } · ${INSTALLATION_LABELS[option.installation].toLowerCase()}`,
-      `Total ${formatMoney(option.totalIncGstCents, option.currency)}${profile.gstRegistered && option.gstCents > 0 ? ' inc GST' : ''}`,
+      // The price isn't in here: it lives on the job, where the business may still confirm another.
       // The full design stays on the quote; the job carries what the
       // business needs at a glance.
       describeSpec(spec)

@@ -122,6 +122,13 @@ export default async function SupportPage() {
             <PrimaryLink href="/sign-in?next=/support/new">Sign in and ask</PrimaryLink>
             <SecondaryLink href="/register?next=/support/new">Create a free account</SecondaryLink>
           </div>
+          <p className="mt-4 text-sm text-graphite-soft">
+            No account? For a privacy request, a complaint or something unsafe,{' '}
+            <Link href="/support/contact" className="font-medium text-signal underline underline-offset-2 hover:text-signal-hover">
+              contact us here
+            </Link>
+            .
+          </p>
         </section>
       )}
     </>

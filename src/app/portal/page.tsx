@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { redirect } from 'next/navigation'
 import { AppointmentStatus, InvoicePaymentStatus, InvoiceStatus } from '@prisma/client'
 import { getSession } from '@/lib/auth'
+import { VISIT_STILL_ON } from '@/lib/appointments'
 import { KIND_LABELS } from '@/lib/appointments/rules'
 import { logoUrl } from '@/lib/branding/brand'
 import { parseDesign } from '@/lib/configurator/design'
@@ -40,7 +41,7 @@ export default async function PortalPage({ searchParams }: { searchParams: Promi
     only ? Promise.resolve([]) : prisma.automatedQuote.findMany({ where: { customerId: session.userId }, orderBy: { createdAt: 'desc' }, take: 10, select: { reference: true, businessName: true, status: true, createdAt: true } }),
     prisma.job.findMany({ where: { customerId: session.userId, ...businessFilter }, orderBy: { updatedAt: 'desc' }, take: 20, select: { id: true, reference: true, title: true, description: true, status: true, lead: { select: { title: true } }, automatedQuote: { select: { product: true, widthMm: true, heightMm: true } }, business: { select: { businessKey: true } } } }),
     prisma.appointment.findMany({
-      where: { customer: mine, ...businessFilter, status: { in: [AppointmentStatus.BOOKED, AppointmentStatus.EN_ROUTE, AppointmentStatus.IN_PROGRESS] }, endsAt: { gte: new Date() } },
+      where: { ...VISIT_STILL_ON, customer: mine, ...businessFilter, status: { in: [AppointmentStatus.BOOKED, AppointmentStatus.EN_ROUTE, AppointmentStatus.IN_PROGRESS] }, endsAt: { gte: new Date() } },
       orderBy: { startsAt: 'asc' },
       take: 10,
       select: { id: true, kind: true, status: true, startsAt: true, endsAt: true, jobId: true, technician: { select: { name: true } }, business: { select: { businessKey: true, timezone: true } }, property: { select: { addressLine: true, suburb: true } } },

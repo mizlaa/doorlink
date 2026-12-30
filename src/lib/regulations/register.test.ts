@@ -27,6 +27,26 @@ describe('the rules register', () => {
     expect(rules.every((rule) => rule.products.includes('all') || rule.products.includes('fence'))).toBe(true)
   })
 
+  it('leaves business-only rules out for a home, and hides nothing from a business', () => {
+    const everything = findRules({ state: 'NSW', product: 'garage-door' })
+    const home = findRules({ state: 'NSW', product: 'garage-door', audience: 'home' })
+    expect(home.length).toBeGreaterThan(5)
+    expect(home.length).toBeLessThan(everything.length / 2)
+    expect(home.every((rule) => rule.audience === 'home' && rule.topic !== 'whs')).toBe(true)
+    expect(findRules({ state: 'NSW', product: 'garage-door', audience: 'business' })).toEqual(everything)
+  })
+
+  it('gives one answer on where the 2022 code asks for wind-rated garage doors', () => {
+    const about2022 = REGISTER.records.filter((rule) => rule.jurisdiction === 'National' && rule.topic === 'wind-structural' && /NCC 2022/.test(rule.requirement))
+    expect(about2022.map((rule) => rule.id)).toEqual(['national-garage-door-wind-ncc-2022'])
+    expect(about2022[0].requirement).toContain('wind regions C and D only')
+  })
+
+  it('refuses a summary full of codes', () => {
+    const bad = { ...REGISTER.records[0], summary: 'See AS/NZS 4505 and H7D4.' }
+    expect(registerProblems({ ...REGISTER, records: [bad] })).toEqual([`${bad.id}: summary uses a code or technical word`])
+  })
+
   it('counts down to the next check', () => {
     const rule = { checkedOn: '2026-01-01' } as Rule
     expect(daysToReview(rule, new Date('2026-01-11T00:00:00Z'), 30)).toBe(20)

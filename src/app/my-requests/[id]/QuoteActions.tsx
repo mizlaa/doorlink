@@ -40,7 +40,7 @@ export function AcceptQuoteButton({
       {/* The price being agreed to, so a quote revised meanwhile isn't accepted unseen. */}
       <input type="hidden" name="shownAmountCents" value={amountCents} />
       <p className="text-sm text-graphite">
-        Hire this technician for {amountLabel}? Every other quote on this request will be declined.
+        Hire this technician for {amountLabel}, the full price? Every other quote on this request will be declined.
       </p>
       <AcceptTerms context="hire" />
       <div className="flex flex-wrap items-center gap-2">

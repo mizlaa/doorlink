@@ -1,13 +1,14 @@
 'use client'
 
-import { useActionState, useState } from 'react'
+import { useActionState, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { AU_STATES } from '@/lib/australia'
 import { keepValuesOnSubmit } from '@/lib/keep-form-values'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select, Textarea } from '@/components/ui/Field'
 import { cn } from '@/lib/utils'
-import { requestMeasureAction, type MeasureState } from './actions'
+import { stateForPostcode } from '@/lib/location'
+import { measureCompaniesAction, requestMeasureAction, type MeasureLookup, type MeasureState } from './actions'
 
 const initialState: MeasureState = {}
 
@@ -18,17 +19,10 @@ const TIMES = [
   { id: 'flexible', label: 'I’m flexible' },
 ]
 
-export interface MeasureCompany {
-  key: string
-  name: string
-  verified: boolean
-  rating: string | null
-}
-
 export function MeasureForm({
   spec,
   defaults,
-  companies,
+  initialLookup,
   preselected,
   idempotencyKey: initialKey,
 }: {
@@ -36,15 +30,53 @@ export function MeasureForm({
   idempotencyKey: string
   spec: string
   defaults: { name: string; email: string; phone: string; suburb: string; state: string; postcode: string }
-  companies: MeasureCompany[]
+  /** Who covers the area we already know they're in, or null when we don't know it. */
+  initialLookup: MeasureLookup | null
   preselected: string | null
 }) {
   const [state, formAction, pending] = useActionState(requestMeasureAction, initialState)
   // Made once per form, so a double tap or a retry is the same request.
   const [idempotencyKey] = useState(initialKey)
-  const [chosen, setChosen] = useState<string[]>(() =>
-    preselected && companies.some((c) => c.key === preselected) ? [preselected] : companies.slice(0, 5).map((c) => c.key)
-  )
+  const pick = (found: MeasureLookup | null) => {
+    const keys = (found?.companies ?? []).map((c) => c.key)
+    return preselected && keys.includes(preselected) ? [preselected] : keys.slice(0, 5)
+  }
+  const [lookup, setLookup] = useState(initialLookup)
+  const [looking, setLooking] = useState(false)
+  const [chosen, setChosen] = useState<string[]>(() => pick(initialLookup))
+  const companies = lookup?.companies ?? []
+  const stateField = useRef<HTMLSelectElement>(null)
+  const latest = useRef(initialLookup?.postcode ?? '')
+
+  const show = (found: MeasureLookup | null) => {
+    latest.current = found?.postcode ?? ''
+    setLookup(found)
+    setChosen(pick(found))
+  }
+
+  /** Who covers the area is looked up as the postcode is typed, so nobody is asked unseen. */
+  const lookUp = async (postcode: string) => {
+    if (postcode === latest.current) return
+    latest.current = postcode
+    setLookup(null)
+    setChosen([])
+    const usual = stateForPostcode(postcode)
+    if (!usual) return setLooking(false)
+    if (stateField.current) stateField.current.value = usual
+    setLooking(true)
+    const found = await measureCompaniesAction({ spec, postcode }).catch(() => null)
+    // A later keystroke may have asked about somewhere else by now.
+    if (latest.current !== postcode) return
+    setLooking(false)
+    if (found) show(found)
+    else latest.current = ''
+  }
+
+  // Sent without choosing (a slow connection, say): the answer brings back who there is to choose from.
+  useEffect(() => {
+    if (state.lookup) show(state.lookup)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per answer
+  }, [state])
   const toggle = (key: string) => setChosen((current) => (current.includes(key) ? current.filter((k) => k !== key) : [...current, key].slice(0, 5)))
 
   return (
@@ -65,7 +97,7 @@ export function MeasureForm({
             <Input id="suburb" name="suburb" required autoComplete="address-level2" defaultValue={defaults.suburb} />
           </Field>
           <Field label="State" htmlFor="state">
-            <Select id="state" name="state" required defaultValue={defaults.state}>
+            <Select ref={stateField} id="state" name="state" required defaultValue={defaults.state}>
               <option value="">–</option>
               {AU_STATES.map((s) => (
                 <option key={s} value={s}>
@@ -75,7 +107,16 @@ export function MeasureForm({
             </Select>
           </Field>
           <Field label="Postcode" htmlFor="postcode">
-            <Input id="postcode" name="postcode" required inputMode="numeric" maxLength={4} autoComplete="postal-code" defaultValue={defaults.postcode} />
+            <Input
+              id="postcode"
+              name="postcode"
+              required
+              inputMode="numeric"
+              maxLength={4}
+              autoComplete="postal-code"
+              defaultValue={defaults.postcode}
+              onChange={(event) => void lookUp(event.target.value.trim())}
+            />
           </Field>
         </div>
       </fieldset>
@@ -153,6 +194,10 @@ export function MeasureForm({
             })}
           </ul>
         </fieldset>
+      ) : !lookup ? (
+        <p role="status" className="rounded-lg border border-dashed border-line bg-rail px-4 py-3 text-sm text-graphite-soft">
+          {looking ? 'Looking for companies near you…' : 'Companies that cover your postcode will show here, so you can choose who to ask.'}
+        </p>
       ) : (
         <p className="rounded-lg border border-dashed border-line bg-rail px-4 py-3 text-sm text-graphite-soft">
           <span className="font-medium text-graphite">No company on Doorlink covers this area yet.</span> You can save your request here, or{' '}
@@ -169,8 +214,8 @@ export function MeasureForm({
         </p>
       )}
 
-      <Button type="submit" size="lg" className="h-12" disabled={pending || (companies.length > 0 && chosen.length === 0)}>
-        {pending ? 'Sending…' : companies.length > 0 ? 'Send measure request' : 'Save measure request'}
+      <Button type="submit" size="lg" className="h-12" disabled={pending || looking || (companies.length > 0 && chosen.length === 0)}>
+        {pending ? 'Sending…' : lookup && companies.length === 0 ? 'Save measure request' : 'Send measure request'}
       </Button>
       <p className="-mt-2 text-center text-micro text-zinc-deep">Free. No obligation. Your design goes with it.</p>
     </form>

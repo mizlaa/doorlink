@@ -4,6 +4,7 @@ import { JobStatus, NotificationType, Prisma } from '@prisma/client'
 import { z } from 'zod'
 import { AU_STATES, isAuPostcode } from '@/lib/australia'
 import { isAuPhone } from '@/lib/business-details'
+import { stateMismatch } from '@/lib/location'
 import { designAsBrief, parseDesign, type Design } from '@/lib/configurator/design'
 import { describeSpec, familyOf, type DoorSpec } from '@/lib/configurator/options'
 import { upsertBusinessCustomer, upsertProperty } from '@/lib/business/crm'
@@ -12,6 +13,7 @@ import type { BusinessContext } from '@/lib/business/access'
 import { notify } from '@/lib/notifications'
 import { businessCard, businessWorker } from '@/lib/pricing/business'
 import { eligibleBusinesses } from '@/lib/pricing/compare'
+import { localCompanies } from '@/lib/pricing/local'
 import { notifyBusiness, notifyCustomer } from '@/lib/pricing/notify'
 import { productForSpec, productLabel } from '@/lib/pricing/products'
 import { prisma } from '@/lib/prisma'
@@ -77,6 +79,8 @@ export function readMeasureForm(formData: FormData): { ok: true; data: MeasureIn
     idempotencyKey: get('idempotencyKey'),
   })
   if (!parsed.success) return { ok: false, error: parsed.error.issues[0]?.message ?? 'Check the form.' }
+  const mismatch = stateMismatch(parsed.data.state, parsed.data.postcode)
+  if (mismatch) return { ok: false, error: mismatch }
   let spec: Design
   try {
     spec = parseDesign(JSON.parse(get('spec')))
@@ -104,10 +108,32 @@ export function designTitle(spec: DoorSpec): string {
   return familyOf(spec.productType) === 'garage' ? `${type} garage door` : type
 }
 
+export interface MeasureCompany {
+  key: string
+  name: string
+  verified: boolean
+  rating: string | null
+}
+
+/** The companies a customer can ask for a measure at this postcode. */
+export async function measureCompanies(spec: DoorSpec, postcode: string): Promise<MeasureCompany[]> {
+  const local = await localCompanies(spec, postcode, { showPrices: false, limit: 8 })
+  return local.map((c) => ({
+    key: c.key,
+    name: c.name,
+    verified: c.verified,
+    rating: c.ratingAvg !== null && c.ratingCount > 0 ? `${c.ratingAvg.toFixed(1)} from ${c.ratingCount} review${c.ratingCount === 1 ? '' : 's'}` : null,
+  }))
+}
+
+/** Companies cover the postcode, but the customer hasn't picked any of them. */
+export class ChooseCompaniesError extends Error {}
+
 /**
- * Creates the request and asks the chosen local companies. Safe to call
- * twice with the same idempotency key: the second call returns the first
- * request.
+ * Creates the request and asks the local companies the customer chose, and
+ * no others. With none chosen it is only saved when no company covers the
+ * postcode. Safe to call twice with the same idempotency key: the second
+ * call returns the first request.
  */
 export async function createMeasureRequest(customerId: string, input: MeasureInput): Promise<{ reference: string; recipients: number; created: boolean }> {
   const existing = await prisma.serviceRequest.findUnique({
@@ -118,10 +144,8 @@ export async function createMeasureRequest(customerId: string, input: MeasureInp
 
   const { product } = productForSpec(input.spec)
   const eligible = await eligibleBusinesses(product, input.postcode)
-  const chosen = (input.businessKeys.length > 0 ? eligible.filter((e) => input.businessKeys.includes(e.profile.businessKey)) : eligible).slice(
-    0,
-    MAX_RECIPIENTS
-  )
+  const chosen = eligible.filter((e) => input.businessKeys.includes(e.profile.businessKey)).slice(0, MAX_RECIPIENTS)
+  if (chosen.length === 0 && eligible.length > 0) throw new ChooseCompaniesError()
   const title = designTitle(input.spec)
 
   let request
@@ -175,8 +199,8 @@ export async function createMeasureRequest(customerId: string, input: MeasureInp
     chosen.map((c) =>
       notifyBusiness(profileKey(c.profile), {
         type: NotificationType.SERVICE_REQUEST,
-        title: `Measure request: ${title} in ${input.suburb}`,
-        body: `${input.contactName.split(' ')[0]} would like an on-site measure for a ${productLabel(product).toLowerCase()} ${input.spec.widthMm} × ${input.spec.heightMm} mm. Accept it to get their details.`,
+        title: `Free measure request: ${title} in ${input.suburb}`,
+        body: `${input.contactName.split(' ')[0]} would like an on-site measure for a ${productLabel(product).toLowerCase()} ${input.spec.widthMm} × ${input.spec.heightMm} mm. The visit is free for the customer. Accept it to get their details.`,
         href: '/business/requests',
       })
     )
@@ -193,6 +217,8 @@ export class RequestError extends Error {}
  * can win, however many press the button at once.
  */
 export async function acceptMeasureRequest(context: BusinessContext, requestId: string, actorId: string): Promise<{ jobId: string }> {
+  if (context.profile.status !== 'APPROVED')
+    throw new RequestError('Your profile isn’t approved right now, so you can’t take new requests. Open your business home to see why.')
   const worker = await businessWorker(context.key)
   if (!worker) throw new RequestError('This business has no owner account to hold the job.')
 

@@ -9,6 +9,7 @@ import { inBatches } from '@/lib/batches'
 import { prisma } from '@/lib/prisma'
 import { serverErrorLine } from '@/lib/server-log'
 import { formatInZone, formatTimeRange } from '@/lib/timezone'
+import { VISIT_STILL_ON } from '.'
 import { KIND_LABELS } from './rules'
 
 const AT_ONCE = 5
@@ -34,7 +35,7 @@ export async function sendAppointmentReminders(
   const from = new Date(now.getTime() + 18 * 3_600_000)
   const to = new Date(now.getTime() + 30 * 3_600_000)
   const due = await prisma.appointment.findMany({
-    where: { status: AppointmentStatus.BOOKED, reminderSentAt: null, startsAt: { gte: from, lt: to } },
+    where: { ...VISIT_STILL_ON, status: AppointmentStatus.BOOKED, reminderSentAt: null, startsAt: { gte: from, lt: to } },
     select: {
       id: true,
       kind: true,

@@ -1,5 +1,6 @@
 import { JobStatus, LeadStatus, NotificationType, Prisma, QuoteStatus } from '@prisma/client'
 import { linkJob } from '@/lib/business/links'
+import { QUOTER_UNAVAILABLE, quoterProfile } from '@/lib/business/quoting'
 import { prisma } from './prisma'
 import { calculateSplit } from './commission'
 import { commissionBpsForWorker } from './commission-settings'
@@ -20,6 +21,15 @@ export const QUOTABLE_LEAD_STATUSES: LeadStatus[] = [
   LeadStatus.OPEN_FOR_QUOTES,
   LeadStatus.QUOTED,
 ]
+
+/**
+ * The jobs a technician sees on the board: every open one but their own.
+ * A job posted without signing in has no customer yet. SQL drops an empty
+ * value from "is not me", so those have to be asked for by name.
+ */
+export function openLeadsFor(userId: string): Prisma.LeadWhereInput {
+  return { status: { in: QUOTABLE_LEAD_STATUSES }, OR: [{ customerId: null }, { customerId: { not: userId } }] }
+}
 
 export function isQuotable(status: LeadStatus): boolean {
   return QUOTABLE_LEAD_STATUSES.includes(status)
@@ -172,6 +182,9 @@ export async function acceptQuote(
     if (quote.lead.customerId !== acceptingUserId) return { error: 'Quote not found.' as const }
     if (quote.status !== QuoteStatus.PENDING) return { error: 'That quote is no longer open.' as const }
     if (!isQuotable(quote.lead.status)) return { error: 'This request is no longer accepting quotes.' as const }
+
+    // Paused or never approved, whatever was true when the quote was sent.
+    if ((await quoterProfile(quote.workerId, tx))?.status !== 'APPROVED') return { error: QUOTER_UNAVAILABLE }
 
     if (quote.amountCents !== shownAmountCents) return { error: QUOTE_CHANGED_MESSAGE }
 

@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { DisputeStatus, JobStatus, NotificationType } from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
+import { cancelJobVisits, finishJobVisits } from '@/lib/appointments'
 import { requireAdmin } from '@/lib/admin-access'
 import { RbacError } from '@/lib/rbac'
 import { isDatabaseUnreachable, isRecordNotFound } from '@/lib/db-errors'
@@ -83,6 +84,9 @@ export async function decideDisputeAction(
             ...(next === JobStatus.CANCELLED ? { cancelledAt: new Date() } : {}),
           },
         })
+        // Nobody should be sent to, or reminded of, a visit on a settled job.
+        if (next === JobStatus.CANCELLED) await cancelJobVisits(tx, dispute.job.id, actorId, parsed.data.resolution ?? 'The job was cancelled.')
+        else await finishJobVisits(tx, dispute.job.id, actorId)
         await tx.jobStatusEvent.create({
           data: {
             jobId: dispute.job.id,

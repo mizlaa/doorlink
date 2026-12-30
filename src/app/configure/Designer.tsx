@@ -43,6 +43,7 @@ import { Field, Textarea } from '@/components/ui/Field'
 import { PhotoPicker } from '@/components/uploads/PhotoPicker'
 import { keepValuesOnSubmit } from '@/lib/keep-form-values'
 import { MotorShortlist } from './MotorShortlist'
+import { trapTab } from '@/lib/focus-trap'
 import { PrintSheet, ReviewStep, STYLE_NOTE } from './ReviewStep'
 import { SizeStep } from './SizeStep'
 import {
@@ -269,6 +270,8 @@ export function Designer({
     return () => window.clearTimeout(timer)
   }, [specJson, step, drive])
 
+  const sheetBox = useRef<HTMLDivElement>(null)
+
   // The expanded viewer is the same canvas laid over the screen, so the
   // design and the camera carry straight across. The page behind is locked.
   useEffect(() => {
@@ -276,6 +279,7 @@ export function Designer({
     const previous = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     const onKey = (event: KeyboardEvent) => {
+      trapTab(event, sheet ? sheetBox.current : viewer.current)
       if (event.key !== 'Escape') return
       if (sheet) setSheet(null)
       else setExpanded(false)
@@ -288,7 +292,6 @@ export function Designer({
   }, [expanded, sheet])
 
   // A sheet takes the keyboard while it is open and gives it back when it closes.
-  const sheetBox = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!sheet) return
     const from = document.activeElement

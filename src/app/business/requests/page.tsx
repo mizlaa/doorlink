@@ -30,7 +30,7 @@ export default async function RequestsPage() {
     <>
       <PageHeader
         title="Requests"
-        subtitle="Customers asking for an on-site measure. The first company to accept gets the job, with the design and address attached."
+        subtitle="Customers asking for a free on-site measure. The first company to accept gets the job, with the design and address attached."
       />
 
       <section className="mb-10">
@@ -69,7 +69,8 @@ export default async function RequestsPage() {
                       </div>
                     )}
                   </dl>
-                  <p className="mt-2 text-micro text-zinc-deep">The street address and phone number are shared when you accept.</p>
+                  <p className="mt-3 text-sm font-medium text-graphite">This visit is free for the customer.</p>
+                  <p className="mt-1 text-micro text-zinc-deep">The street address and phone number are shared when you accept.</p>
                   <RequestButtons requestId={request.id} />
                 </Card>
               </li>

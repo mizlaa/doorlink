@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { AU_STATES, isAuPostcode } from '@/lib/australia'
 import { isAuPhone } from '@/lib/business-details'
+import { stateMismatch } from '@/lib/location'
 
 /** What a customer tells the business when they book a quote. */
 
@@ -64,5 +65,7 @@ export function readBookingForm(
   })
   if (!parsed.success)
     return { ok: false, error: parsed.error.issues[0]?.message ?? 'Check the booking details.' }
+  const mismatch = stateMismatch(parsed.data.state, parsed.data.postcode)
+  if (mismatch) return { ok: false, error: mismatch }
   return { ok: true, data: parsed.data }
 }

@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { JobStatus, type Prisma } from '@prisma/client'
 import { businessPage } from '@/lib/business/guard'
 import { linkBusinessJobs } from '@/lib/business/links'
-import { LIVE_VISIT, OPEN_JOB_STATUSES } from '@/lib/business/overview'
+import { LIVE_VISIT, OPEN_JOB_STATUSES, TO_PRICE } from '@/lib/business/overview'
 import { jobTitle } from '@/lib/jobs/title'
 import { formatMoney } from '@/lib/money'
 import { prisma } from '@/lib/prisma'
@@ -19,12 +19,14 @@ export const metadata: Metadata = { title: 'Jobs' }
 const FILTERS: Array<{ id: string; label: string; where: Prisma.JobWhereInput }> = [
   { id: 'open', label: 'Open', where: { status: { in: OPEN_JOB_STATUSES } } },
   { id: 'new', label: 'To confirm', where: { status: JobStatus.REQUESTED } },
+  { id: 'price', label: 'To price', where: TO_PRICE },
   {
     id: 'unscheduled',
     label: 'No visit',
     where: {
       status: { in: [JobStatus.ACCEPTED, JobStatus.PAYMENT_CONFIRMED, JobStatus.SCHEDULED] },
       appointments: { none: { status: { in: LIVE_VISIT } } },
+      NOT: TO_PRICE,
     },
   },
   { id: 'done', label: 'Done', where: { status: JobStatus.COMPLETED } },

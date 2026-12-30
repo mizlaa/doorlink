@@ -1195,6 +1195,22 @@ model SupportMessage {
   createdAt DateTime      @default(now())
 }
 
+// A message from someone without an account: a privacy request, a complaint
+// or a safety report. They have nowhere to read a reply here, so an admin
+// answers by email.
+model ContactMessage {
+  id        String    @id @default(cuid())
+  topic     String
+  name      String
+  email     String
+  body      String
+  createdAt DateTime  @default(now())
+  handledAt DateTime?
+  handledBy String?
+
+  @@index([handledAt, createdAt])
+}
+
 // ---------------------------------------------------------------------
 // Notifications, audit log, staged imports, platform settings
 // ---------------------------------------------------------------------

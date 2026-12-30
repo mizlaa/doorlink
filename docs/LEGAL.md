@@ -7,7 +7,8 @@ The documents at `/legal` are drafts. A solicitor has not checked them, and each
 1. Fill in `src/lib/legal/operator.ts`: legal name, ABN, address, email, phone and privacy contact. Take them from the ASIC and ABN registers. Until then the pages say they are still to be added, and admins see a list at `/legal`.
 2. Have a solicitor answer the questions below and check every document.
 3. Copy the mandatory warranty wording from regulation 90 (see "The compliance pack").
-4. Publish the checked documents as version 1.0 with the status `Current` (see "Publish a new version").
+4. Answer the contact form. The documents tell people to contact Doorlink through Support. People without an account use `/support/contact`, and admins read those messages under Support → All requests and reply by email. Check who someone is before you share or delete anything.
+5. Publish the checked documents as version 1.0 with the status `Current` (see "Publish a new version").
 
 ## The business, as the app works today
 

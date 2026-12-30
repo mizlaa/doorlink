@@ -1765,3 +1765,10 @@ is still live and all its files are kept.
 - `/api/health`, error pages, one-line error logs, a report-only content
   policy, reminders five at a time, and time limits on the slow pages.
 - CI now also lints, builds, tests against Postgres and audits packages.
+- Older databases (30 December 2026): the newer migrations skip what
+  `db:push` already made, `db:push` now turns on row security too, and
+  `scripts/ops/test-upgrade.sh` proves an empty, a pushed and a stuck database
+  all end up right. `scripts/ops/copy.Dockerfile` runs the copy with Postgres
+  17 tools.
+- `ContactMessage` and `/support/contact`: people without an account can write
+  to Doorlink. Admins read it in Support → All requests.

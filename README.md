@@ -23,7 +23,7 @@ account can list a part for sale, and buyers connect with sellers directly
 npm install
 cp .env.example .env          # set DATABASE_URL at minimum
 npx prisma generate
-npx prisma db push
+npm run db:deploy             # builds the tables, with row security
 npm run db:seed               # loads clearly-labelled demo catalogue data
 npm run dev
 ```

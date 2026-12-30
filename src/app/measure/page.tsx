@@ -7,14 +7,15 @@ import { getSession } from '@/lib/auth'
 import { parseDesign, type Design } from '@/lib/configurator/design'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { LOCATION_COOKIE, parseLocationCookie, startingLocation } from '@/lib/location'
-import { localCompanies } from '@/lib/pricing/local'
+import { measureCompanies } from '@/lib/requests/measure'
 import { prisma } from '@/lib/prisma'
 import { can } from '@/lib/rbac'
 import { PageHeader } from '@/components/business/ui'
 import { Page } from '@/components/customer/Page'
 import { Steps } from '@/components/customer/Steps'
 import { DesignSummary } from '@/components/designer/DesignSummary'
-import { MeasureForm, type MeasureCompany } from './MeasureForm'
+import type { MeasureLookup } from './actions'
+import { MeasureForm } from './MeasureForm'
 
 export const dynamic = 'force-dynamic'
 
@@ -47,20 +48,16 @@ export default async function MeasurePage({ searchParams }: PageProps) {
   }
   const here = `/measure?${back.toString()}${params.business ? `&business=${encodeURIComponent(params.business)}` : ''}`
 
-  let companies: MeasureCompany[] = []
+  // Null until we know where the work is, which isn't the same as nobody covering it.
+  let lookup: MeasureLookup | null = null
   let phone = ''
-  if (session && location) {
+  if (session) {
     try {
-      const [local, user] = await Promise.all([
-        localCompanies(spec, location.postcode, { showPrices: false, limit: 8 }),
+      const [companies, user] = await Promise.all([
+        location ? measureCompanies(spec, location.postcode) : null,
         prisma.user.findUnique({ where: { id: session.userId }, select: { phone: true } }),
       ])
-      companies = local.map((c) => ({
-        key: c.key,
-        name: c.name,
-        verified: c.verified,
-        rating: c.ratingAvg !== null && c.ratingCount > 0 ? `${c.ratingAvg.toFixed(1)} from ${c.ratingCount} review${c.ratingCount === 1 ? '' : 's'}` : null,
-      }))
+      if (location && companies) lookup = { postcode: location.postcode, companies }
       phone = user?.phone ?? ''
     } catch (error) {
       if (!isDatabaseUnreachable(error)) throw error
@@ -118,7 +115,7 @@ export default async function MeasurePage({ searchParams }: PageProps) {
         <MeasureForm
           idempotencyKey={randomUUID().replace(/-/g, '')}
           spec={encoded}
-          companies={companies}
+          initialLookup={lookup}
           preselected={params.business ?? null}
           defaults={{
             name: session.name,

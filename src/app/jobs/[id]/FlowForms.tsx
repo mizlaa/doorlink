@@ -7,9 +7,11 @@ import {
   declineBookingAction,
   payBalanceAction,
   postJobUpdateAction,
+  setPriceAction,
   type FlowState,
 } from './flow-actions'
 import { Button } from '@/components/ui/Button'
+import { LineItemsEditor } from '@/components/invoices/LineItemsEditor'
 import { AcceptTerms } from '@/components/legal/AcceptTerms'
 import { Field, Input, Textarea } from '@/components/ui/Field'
 import { PhotoPicker } from '@/components/uploads/PhotoPicker'
@@ -89,6 +91,25 @@ export function ConfirmBookingForm({
         </Button>
         <Button type="button" variant="secondary" onClick={() => setShowDecline(true)}>
           Decline
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+export function SetPriceForm({ jobId, gstRegistered }: { jobId: string; gstRegistered: boolean }) {
+  const [state, formAction, isPending] = useActionState(setPriceAction, initialState)
+  return (
+    <form action={formAction} onSubmit={keepValuesOnSubmit(formAction)} className="flex flex-col gap-4">
+      <input type="hidden" name="jobId" value={jobId} />
+      <LineItemsEditor initial={[]} gstRegistered={gstRegistered} fullPricesOnly />
+      <Field label="Note to the customer (optional)" htmlFor="price-note" hint="What’s included, what isn’t, and when you could do it.">
+        <Textarea id="price-note" name="note" maxLength={1000} className="min-h-20" />
+      </Field>
+      <ErrorNote state={state} />
+      <div>
+        <Button type="submit" disabled={isPending}>
+          {isPending ? 'Sending…' : 'Send price to customer'}
         </Button>
       </div>
     </form>

@@ -49,6 +49,7 @@ export function LineItemsEditor({
   stock = [],
   paidCents = 0,
   abnMissing = false,
+  fullPricesOnly = false,
 }: {
   initial: LineInput[]
   gstRegistered: boolean
@@ -58,6 +59,8 @@ export function LineItemsEditor({
   paidCents?: number
   /** Registered for GST, but no ABN to charge it under. */
   abnMissing?: boolean
+  /** Prices a customer is asked to accept are always the full amount, with any GST in them. */
+  fullPricesOnly?: boolean
 }) {
   const [rows, setRows] = useState<Row[]>(() =>
     (initial.length
@@ -110,7 +113,7 @@ export function LineItemsEditor({
   return (
     <div className="flex flex-col gap-4">
       <input type="hidden" name="pricesIncludeGst" value={includesGst ? '1' : '0'} />
-      {gstRegistered && (
+      {gstRegistered && !fullPricesOnly && (
         <fieldset className="flex flex-wrap items-center gap-2 text-sm">
           <legend className="sr-only">Prices</legend>
           <span className="text-zinc-deep">The prices I type</span>

@@ -94,7 +94,11 @@ export const LEGAL_CATALOGUE: LegalMeta[] = [
     title: 'Provider terms',
     description: 'For installers, suppliers and manufacturers using Doorlink.',
     ...DRAFT,
-    history: firstDraft('First version.'),
+    version: '0.2',
+    history: [
+      { version: '0.2', date: '2026-12-30', summary: 'Says that a measure visit asked for through Doorlink is free for the customer.' },
+      ...firstDraft('First version.'),
+    ],
   },
   {
     id: 'safety',

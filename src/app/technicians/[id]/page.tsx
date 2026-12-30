@@ -1,12 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { JobStatus, VerificationStatus } from '@prisma/client'
+import { JobStatus } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { formatWindow, groupByDay } from '@/lib/availability'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { serviceAreaLabels } from '@/lib/business/service-areas'
-import { badgeIsCurrent } from '@/lib/technician'
+import { publicBadge } from '@/lib/technician'
 import { formatMoney } from '@/lib/money'
 import { NotConnected } from '@/components/ui/NotConnected'
 import { EmptyState } from '@/components/ui/EmptyState'
@@ -87,7 +87,7 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
   const displayName = profile.businessName || user.name
   const location = [profile.baseSuburb, profile.baseState].filter(Boolean).join(' ')
   const availabilityDays = groupByDay(profile.availability)
-  const isVerified = profile.verificationStatus === VerificationStatus.VERIFIED && badgeIsCurrent(profile)
+  const badge = publicBadge(profile)
 
   return (
     <div className="mx-auto w-full max-w-shell px-4 pb-14 pt-6 sm:pt-10">
@@ -98,20 +98,13 @@ export default async function TechnicianProfilePage({ params }: PageProps) {
               <h1 className="text-2xl font-semibold tracking-tight text-graphite">{displayName}</h1>
               {profile.headline && <p className="mt-1 text-graphite-soft">{profile.headline}</p>}
             </div>
-            {/* Publicly there are only two states worth showing: Doorlink
-                has checked this business, or it has not. "Documents
-                submitted" and "In review" are the technician's business,
-                and to a customer they read as almost-verified, which is
-                exactly the impression they must not give. */}
-            <Badge tone={isVerified ? 'good' : 'neutral'}>
-              {isVerified ? 'Verified by Doorlink' : 'Not verified'}
-            </Badge>
+            <Badge tone={badge.tone}>{badge.label}</Badge>
           </div>
 
           {/* What the badge above does and does not mean, in the one place
               a customer is deciding whether to trust it. */}
           <p className="mt-3 max-w-prose text-sm text-zinc-deep">
-            {isVerified
+            {badge.verified
               ? 'A Doorlink admin has matched the licence and insurance details this business supplied to their account. Doorlink is not a licensing authority and has not audited the issuer. Check anything that matters to you directly.'
               : 'Doorlink has not checked this business’s licence or insurance. Ask to see them before work starts.'}
           </p>

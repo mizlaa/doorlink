@@ -16,3 +16,29 @@ export function actionRedirectTarget(header: string | null, current: string): st
     return null
   }
 }
+
+/** Long enough for a slow page to arrive the normal way. */
+export const REDIRECT_WAIT_MS = 6000
+
+/**
+ * Opens `target` the ordinary way if the browser hasn't moved at all by the
+ * end of the wait. `moved()` calls it off for good: once the address has
+ * changed, being back where we started means the person chose to go back.
+ */
+export function createRedirectWatch(go: (target: string) => void, wait = REDIRECT_WAIT_MS) {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const moved = () => {
+    clearTimeout(timer)
+    timer = undefined
+  }
+  return {
+    expect(target: string) {
+      moved()
+      timer = setTimeout(() => {
+        timer = undefined
+        go(target)
+      }, wait)
+    },
+    moved,
+  }
+}

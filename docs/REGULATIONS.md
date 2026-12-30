@@ -7,7 +7,7 @@ It is general guidance. It never says a job complies, and nothing in the app may
 ## Update a rule
 
 1. Open the source link and read the current text. If it is a paid standard, record only what the publisher shows for free and keep `paidStandard: true`.
-2. Edit the record: `requirement`, `status`, `source`, `professional`.
+2. Edit the record: `summary`, `requirement`, `status`, `source`, `professional`. The `summary` is what people read first: one plain line, no codes. `audience` is `home` if a homeowner needs it, or `business`. The home list hides business rules; the business list shows both.
 3. Set `checkedOn` to today and `checkedBy` to `source-page` if you read the page itself, or `search-extract` if you only saw an extract.
 4. Raise `version`, set the top `checkedOn`, and add an entry at the top of `changes` saying what changed.
 5. Run `npm run rules:check`, then `npm test`. CI refuses a register with missing sources, dates or duplicate ids.
@@ -21,7 +21,9 @@ A rule that has been repealed is removed, with the reason in `changes`. Git keep
 
 ## Where the first version came from
 
-All 178 records in version 2026.12.1 were read from search extracts of official pages on 30 December 2026, then checked by a second reviewer who corrected 73 of them. The build environment could not open the pages, so every record still says `search-extract`. Reading each source page, and changing those to `source-page`, is the first job for whoever owns this register.
+The 178 records in version 2026.12.1 were read from search extracts of official pages on 30 December 2026, then checked by a second reviewer who corrected 73 of them. The build environment could not open the pages, so every record still says `search-extract`. Reading each source page, and changing those to `source-page`, is the first job for whoever owns this register.
+
+Version 2026.12.2 has 176. It settled two garage door wind records that disagreed (region B is Western Australia's rule only), removed two repeats, and added the summaries. The summaries were written from the records, not from the sources, so check them too when you open each page.
 
 ## Known gaps
 

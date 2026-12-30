@@ -33,6 +33,7 @@ export const providers: LegalDocument = {
       heading: 'Prices and quotes',
       body: [
         'Instant quotes come from the price list you enter. Keep it right. Show the full price, GST treatment and anything you leave out. Mark a price as an estimate if you need to see the site.',
+        'A measure visit asked for through Doorlink is free for the customer. If you accept the request, don’t charge for the visit, whether or not the job goes ahead. You can decline any request.',
         'You can decline a booking or, for an estimate, set a final price before the customer accepts. After that, any change needs the customer’s agreement.',
         'Set a deposit that is lawful for the state, the type of work and the price. The choices in Doorlink are not legal advice and some will be too high for some jobs. Don’t add a card surcharge.',
         'Give customers any written contract, insurance certificate, guide or warranty the law requires.',

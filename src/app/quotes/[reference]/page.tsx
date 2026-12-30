@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { getSession } from '@/lib/auth'
 import { describeDesign, parseDesign } from '@/lib/configurator/design'
+import { startingLocation } from '@/lib/location'
 import { formatMoney } from '@/lib/money'
 import { businessCard } from '@/lib/pricing/business'
 import { motorLabel, productLabel, styleLabel } from '@/lib/pricing/products'
@@ -89,8 +90,10 @@ export default async function QuoteViewPage({ params }: { params: Promise<{ refe
     : null
   const style = styleLabel(quote.productStyle)
   const comparison = quote.comparisonId
-    ? await prisma.quoteComparison.findUnique({ where: { id: quote.comparisonId }, select: { reference: true } })
+    ? await prisma.quoteComparison.findUnique({ where: { id: quote.comparisonId }, select: { reference: true, suburb: true, postcode: true } })
     : null
+  // Where they said the work is when they asked for the quote.
+  const site = startingLocation({ postcode: quote.postcode }, comparison)
   const bookable = quote.status === 'ISSUED' && quote.options.length > 0
 
   return (
@@ -291,7 +294,7 @@ export default async function QuoteViewPage({ params }: { params: Promise<{ refe
                 label: `${quote.options.length > 1 ? `Option ${index + 1}: ` : ''}${option.productBrand ?? 'Brand not named'}`,
                 total: formatMoney(option.totalIncGstCents, option.currency),
               }))}
-              defaults={{ name: session.name, phone: customerPhone ?? '' }}
+              defaults={{ name: session.name, phone: customerPhone ?? '', suburb: site?.suburb ?? '', state: site?.state ?? '', postcode: site?.postcode ?? '' }}
             />
           </section>
         )

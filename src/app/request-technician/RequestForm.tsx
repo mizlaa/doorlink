@@ -33,12 +33,15 @@ export function RequestForm({
   serviceCategories,
   models,
   signedIn,
+  emailsQuotes,
   prefill,
   defaults,
 }: {
   serviceCategories: Option[]
   models: Option[]
   signedIn: boolean
+  /** Whether a guest really will get an email when a quote comes in. */
+  emailsQuotes: boolean
   /** Arrives when someone came here from a design or the "Not sure?" guide. */
   prefill?: { title: string; message?: string }
   defaults: { suburb: string; state: string; postcode: string; name: string; email: string; phone: string }
@@ -225,14 +228,25 @@ export function RequestForm({
             <Input id="phone" name="phone" type="tel" autoComplete="tel" defaultValue={defaults.phone} />
           </Field>
           {!signedIn && (
-            <p className="text-sm text-graphite-soft">
-              No account needed to post. To see your quotes here,{' '}
-              <Link href="/sign-in?next=%2Frequest-technician" className="font-medium text-signal hover:text-signal-hover">
-                sign in first
-              </Link>
-              . We’ll keep what you’ve typed.
-            </p>
+            <div className="rounded-lg border border-caution/30 bg-caution-tint px-4 py-3 text-sm text-graphite">
+              <p className="font-semibold">You need an account to see your quotes</p>
+              <p className="mt-1">
+                You can post without one, but quotes only show once you sign in with this same email.{' '}
+                {emailsQuotes ? 'We’ll email you when one arrives.' : 'We can’t email you when one arrives, so you’d need to come back and check.'}{' '}
+                <Link href="/sign-in?next=%2Frequest-technician" className="font-medium text-signal underline underline-offset-2 hover:text-signal-hover">
+                  Sign in now
+                </Link>{' '}
+                and we’ll keep what you’ve typed.
+              </p>
+            </div>
           )}
+          <p className="text-sm text-graphite-soft">
+            Businesses see your job and area, and get your contact details when you hire them.{' '}
+            <Link href="/legal/privacy" target="_blank" className="font-medium text-signal hover:text-signal-hover">
+              How we use your details
+              <span className="sr-only"> (opens in a new tab)</span>
+            </Link>
+          </p>
         </Step>
 
         {state.error && (

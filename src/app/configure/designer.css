@@ -20,7 +20,9 @@
   --dz-muted: #a7b6c9;
   --dz-dim: #8396ae;
   --dz-blue: #1f7cff;
-  --dz-blue-press: #1667dd;
+  /* Behind white text: the bright blue is only 3.9 to 1, this is 5.4 to 1. */
+  --dz-blue-fill: #1769d2;
+  --dz-blue-press: #1257b0;
   --dz-blue-glow: rgba(31, 124, 255, 0.55);
   --dz-gold: #f5a524;
   --dz-nav-h: 60px;
@@ -206,7 +208,7 @@
 }
 
 .dz .dz-mode button[aria-pressed='true'] {
-  background: var(--dz-blue);
+  background: var(--dz-blue-fill);
   color: #fff;
 }
 
@@ -536,6 +538,10 @@
 }
 
 /* ------------------------------------------------------------ review */
+
+.dz-review dl {
+  margin: 0;
+}
 
 .dz-review {
   margin: 0;
@@ -1032,7 +1038,7 @@
   flex: none;
   padding: 2px 6px;
   border-radius: 4px;
-  background: var(--dz-blue);
+  background: var(--dz-blue-fill);
   font-size: 0.625rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -1139,7 +1145,7 @@
   width: 100%;
   height: 54px;
   border-radius: 11px;
-  background: var(--dz-blue);
+  background: var(--dz-blue-fill);
   box-shadow: 0 10px 26px -12px var(--dz-blue-glow);
   font-size: 1.0625rem;
   font-weight: 600;
@@ -1230,6 +1236,13 @@
 }
 
 /* ---------------------------------------------------------- bottom nav */
+
+/* Keeps what the keyboard lands on clear of the bar: its height plus a gap. */
+@media (max-width: 1023.98px) {
+  html:has(.dz) {
+    scroll-padding-bottom: calc(76px + env(safe-area-inset-bottom));
+  }
+}
 
 .dz-nav {
   position: fixed;
@@ -1426,7 +1439,7 @@
   height: 50px;
   margin-top: 14px;
   border-radius: 11px;
-  background: var(--dz-blue);
+  background: var(--dz-blue-fill);
   font-size: 1rem;
   font-weight: 600;
   color: #fff;

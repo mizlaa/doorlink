@@ -9,6 +9,7 @@ import { businessAction } from '@/lib/business/guard'
 import { parseDollars, readLines } from '@/lib/invoices/money'
 import { sendInvoice } from '@/lib/invoices/delivery'
 import { createDraft, InvoiceError, issueInvoice, recordPayment, reversePayment, revokeShareLink, saveDraft, shareLink, voidInvoice } from '@/lib/invoices/service'
+import { stateMismatch } from '@/lib/location'
 import { prisma } from '@/lib/prisma'
 import { formParts, submissionId } from '@/lib/submission'
 import { limitFor, tooManyMessage } from '@/lib/rate-limit'
@@ -54,6 +55,8 @@ export async function startInvoiceAction(_prev: InvoiceState, formData: FormData
         if (addressLine.length < 3 || suburb.length < 2) return { error: 'Enter the street address and suburb, or leave the address blank.' }
         if (!(AU_STATES as readonly string[]).includes(state)) return { error: 'Choose a state.' }
         if (!isAuPostcode(postcode)) return { error: 'Postcodes are 4 digits.' }
+        const mismatch = stateMismatch(state, postcode)
+        if (mismatch) return { error: mismatch }
       }
       id = await createDraft(
         business,

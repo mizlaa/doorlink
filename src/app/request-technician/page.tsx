@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { cookies } from 'next/headers'
 import { prisma } from '@/lib/prisma'
 import { getSession } from '@/lib/auth'
+import { emailConfigured } from '@/lib/email'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { LOCATION_COOKIE, parseLocationCookie, startingLocation } from '@/lib/location'
 import { jobTitleFor } from '@/lib/find/guide'
@@ -93,6 +94,7 @@ export default async function RequestTechnicianPage({ searchParams }: PageProps)
           phone,
         }}
         signedIn={Boolean(session)}
+        emailsQuotes={emailConfigured()}
         serviceCategories={serviceCategories.map((c) => ({
           id: c.id,
           label: c.name,

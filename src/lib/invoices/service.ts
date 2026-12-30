@@ -168,7 +168,7 @@ async function makeDraft(context: BusinessContext, actorId: string, source: Para
       },
     })
     if (!job) throw new InvoiceError('That job isn’t one of yours.')
-    const problem = invoiceProblem(job.status)
+    const problem = invoiceProblem(job)
     if (problem) throw new InvoiceError(problem)
     if (!job.businessCustomerId) throw new InvoiceError('This job has no customer record yet. Open the job once to link it, then try again.')
     const existing = await prisma.invoice.findFirst({ where: { businessId: context.businessId, jobId: job.id, status: InvoiceStatus.DRAFT }, select: { id: true } })

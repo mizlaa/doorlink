@@ -5,7 +5,7 @@ import { Page } from '@/components/customer/Page'
 import { ExternalLink } from './ExternalLink'
 import { Badge } from '@/components/ui/Badge'
 import { AU_STATES, isAuState } from '@/lib/australia'
-import { findRules, REGISTER, RULE_PRODUCTS, RULE_TOPICS, type RuleProduct, type RuleTopic } from '@/lib/regulations/register'
+import { findRules, RULE_PRODUCTS, RULE_TOPICS, REGISTER, type RuleAudience, type RuleProduct, type RuleTopic } from '@/lib/regulations/register'
 
 export const metadata: Metadata = {
   title: 'Rules and approvals',
@@ -24,6 +24,8 @@ const STATE_NAMES: Record<string, string> = {
   WA: 'Western Australia',
 }
 
+const AUDIENCES: Record<RuleAudience, string> = { home: 'For your home', business: 'For businesses' }
+
 const SELECT = 'mt-1 h-11 w-full rounded border border-line bg-rail px-3 text-base text-graphite focus:border-signal'
 const formatDate = (iso: string) =>
   new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
@@ -39,8 +41,17 @@ export default async function RulesPage({ searchParams }: { searchParams: Search
   const product = productParam in RULE_PRODUCTS ? (productParam as RuleProduct) : undefined
   const topicParam = one(raw.topic)
   const topic = topicParam in RULE_TOPICS ? (topicParam as RuleTopic) : undefined
+  const audience: RuleAudience = one(raw.for) === 'business' ? 'business' : 'home'
   const chosen = Boolean(state || product || topic)
-  const rules = chosen ? findRules({ state, product, topic }) : []
+  const rules = chosen ? findRules({ state, product, topic, audience }) : []
+  const link = (next: { for?: RuleAudience; topic?: RuleTopic }) => {
+    const query = new URLSearchParams()
+    if ((next.for ?? audience) === 'business') query.set('for', 'business')
+    if (state) query.set('state', state)
+    if (product) query.set('product', product)
+    if (next.topic ?? topic) query.set('topic', (next.topic ?? topic)!)
+    return `/rules${query.size ? `?${query}` : ''}`
+  }
   const topics = (Object.keys(RULE_TOPICS) as RuleTopic[])
     .map((id) => ({ id, rules: rules.filter((rule) => rule.topic === id) }))
     .filter((group) => group.rules.length)
@@ -52,7 +63,21 @@ export default async function RulesPage({ searchParams }: { searchParams: Search
         subtitle="What to check before you order or fit a door, gate, fence or shutter. Pick your state and product."
       />
 
+      <nav aria-label="Who the rules are for" className="mb-4 grid grid-cols-2 gap-1 rounded-lg border border-line bg-rail p-1 shadow-panel sm:inline-grid sm:min-w-96">
+        {(Object.entries(AUDIENCES) as [RuleAudience, string][]).map(([id, label]) => (
+          <Link
+            key={id}
+            href={link({ for: id })}
+            aria-current={id === audience ? 'page' : undefined}
+            className={`flex min-h-11 items-center justify-center rounded px-3 text-center text-sm font-medium ${id === audience ? 'bg-signal text-white' : 'text-graphite hover:text-signal'}`}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+
       <form className="grid gap-4 rounded-lg border border-line bg-rail p-4 shadow-panel sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+        {audience === 'business' && <input type="hidden" name="for" value="business" />}
         <label className="text-sm font-medium text-graphite">
           State or territory
           <select name="state" defaultValue={state ?? ''} className={SELECT}>
@@ -100,11 +125,12 @@ export default async function RulesPage({ searchParams }: { searchParams: Search
           <h2 className="text-lg font-semibold text-graphite">Or start with a topic</h2>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {(Object.keys(RULE_TOPICS) as RuleTopic[]).map((id) => {
-              const count = REGISTER.records.filter((rule) => rule.topic === id).length
+              const count = findRules({ topic: id, audience }).length
+              if (!count) return null
               return (
                 <li key={id}>
                   <Link
-                    href={`/rules?topic=${id}`}
+                    href={link({ topic: id })}
                     className="flex min-h-14 items-center justify-between rounded-md border border-line bg-rail px-4 py-3 font-medium text-graphite shadow-panel transition-colors hover:border-signal hover:text-signal"
                   >
                     {RULE_TOPICS[id]}
@@ -120,8 +146,22 @@ export default async function RulesPage({ searchParams }: { searchParams: Search
           <p className="mt-8 text-sm text-graphite-soft" role="status">
             {rules.length} {rules.length === 1 ? 'rule' : 'rules'}
             {state ? ` for ${STATE_NAMES[state]}, including national ones` : ''}
+            {audience === 'business' ? '. Home rules are here too, as your work has to meet them.' : ''}
           </p>
-          {!rules.length && <p className="mt-4 text-graphite">No rules recorded for that mix yet. Ask your council or certifier.</p>}
+          {!rules.length && (
+            <p className="mt-4 text-graphite">
+              {audience === 'home' && findRules({ state, product, topic }).length > 0 ? (
+                <>
+                  These rules are only for businesses.{' '}
+                  <Link href={link({ for: 'business' })} className="font-medium text-signal hover:text-signal-hover">
+                    See rules for businesses
+                  </Link>
+                </>
+              ) : (
+                'No rules recorded for that mix yet. Ask your council or certifier.'
+              )}
+            </p>
+          )}
           {topics.map((group) => (
             <section key={group.id} className="mt-8" aria-labelledby={`topic-${group.id}`}>
               <h2 id={`topic-${group.id}`} className="text-lg font-semibold text-graphite">
@@ -135,13 +175,17 @@ export default async function RulesPage({ searchParams }: { searchParams: Search
                         <Badge tone={rule.jurisdiction === 'National' ? 'neutral' : 'signal'} className="shrink-0">
                           {rule.jurisdiction}
                         </Badge>
-                        <span className="flex-1 font-medium text-graphite">{rule.title}</span>
+                        <span className="flex-1 text-graphite">
+                          {rule.summary}
+                          <span className="ml-1.5 whitespace-nowrap text-sm font-medium text-signal group-open:hidden">Read more</span>
+                        </span>
                         <svg viewBox="0 0 20 20" className="h-5 w-5 shrink-0 text-graphite-soft transition-transform group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="1.75" aria-hidden="true">
                           <path d="m5 7.5 5 5 5-5" strokeLinecap="round" strokeLinejoin="round" />
                         </svg>
                       </summary>
                       <div className="max-w-prose px-4 pb-5 text-graphite-soft">
-                        <p className="leading-relaxed text-graphite">{rule.requirement}</p>
+                        <h3 className="font-semibold text-graphite">{rule.title}</h3>
+                        <p className="mt-1 leading-relaxed text-graphite">{rule.requirement}</p>
                         <dl className="mt-4 space-y-3 text-sm">
                           <Row term="Where it comes from">{rule.instrument}</Row>
                           <Row term="Status">{rule.status}</Row>

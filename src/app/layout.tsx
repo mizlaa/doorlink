@@ -92,11 +92,11 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         {/* useSearchParams needs a boundary, or every page would opt out of static rendering. */}
         <Suspense fallback={null}>
           <NavigationSpinner />
+          <ActionRedirectGuard />
         </Suspense>
         <SiteChrome>
           <InstallPrompt />
         </SiteChrome>
-        <ActionRedirectGuard />
         <ServiceWorkerRegister />
       </body>
     </html>

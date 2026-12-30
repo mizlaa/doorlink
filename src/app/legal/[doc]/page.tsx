@@ -43,8 +43,8 @@ function OperatorBlock() {
             .map((key) => (key === 'abn' ? 'ABN' : OPERATOR_LABELS[key].toLowerCase()))
             .join(', ')}
           . Until then, contact us through{' '}
-          <Link href="/support" className="font-medium text-signal underline underline-offset-2">
-            Support
+          <Link href="/support/contact" className="font-medium text-signal underline underline-offset-2">
+            our contact form
           </Link>
           .
         </p>

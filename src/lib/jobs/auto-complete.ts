@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { JobStatus, NotificationType } from '@prisma/client'
+import { finishJobVisits } from '@/lib/appointments'
 import { recomputeWorkerRating } from '@/lib/marketplace'
 import { notifyMany } from '@/lib/notifications'
 import { prisma } from '@/lib/prisma'
@@ -33,6 +34,7 @@ export async function completeOverdueJobs(where: { id?: string } = {}): Promise<
           note: 'Completed automatically: the customer didn’t confirm or raise a problem within 7 days.',
         },
       })
+      await finishJobVisits(tx, job.id, null)
       if (job.workerId) await recomputeWorkerRating(job.workerId, tx)
       await notifyMany(
         [

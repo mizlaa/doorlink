@@ -42,9 +42,15 @@ export const RULE_TOPICS = {
 } as const
 export type RuleTopic = keyof typeof RULE_TOPICS
 
+/** `home`: a homeowner needs to know it. `business`: only someone selling, fitting or running a business does. */
+export type RuleAudience = 'home' | 'business'
+
 export interface Rule {
   id: string
   title: string
+  /** One plain sentence or two, with no codes or jargon. What people read first. */
+  summary: string
+  audience: RuleAudience
   /** The Act, regulation, standard or guidance the rule comes from. */
   instrument: string
   jurisdiction: 'National' | AuState
@@ -98,6 +104,8 @@ export interface RuleFilter {
   state?: AuState
   product?: RuleProduct
   topic?: RuleTopic
+  /** `home` leaves out what only a business needs. A business has to follow both, so `business` hides nothing. */
+  audience?: RuleAudience
 }
 
 /** National rules always apply, so choosing a state adds that state's to them. */
@@ -107,7 +115,8 @@ export function findRules(filter: RuleFilter, rules: Rule[] = REGISTER.records):
       (rule) =>
         (!filter.state || rule.jurisdiction === 'National' || rule.jurisdiction === filter.state) &&
         (!filter.product || rule.products.includes('all') || rule.products.includes(filter.product)) &&
-        (!filter.topic || rule.topic === filter.topic),
+        (!filter.topic || rule.topic === filter.topic) &&
+        (filter.audience !== 'home' || rule.audience === 'home'),
     )
     .sort(
       (a, b) =>
@@ -136,9 +145,12 @@ export function registerProblems(register: Register): string[] {
     if (!/^[a-z0-9-]+$/.test(rule.id)) say('id must be lower-case words and dashes')
     if (seen.has(rule.id)) say('id is used twice')
     seen.add(rule.id)
-    for (const field of ['title', 'instrument', 'requirement', 'status', 'professional'] as const) {
+    for (const field of ['title', 'summary', 'instrument', 'requirement', 'status', 'professional'] as const) {
       if (!rule[field]?.trim()) say(`${field} is empty`)
     }
+    if (!['home', 'business'].includes(rule.audience)) say('audience must be home or business')
+    if ((rule.summary?.length ?? 0) > 180) say('summary is too long for one plain line')
+    if (/\b(AS|NZS|NCC|PCBU|EESS|SWMS|AS\/NZS)\b|\bClass \d|\bH\dD\d|—/.test(rule.summary ?? '')) say('summary uses a code or technical word')
     if (!(rule.topic in RULE_TOPICS)) say(`unknown topic "${rule.topic}"`)
     if (rule.jurisdiction !== 'National' && !(AU_STATES as readonly string[]).includes(rule.jurisdiction)) say(`unknown jurisdiction "${rule.jurisdiction}"`)
     if (!rule.products.length) say('no products')

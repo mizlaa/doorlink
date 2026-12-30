@@ -8,6 +8,7 @@ import { isDatabaseUnreachable } from '@/lib/db-errors'
 import { formatMoney } from '@/lib/money'
 import { formatCommissionRate } from '@/lib/commission'
 import { jobTitle } from '@/lib/jobs/title'
+import { isDirectPayment } from '@/lib/payments/direct'
 import { workerEarnings } from '@/lib/payments/ledger'
 import { paymentsAvailable } from '@/lib/payments'
 import { NotConnected } from '@/components/ui/NotConnected'
@@ -149,12 +150,12 @@ export default async function EarningsPage() {
                     value={formatMoney(transaction.grossCents, transaction.currency)}
                   />
                   <Split
-                    label={`Doorlink fee (${formatCommissionRate(transaction.commissionRateBps)})`}
-                    value={`−${formatMoney(transaction.commissionCents, transaction.currency)}`}
+                    label={`Doorlink fee (${formatCommissionRate(transaction.commissionRateBps)})${isDirectPayment(transaction) ? ', recorded only' : ''}`}
+                    value={`${isDirectPayment(transaction) ? '' : '−'}${formatMoney(transaction.commissionCents, transaction.currency)}`}
                   />
                   <Split
                     label="You receive"
-                    value={formatMoney(transaction.workerPayoutCents, transaction.currency)}
+                    value={formatMoney(isDirectPayment(transaction) ? transaction.grossCents : transaction.workerPayoutCents, transaction.currency)}
                     strong
                   />
                   {transaction.refundedCents > 0 && (

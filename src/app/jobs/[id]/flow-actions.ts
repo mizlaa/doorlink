@@ -2,11 +2,13 @@
 
 import { redirect } from 'next/navigation'
 import { revalidatePath } from 'next/cache'
-import { JobStatus, NotificationType, PaymentKind } from '@prisma/client'
+import { JobStatus, NotificationType, PaymentKind, type Prisma } from '@prisma/client'
 import { getSession, type Session } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { ADMIN_TWO_STEP_MESSAGE, adminTwoStepMissing } from '@/lib/admin-access'
+import { finishJobMeasures, syncJobWithAppointments } from '@/lib/appointments'
 import { resolveJobActor } from '@/lib/business/access'
+import { needsPrice, readMeasuredPrice } from '@/lib/jobs/measured-price'
 import { readAcceptance, recordAcceptance } from '@/lib/legal/acceptance'
 import { formatMoney } from '@/lib/money'
 import { notify } from '@/lib/notifications'
@@ -145,6 +147,81 @@ export async function confirmBookingAction(_prev: FlowState, formData: FormData)
   return { ok: true }
 }
 
+/**
+ * After an on-site measure: the business sets an itemised price and the
+ * customer is asked to accept it, exactly as for a confirmed booking. The
+ * job can't be invoiced until they do.
+ */
+export async function setPriceAction(_prev: FlowState, formData: FormData): Promise<FlowState> {
+  const session = await getSession()
+  if (!session) return { error: SIGNED_OUT }
+  const loaded = await loadFor(session, String(formData.get('jobId') ?? ''))
+  if (!loaded) return { error: 'Job not found.' }
+  const problem = await officeProblem(session, loaded.actor)
+  if (problem) return { error: loaded.actor === 'technician' ? 'Ask the owner or a manager to set the price.' : problem }
+  const { job } = loaded
+  if (!needsPrice(job)) return { error: 'This job already has a price.' }
+  if (!job.customerId) return { error: 'This job has no customer account to accept a price.' }
+
+  const profile = await businessProfileFor(job)
+  if (!profile) return { error: 'Set up your business profile first.' }
+  const price = readMeasuredPrice(formData, profile.gstRegistered)
+  if (!price.ok) return { error: price.error }
+  const note = String(formData.get('note') ?? '').trim().slice(0, 1000) || null
+  const online = canTakeOnlinePayment(profile) && connectConfigured()
+
+  const ok = await prisma.$transaction(async (tx) => {
+    const moved = await tx.job.updateMany({
+      where: { id: job.id, status: job.status, agreedPriceCents: null },
+      data: {
+        status: JobStatus.AWAITING_PAYMENT,
+        priceType: 'FIXED',
+        priceLines: price.lines as unknown as Prisma.InputJsonValue,
+        agreedPriceCents: price.totalCents,
+        agreedExGstCents: price.exGstCents,
+        businessNote: note,
+        businessConfirmedAt: new Date(),
+        depositPercent: profile.depositPercent,
+      },
+    })
+    if (moved.count === 0) return false
+    await finishJobMeasures(tx, job.id, session.userId)
+    await tx.jobStatusEvent.create({
+      data: {
+        jobId: job.id,
+        fromStatus: job.status,
+        toStatus: JobStatus.AWAITING_PAYMENT,
+        actorId: session.userId,
+        note: `Price set at ${formatMoney(price.totalCents, job.currency)}${note ? `. ${note}` : ''}`,
+      },
+    })
+    await createJobTransactions(
+      tx,
+      {
+        id: job.id,
+        customerId: job.customerId,
+        workerId: job.workerId,
+        agreedPriceCents: price.totalCents,
+        agreedExGstCents: price.exGstCents,
+        currency: job.currency,
+        depositPercent: profile.depositPercent,
+      },
+      online ? profile.stripeAccountId : null
+    )
+    return true
+  })
+  if (!ok) return { error: 'This job was just updated by someone else. Refresh to see it.' }
+
+  await notifyCustomer(job.customerId, {
+    type: NotificationType.BOOKING_UPDATE,
+    title: 'Your price is ready',
+    body: `${formatMoney(price.totalCents, job.currency)} after your measure. Look it over and accept it if you’re happy. There’s no obligation.`,
+    href: `/jobs/${job.id}`,
+  })
+  revalidatePath(`/jobs/${job.id}`)
+  return { ok: true }
+}
+
 export async function declineBookingAction(_prev: FlowState, formData: FormData): Promise<FlowState> {
   const session = await getSession()
   if (!session) return { error: SIGNED_OUT }
@@ -233,6 +310,8 @@ export async function acceptAndPayAction(_prev: FlowState, formData: FormData): 
     'Customer accepted the final price and terms. Paying the business directly.'
   )
   if (!moved) return { error: 'This job was just updated. Refresh to see it.' }
+  // A visit already in the calendar puts the job straight back to booked.
+  await prisma.$transaction((tx) => syncJobWithAppointments(tx, job.id, session.userId))
   if (job.workerId)
     await notify({
       userId: job.workerId,

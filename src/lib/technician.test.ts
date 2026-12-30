@@ -1,6 +1,6 @@
 import { VerificationStatus } from '@prisma/client'
 import { describe, expect, it } from 'vitest'
-import { badgeIsCurrent, recheckAfterChange } from './technician'
+import { badgeIsCurrent, publicBadge, recheckAfterChange } from './technician'
 
 const profile = {
   businessName: 'North Doors',
@@ -40,6 +40,21 @@ describe('recheckAfterChange', () => {
     for (const status of [VerificationStatus.UNVERIFIED, VerificationStatus.SUBMITTED, VerificationStatus.REJECTED]) {
       expect(recheckAfterChange({ ...profile, verificationStatus: status }, { licenceNumber: 'L-200' })).toEqual({})
     }
+  })
+})
+
+describe('publicBadge', () => {
+  const now = new Date('2026-12-30T00:00:00Z')
+  const running = new Date('2027-06-30T00:00:00Z')
+  it('shows a checked business with running insurance as verified', () => {
+    expect(publicBadge({ verificationStatus: 'VERIFIED', insuranceExpiresAt: running }, now)).toMatchObject({ verified: true, label: 'Verified by Doorlink' })
+  })
+  it('takes it away once the insurance has run out', () => {
+    expect(publicBadge({ verificationStatus: 'VERIFIED', insuranceExpiresAt: new Date('2026-06-01T00:00:00Z') }, now).label).toBe('Not verified')
+  })
+  it('never hints that a business is nearly verified', () => {
+    for (const verificationStatus of ['UNVERIFIED', 'SUBMITTED', 'IN_REVIEW', 'REJECTED'] as const)
+      expect(publicBadge({ verificationStatus, insuranceExpiresAt: running }, now)).toEqual({ verified: false, label: 'Not verified', tone: 'neutral' })
   })
 })
 

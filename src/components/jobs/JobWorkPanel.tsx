@@ -60,6 +60,7 @@ export async function JobWorkPanel({
       id: true,
       businessId: true,
       status: true,
+      agreedPriceCents: true,
       scheduledAt: true,
       business: { select: { timezone: true } },
       design: { select: { id: true, name: true, spec: true } },
@@ -96,7 +97,7 @@ export async function JobWorkPanel({
   )
   const invoices = viewer === 'technician' ? [] : job.invoices
   const manager = viewer === 'manager'
-  const billingProblem = invoiceProblem(job.status)
+  const billingProblem = invoiceProblem(job)
   const hasDraft = invoices.some((i) => i.status === InvoiceStatus.DRAFT)
   const hasIssued = invoices.some((i) => i.status === InvoiceStatus.ISSUED)
 

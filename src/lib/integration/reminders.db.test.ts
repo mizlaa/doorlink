@@ -6,7 +6,7 @@
  * Runs only with DOORLINK_DB_TESTS=1 (see two-companies.db.test.ts).
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { Role } from '@prisma/client'
+import { JobStatus, Role } from '@prisma/client'
 import { sendAppointmentReminders } from '@/lib/appointments/reminders'
 import { ensureBusinessProfile } from '@/lib/business/profile'
 import { prisma } from '@/lib/prisma'
@@ -41,7 +41,8 @@ describe.skipIf(!run)('appointment reminders', () => {
   }, 60_000)
 
   afterAll(async () => {
-    await prisma.appointment.deleteMany({ where: { title: tag } })
+    await prisma.appointment.deleteMany({ where: { title: { startsWith: tag } } })
+    await prisma.job.deleteMany({ where: { businessId } })
     await prisma.businessProfile.deleteMany({ where: { id: businessId } })
     await prisma.user.deleteMany({ where: { id: ownerId } })
     await prisma.$disconnect()
@@ -55,5 +56,18 @@ describe.skipIf(!run)('appointment reminders', () => {
     expect(a.failed + b.failed + a.leftForNextRun + b.leftForNextRun).toBe(0)
     expect(await prisma.appointment.count({ where: { title: tag, reminderSentAt: null } })).toBe(2)
     expect((await sendAppointmentReminders(now)).claimed).toBe(0)
+  }, 60_000)
+
+  it('never reminds anyone of a visit on a job that is cancelled, declined or finished', async () => {
+    const customer = await prisma.businessCustomer.findFirstOrThrow({ where: { businessId, name: 'Fine Person' } })
+    for (const status of [JobStatus.CANCELLED, JobStatus.DECLINED, JobStatus.BUSINESS_COMPLETED, JobStatus.COMPLETED, JobStatus.SCHEDULED]) {
+      const job = await prisma.job.create({ data: { reference: `${tag}-${status}`, description: 'Door', status, businessId } })
+      await prisma.appointment.create({
+        data: { reference: `${tag}-v-${status}`, timezone: 'Australia/Sydney', businessId, customerId: customer.id, jobId: job.id, kind: 'INSTALL', title: `${tag} ${status}`, startsAt: inHours(20), endsAt: inHours(21), createdById: ownerId },
+      })
+    }
+    expect((await sendAppointmentReminders(now)).claimed).toBe(1)
+    const reminded = await prisma.appointment.findMany({ where: { title: { startsWith: `${tag} ` }, reminderSentAt: { not: null } } })
+    expect(reminded.map((v) => v.title)).toEqual([`${tag} SCHEDULED`])
   }, 60_000)
 })

@@ -13,10 +13,12 @@ export function QuoteForm({
   leadId,
   commissionRateBps,
   existing,
+  gstRegistered,
 }: {
   leadId: string
   commissionRateBps: number
   existing?: { amountCents: number; message: string } | null
+  gstRegistered: boolean
 }) {
   const [state, formAction, isPending] = useActionState(submitQuoteAction, initialState)
 
@@ -25,7 +27,11 @@ export function QuoteForm({
       <input type="hidden" name="leadId" value={leadId} />
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Your quote (AUD)" htmlFor={`amount-${leadId}`}>
+        <Field
+          label="Full price, including any GST ($)"
+          htmlFor={`amount-${leadId}`}
+          hint={gstRegistered ? 'The customer pays this and no more. GST is included.' : 'The customer pays this and no more.'}
+        >
           <Input
             id={`amount-${leadId}`}
             name="amount"
@@ -111,8 +117,8 @@ function CommissionPreview({
   if (!amountCents || amountCents <= 0) {
     return (
       <p className="rounded-md border border-line bg-rail p-3 text-sm text-graphite-soft">
-        Doorlink&apos;s commission is {formatCommissionRate(commissionRateBps)} of the job value, taken from the
-        amount you quote.
+        The customer pays you directly. Doorlink’s fee is {formatCommissionRate(commissionRateBps)} of the price. We record it, but
+        don’t take it out of that payment.
       </p>
     )
   }
@@ -121,18 +127,18 @@ function CommissionPreview({
   return (
     <dl className="rounded-md border border-line bg-rail p-3 text-sm">
       <div className="flex justify-between">
-        <dt className="text-graphite-soft">Customer pays</dt>
+        <dt className="text-graphite-soft">Customer pays you</dt>
         <dd className="font-medium text-graphite">{formatMoney(split.grossCents)}</dd>
       </div>
       <div className="mt-1 flex justify-between">
         <dt className="text-graphite-soft">
-          Doorlink commission ({formatCommissionRate(split.commissionRateBps)})
+          Doorlink’s fee ({formatCommissionRate(split.commissionRateBps)}), recorded only
         </dt>
-        <dd className="text-graphite">−{formatMoney(split.commissionCents)}</dd>
+        <dd className="text-graphite">{formatMoney(split.commissionCents)}</dd>
       </div>
       <div className="mt-1 flex justify-between border-t border-line pt-1">
         <dt className="font-medium text-graphite">You receive</dt>
-        <dd className="font-medium text-graphite">{formatMoney(split.workerPayoutCents)}</dd>
+        <dd className="font-medium text-graphite">{formatMoney(split.grossCents)}</dd>
       </div>
     </dl>
   )

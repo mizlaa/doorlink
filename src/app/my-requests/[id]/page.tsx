@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { QuoteStatus } from '@prisma/client'
 import { getSession } from '@/lib/auth'
+import { quoterFacts } from '@/lib/business/quoting'
 import { redirectToSignIn } from '@/lib/sign-in-redirect'
 import { prisma } from '@/lib/prisma'
 import { isDatabaseUnreachable } from '@/lib/db-errors'
@@ -19,9 +20,8 @@ import {
   QUOTE_STATUS_LABELS,
   QUOTE_STATUS_TONE,
   URGENCY_LABELS,
-  VERIFICATION_LABELS,
-  VERIFICATION_TONE,
 } from '@/lib/labels'
+import { publicBadge } from '@/lib/technician'
 import { AcceptQuoteButton, CancelRequestButton } from './QuoteActions'
 
 export const metadata: Metadata = { title: 'Request' }
@@ -57,6 +57,7 @@ export default async function RequestDetailPage({ params }: PageProps) {
                     jobsCompleted: true,
                     yearsExperience: true,
                     verificationStatus: true,
+                    insuranceExpiresAt: true,
                     baseSuburb: true,
                     baseState: true,
                   },
@@ -81,6 +82,7 @@ export default async function RequestDetailPage({ params }: PageProps) {
   if (!lead || lead.customerId !== session.userId) notFound()
 
   const job = lead.jobs[0]
+  const facts = await quoterFacts(lead.quotes.map((quote) => quote.workerId))
   const openForQuotes = isQuotable(lead.status)
   const location = [lead.suburb, lead.state, lead.postcode].filter(Boolean).join(' ')
 
@@ -142,6 +144,7 @@ export default async function RequestDetailPage({ params }: PageProps) {
                 {lead.quotes.map((quote) => {
                   const profile = quote.worker.technicianProfile
                   const displayName = profile?.businessName || quote.worker.name
+                  const badge = profile && publicBadge(profile)
                   return (
                     <li key={quote.id} className="rounded-md border border-line bg-rail p-5">
                       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -158,18 +161,15 @@ export default async function RequestDetailPage({ params }: PageProps) {
                             <p className="mt-0.5 text-sm text-zinc-deep">{profile.headline}</p>
                           )}
                           <div className="mt-2 flex flex-wrap items-center gap-2">
-                            {profile && (
-                              <Badge tone={VERIFICATION_TONE[profile.verificationStatus]}>
-                                {VERIFICATION_LABELS[profile.verificationStatus]}
-                              </Badge>
-                            )}
+                            {badge && <Badge tone={badge.tone}>{badge.label}</Badge>}
                             <Badge tone={QUOTE_STATUS_TONE[quote.status]}>
                               {QUOTE_STATUS_LABELS[quote.status]}
                             </Badge>
                           </div>
                         </div>
-                        <p className="shrink-0 text-lg font-semibold text-graphite">
-                          {formatMoney(quote.amountCents, quote.currency)}
+                        <p className="shrink-0 text-right">
+                          <span className="block text-lg font-semibold text-graphite">{formatMoney(quote.amountCents, quote.currency)}</span>
+                          <span className="block text-micro text-zinc-deep">{facts.get(quote.workerId)?.price}</span>
                         </p>
                       </div>
 
@@ -211,7 +211,11 @@ export default async function RequestDetailPage({ params }: PageProps) {
 
                       {quote.status === QuoteStatus.PENDING && openForQuotes && (
                         <div className="mt-4 border-t border-line pt-4">
-                          <AcceptQuoteButton quoteId={quote.id} amountCents={quote.amountCents} amountLabel={formatMoney(quote.amountCents, quote.currency)} />
+                          {facts.get(quote.workerId)?.available ? (
+                            <AcceptQuoteButton quoteId={quote.id} amountCents={quote.amountCents} amountLabel={formatMoney(quote.amountCents, quote.currency)} />
+                          ) : (
+                            <p className="text-sm text-graphite-soft">This business isn’t taking new jobs right now.</p>
+                          )}
                         </div>
                       )}
                     </li>
