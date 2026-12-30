@@ -14,7 +14,7 @@ import { setSurroundings } from './materials'
 import { drawingLeft, RestContext, RestWhenStill, ShadowsOnDemand, wakeFrames, wakeShadows } from './shadows'
 
 /** Late-morning sun from the north-east, as an Australian street would get. */
-export const SUN: [number, number, number] = [14, 17, 11]
+export const SUN: [number, number, number] = [14, 15, 13]
 
 /** The breeze; it dies down before a resting viewer stops drawing, rather than freezing mid-sway. */
 function WindClock({ enabled, rests }: { enabled: boolean; rests: boolean }) {
@@ -157,12 +157,12 @@ export function Stage({
       {!studio && !night && <Sky sunPosition={SUN} turbidity={2.2} rayleigh={0.9} mieCoefficient={0.004} mieDirectionalG={0.86} distance={4000} />}
       <fog attach="fog" args={studio ? ['#E9EEF3', 14, 34] : night ? ['#0b1322', 30, 120] : ['#d9e3eb', haze?.[0] ?? 45, haze?.[1] ?? 190]} />
       <ParkLight intensity={night ? 0.2 : 1.5} rotation={2.2} />
-      <hemisphereLight args={night ? ['#2c3c5c', '#0c0f12', 0.22] : ['#f1f1ee', '#a39c90', 0.4]} />
+      <hemisphereLight args={night ? ['#2c3c5c', '#0c0f12', 0.22] : ['#f4f1ea', '#a39c90', 0.7]} />
       <directionalLight
         ref={light}
         position={night ? [-10, 18, 8] : SUN}
-        intensity={night ? 0.32 : 3.1}
-        color={night ? '#a9bde6' : '#fff2df'}
+        intensity={night ? 0.32 : 2.95}
+        color={night ? '#a9bde6' : '#fff6ea'}
         castShadow
         shadow-mapSize={[settings.shadowMapSize, settings.shadowMapSize]}
         shadow-bias={-0.00025}

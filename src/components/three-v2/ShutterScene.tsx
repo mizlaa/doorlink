@@ -19,8 +19,9 @@ import { shutterLayout, slatOutline, slatsShowing } from './shutterLayout'
 
 /**
  * A roller shutter fixed to the face of a wall: a house window with a
- * garden bed under it, or a shopfront at street level with a deeper box
- * and a heavier curtain. z = 0 is the middle of the wall; the outside is +z.
+ * garden bed under it (or glass doors opening onto paving, when it is that
+ * tall), or a shopfront at street level with a deeper box and a heavier
+ * curtain. z = 0 is the middle of the wall; the outside is +z.
  */
 
 /** One slat (see slatOutline), or the plain strip behind it, across the width. */
@@ -129,12 +130,11 @@ function useRoomMaterials(shop: boolean) {
 const Behind = memo(function Behind({ look }: { look: GateLook }) {
   const l = shutterLayout(look)
   const { widthM: w, heightM: h } = look
-  const { shop, sill, roomDepth } = l
+  const { shop, sill, roomDepth, roomH, door } = l
   const r = useRoomMaterials(shop)
   // The glazing is set back to the inside of the wall.
   const z = -0.07
   const roomW = Math.min(w + 1, l.wallW - 0.3)
-  const roomH = shop ? h + 0.25 : 2.6
   const back = -0.13 - roomDepth
   const bays = Math.max(2, Math.round(w / 1.2))
   return (
@@ -147,7 +147,7 @@ const Behind = memo(function Behind({ look }: { look: GateLook }) {
       </mesh>
       <Parts
         material={r.frame}
-        deps={[w, h, sill, shop, bays]}
+        deps={[w, h, sill, shop, door, bays]}
         make={() => {
           const t = 0.05
           const parts = [
@@ -161,6 +161,8 @@ const Behind = memo(function Behind({ look }: { look: GateLook }) {
             const post = -w / 2 + t / 2 + (Math.floor(bays / 2) * (w - t)) / bays
             parts.push(part([0.025, Math.min(0.9, h * 0.4), 0.03], [post + 0.12, Math.min(1.1, h * 0.5), z + 0.06]))
           }
+          // And on the sliding panel of a house's glass doors.
+          if (door) parts.push(part([0.02, 0.24, 0.03], [0, 1.0, z + 0.05]))
           return parts
         }}
       />
@@ -203,7 +205,9 @@ const Behind = memo(function Behind({ look }: { look: GateLook }) {
             deps={[w, h, sill]}
             make={() => {
               const width = Math.max(0.2, w * 0.17)
-              return [-1, 1].map((s) => drape(width, h + 0.25, s * (w / 2 - width / 2 + 0.03), sill + h / 2, z - 0.16))
+              const foot = Math.max(0.03, sill - 0.125)
+              const top = sill + h + 0.125
+              return [-1, 1].map((s) => drape(width, top - foot, s * (w / 2 - width / 2 + 0.03), (foot + top) / 2, z - 0.16))
             }}
           />
           {/* A low cupboard and a picture, so there is something to see in the dim. */}
@@ -254,7 +258,7 @@ export const ShutterSurroundings = memo(function ShutterSurroundings({ look, m, 
   const textures = useSurfaces()
   const l = shutterLayout(look)
   const { widthM: w, heightM: h } = look
-  const { shop, sill, wallW, wallH, wallT, face, roomDepth } = l
+  const { shop, door, sill, wallW, wallH, wallT, face, roomDepth } = l
   const wall = useMemo(
     () => new THREE.MeshStandardMaterial({ color: shop ? '#c3beb4' : '#c9b497', roughness: 0.95, map: textures.plaster.map, bumpMap: textures.plaster.detail, bumpScale: 0.015 }),
     [shop, textures]
@@ -263,6 +267,9 @@ export const ShutterSurroundings = memo(function ShutterSurroundings({ look, m, 
   const side = (wallW - w) / 2
   const depth = shop ? 10 : 8
   const kerb = 3.4
+  // Garden beds along the wall: one under a window, one each side of the paving in front of doors.
+  const bedEnd = wallW / 2 - 0.2
+  const beds: Array<[number, number]> = door ? [[-bedEnd, -w / 2 - 0.4], [w / 2 + 0.4, bedEnd]] : [[-bedEnd, bedEnd]]
   // The garden in front of a window; for a shop, only what lies across the road.
   const near = useGeometry(() => groundStrip(-120, shop ? -0.2 : 120), [shop])
   const far = useGeometry(() => (shop ? groundStrip(kerb + 7.5, 120) : null), [shop])
@@ -275,15 +282,18 @@ export const ShutterSurroundings = memo(function ShutterSurroundings({ look, m, 
       return set
     }
     // Low planting in the bed, all of it below the sill.
+    // In front of doors there is paving instead, with the bed either side of it.
+    const paved = door ? w / 2 + 0.55 : 0
     const rand = seeded(97)
     const count = Math.max(4, Math.round((wallW - 0.8) / 0.75))
     for (let i = 0; i < count; i++) {
       const x = (((i + 0.5) / count) * 2 - 1) * (wallW / 2 - 0.5)
+      if (paved && Math.abs(x) < paved) continue
       if (i % 3 === 2) for (let k = 0; k < 3; k++) addTuft(set, new THREE.Vector3(x + (k - 1) * 0.16, 0.1, face + 0.5 + rand() * 0.2), 0.3 + rand() * 0.08, 90 + i * 3 + k)
       else addShrub(set, i % 3 ? 'bottlebrush' : 'shrub', new THREE.Vector3(x, 0.08, face + 0.55), 0.25 + rand() * 0.05, 80 + i)
     }
     return set
-  }, [shop, w, wallW, face])
+  }, [shop, door, w, wallW, face])
 
   return (
     <group>
@@ -313,12 +323,12 @@ export const ShutterSurroundings = memo(function ShutterSurroundings({ look, m, 
           return parts
         }}
       />
-      {!shop && <Parts material={m.concrete} deps={[w, sill]} make={() => [boxAt(w + 0.12, 0.05, 0.2, 0, sill - 0.025, face + 0.05)]} />}
+      {sill > 0 && <Parts material={m.concrete} deps={[w, sill]} make={() => [boxAt(w + 0.12, 0.05, 0.2, 0, sill - 0.025, face + 0.05)]} />}
       <mesh geometry={near} material={m.lawn} receiveShadow />
       {far && <mesh geometry={far} material={m.lawn} receiveShadow />}
       <GroundSection z={section} />
 
-      <MergeStatic bakeKey={`${shop}:${wallW}:${wallH}:${m.brick.uuid}:${wall.uuid}`}>
+      <MergeStatic bakeKey={`${shop}:${door}:${w}:${wallW}:${wallH}:${m.brick.uuid}:${wall.uuid}`}>
         {shop ? (
           <>
             {/* A parapet with a metal capping, and the shops either side. */}
@@ -346,8 +356,13 @@ export const ShutterSurroundings = memo(function ShutterSurroundings({ look, m, 
         ) : (
           <>
             <TileRoofBlock width={wallW} depth={depth + 0.25} cx={0} cz={-depth / 2} y={wallH} m={m} />
-            <Slab size={[wallW - 0.4, 0.12, 0.9]} at={[0, 0.03, face + 0.55]} material={m.mulch} />
-            <Slab size={[wallW - 0.36, 0.14, 0.012]} at={[0, 0.045, face + 1.01]} material={m.darkSteel} />
+            {beds.map(([from, to]) => (
+              <group key={from} position={[(from + to) / 2, 0, face]}>
+                <Slab size={[to - from, 0.12, 0.9]} at={[0, 0.03, 0.55]} material={m.mulch} />
+                <Slab size={[to - from + 0.04, 0.14, 0.012]} at={[0, 0.045, 1.01]} material={m.darkSteel} />
+              </group>
+            ))}
+            {door && <Slab size={[w + 0.7, 0.06, 2.72]} at={[0, -0.02, 1.36]} material={m.concrete} />}
           </>
         )}
       </MergeStatic>

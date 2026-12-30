@@ -3,7 +3,7 @@ import type { GateLook } from './GateScene'
 /** Where a shutter's parts sit on its wall, and how its curtain goes together. Metres. */
 export interface ShutterLayout {
   shop: boolean
-  /** Bottom of the opening: a window is up the wall, a shopfront stands on the footpath. */
+  /** Bottom of the opening: a window is up the wall; doors and shopfronts stand on the ground. */
   sill: number
   wallW: number
   wallH: number
@@ -19,19 +19,33 @@ export interface ShutterLayout {
   /** Height of the bottom bar. */
   bar: number
   roomDepth: number
+  /** Floor to ceiling behind the opening. */
+  roomH: number
+  /** A house opening tall enough to be sliding doors, at floor level. */
+  door: boolean
   height: number
+}
+
+/** An opening this tall is a pair of sliding doors standing on the floor, not a window up the wall. */
+const DOOR_HEIGHT = 1.9
+
+/** Bottom of the opening above the ground. */
+export function shutterSill(kind: GateLook['kind'], heightM: number): number {
+  return kind === 'shop' || heightM >= DOOR_HEIGHT ? 0 : 0.9
 }
 
 export function shutterLayout(look: Pick<GateLook, 'kind' | 'widthM' | 'heightM' | 'slatM'>): ShutterLayout {
   const shop = look.kind === 'shop'
   const large = look.slatM > 0.045
-  const sill = shop ? 0 : 0.9
+  const sill = shutterSill(look.kind, look.heightM)
+  // The ceiling clears the head of the opening, and the wall clears the ceiling.
+  const roomH = shop ? look.heightM + 0.25 : Math.max(2.6, sill + look.heightM + 0.2)
   const boxH = shop ? 0.42 : large ? 0.25 : 0.2
   return {
     shop,
     sill,
     wallW: Math.max(look.widthM + 3.2, 5.5),
-    wallH: sill + look.heightM + boxH + 0.9,
+    wallH: Math.max(sill + look.heightM + boxH + 0.9, roomH + 0.15),
     wallT: 0.25,
     face: 0.125,
     boxH,
@@ -41,6 +55,8 @@ export function shutterLayout(look: Pick<GateLook, 'kind' | 'widthM' | 'heightM'
     slatDepth: shop ? 0.018 : large ? 0.013 : 0.009,
     bar: shop ? 0.08 : 0.055,
     roomDepth: shop ? 2.4 : 1.4,
+    roomH,
+    door: !shop && sill === 0,
     height: look.heightM,
   }
 }

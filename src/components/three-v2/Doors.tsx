@@ -97,13 +97,16 @@ function finishSettings(look: DoorLook) {
     case 'woodgrain':
       return { roughness: 0.62, clearcoat: 0.15, clearcoatRoughness: 0.4, normalScale: 0.6 }
     default:
-      return { roughness: 0.45, clearcoat: 0.35, clearcoatRoughness: 0.25, normalScale: 0.22 }
+      return { roughness: 0.5, clearcoat: 0.2, clearcoatRoughness: 0.35, normalScale: 0.22 }
   }
 }
 
+/** Paint takes its colour from the sun more than from its surroundings, so the chosen colour is what shows. */
+const PAINT_REFLECTION = 0.75
+
 /** Painted steel (or timber-look) door skin, updated in place as options change. */
 function useDoorMaterial(look: DoorLook, t: SceneTextures) {
-  const material = useMemo(() => new THREE.MeshPhysicalMaterial(), [])
+  const material = useMemo(() => reflect(new THREE.MeshPhysicalMaterial(), PAINT_REFLECTION), [])
   useEffect(() => {
     const f = finishSettings(look)
     const wood = look.finish === 'woodgrain'
@@ -126,7 +129,7 @@ function useDoorMaterial(look: DoorLook, t: SceneTextures) {
 }
 
 function useHardwareMaterial(color: string) {
-  const material = useMemo(() => reflect(new THREE.MeshStandardMaterial({ roughness: 0.38, metalness: 0.75 }), 1.1), [])
+  const material = useMemo(() => reflect(new THREE.MeshStandardMaterial({ roughness: 0.38, metalness: 0.75 }), 0.8), [])
   useEffect(() => {
     material.color.set(color)
   }, [material, color])
@@ -286,15 +289,59 @@ function liteGeometries(lites: Lite[]) {
   return { frames: softenEdges(join(frames)), glass: join(glass) }
 }
 
+/**
+ * The sheen on a pane: a little sky at the top, and the soft slanted glint
+ * of glass. It keeps its look from every angle, even square on (the 2D
+ * view), where there is only lawn to reflect.
+ */
+const paneSheen = (() => {
+  const size = 64
+  const data = new Uint8Array(size * size * 4)
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / (size - 1)
+      const v = y / (size - 1)
+      const across = u - (v - 0.5) * 0.25
+      const glint =
+        THREE.MathUtils.smoothstep(across, 0.16, 0.26) * (1 - THREE.MathUtils.smoothstep(across, 0.4, 0.52)) +
+        0.6 * THREE.MathUtils.smoothstep(across, 0.54, 0.6) * (1 - THREE.MathUtils.smoothstep(across, 0.62, 0.7))
+      const level = 0.3 + 0.42 * v + 0.24 * glint
+      data.set([255 * level * 0.84, 255 * level * 0.93, 255 * level, 255], (y * size + x) * 4)
+    }
+  }
+  const texture = new THREE.DataTexture(data, size, size)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.minFilter = texture.magFilter = THREE.LinearFilter
+  texture.needsUpdate = true
+  return texture
+})()
+
 const glassMaterial = reflect(
-  new THREE.MeshPhysicalMaterial({ color: '#16232b', roughness: 0.03, metalness: 0.1, clearcoat: 1, clearcoatRoughness: 0.02 }),
-  1.6
+  new THREE.MeshPhysicalMaterial({
+    color: '#0b1218',
+    roughness: 0.06,
+    clearcoat: 1,
+    clearcoatRoughness: 0.03,
+    emissive: '#ffffff',
+    emissiveMap: paneSheen,
+    emissiveIntensity: 0.16,
+  }),
+  0.5
 )
 
 /** Obscure glazing for a full-view door: light gets through, the garage's contents don't show. */
 const frostedGlassMaterial = reflect(
-  new THREE.MeshPhysicalMaterial({ color: '#3b4a54', roughness: 0.16, metalness: 0.15, clearcoat: 1, clearcoatRoughness: 0.08, side: THREE.DoubleSide }),
-  1.4
+  new THREE.MeshPhysicalMaterial({
+    color: '#838b91',
+    roughness: 0.4,
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.15,
+    emissive: '#ffffff',
+    emissiveMap: paneSheen,
+    emissiveIntensity: 0.14,
+    side: THREE.DoubleSide,
+  }),
+  0.9
 )
 
 /** The shadow line between boards on a carriage door. */
@@ -690,7 +737,7 @@ export function SectionalDoor({
     if (placed.at === s0) return
     placed.at = s0
     // Lying under the ceiling, the door has lost most of the sky it reflected.
-    reflect(doorMaterial, THREE.MathUtils.lerp(1, 0.3, travel.current.eased))
+    reflect(doorMaterial, PAINT_REFLECTION * THREE.MathUtils.lerp(1, 0.45, travel.current.eased))
     const a = new THREE.Vector2()
     const b = new THREE.Vector2()
     for (let i = 0; i < n; i++) {
@@ -1086,7 +1133,7 @@ export function TiltDoor({
     const p = travel.current.eased
     if (placed.at === p) return
     placed.at = p
-    reflect(material, THREE.MathUtils.lerp(1, 0.45, p))
+    reflect(material, PAINT_REFLECTION * THREE.MathUtils.lerp(1, 0.6, p))
     const pose = tiltPose(link, p)
     const sin = Math.sin(pose.angle)
     const cos = Math.cos(pose.angle)

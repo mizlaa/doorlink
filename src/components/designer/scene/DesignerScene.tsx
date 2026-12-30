@@ -43,7 +43,7 @@ function GarageContents({ look, isOpen, drive, tier }: { look: DoorLook; isOpen:
     <group>
       <ModernHome layout={layout} m={m} />
       <Interior layout={layout} m={m} />
-      <Landscape layout={layout} m={m} tufts={settings.grassTufts} foliageShadows={settings.foliageShadows} bins={false} />
+      <Landscape layout={layout} m={m} tufts={settings.grassTufts} foliageShadows={settings.foliageShadows} bins={false} letterbox={false} />
       <Door key={look.kind} look={look} W={W} H={H} isOpen={isOpen} drive={drive} t={textures} m={m} />
     </group>
   )

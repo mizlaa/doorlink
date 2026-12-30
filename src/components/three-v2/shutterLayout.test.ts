@@ -3,6 +3,16 @@ import { shutterLayout, slatOutline, slatsShowing } from './shutterLayout'
 
 const window39 = shutterLayout({ kind: 'shutter', widthM: 1.8, heightM: 1.5, slatM: 0.039 })
 
+describe('what a raised shutter uncovers', () => {
+  it.each([0.4, 1.5, 1.85, 1.9, 2.1, 2.8, 3])('keeps the head of a %s m opening under the ceiling, and the ceiling under the roof', (heightM) => {
+    const l = shutterLayout({ kind: 'shutter', widthM: 1.8, heightM, slatM: 0.039 })
+    expect(l.roomH).toBeGreaterThanOrEqual(l.sill + heightM + 0.19)
+    expect(l.wallH).toBeGreaterThan(l.roomH + 0.1)
+    // Never a window head up where a second storey would be.
+    expect(l.sill + heightM).toBeLessThanOrEqual(3)
+  })
+})
+
 describe('shutter curtain', () => {
   it('fills the opening when closed and leaves only the bottom bar when open', () => {
     const closed = slatsShowing(window39, 0.039, 0)

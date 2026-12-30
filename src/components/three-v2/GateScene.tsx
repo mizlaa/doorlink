@@ -1,17 +1,17 @@
 'use client'
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { leafPosition } from '@/lib/motion/leaves'
 import { SceneMaterialsProvider } from '@/components/three/SceneMaterials'
 import { useSceneTextures as usePbrTextures } from './assets'
 import { CameraBus, type CameraView, type ViewName } from './CameraRig'
-import { Dimension, LABEL_HEIGHT, metres } from './Dimensions'
+import { Dimension, LABEL_HEIGHT, LABEL_PX, metres, SizeLines } from './Dimensions'
 import type { Drive } from './Doors'
 import { armFor, armPose, FULL_SWING, insideFace, LEAF_DEPTH, onLeaf, ramFor, type Point } from './gateLinkage'
-import { FENCE_POST, gateLayout, PILLAR } from './gateLayout'
+import { FENCE_POST, gateLayout, heightLineSide, PILLAR, slideLayout } from './gateLayout'
 import { FenceRun, PANEL_DEPTH, panelParts, part, Parts, Pillar, useGateHardware, usePanelMaterial, type GateHardware } from './gateParts'
 import { NeighbourHouse } from './House'
 import { ColorbondFence } from './Landscape'
@@ -20,7 +20,7 @@ import { MergeStatic } from './merge'
 import { rodAt } from './mesh'
 import type { Tier } from './quality'
 import { wakeFrames } from './shadows'
-import { shutterLayout } from './shutterLayout'
+import { shutterLayout, shutterSill } from './shutterLayout'
 import { Shutter, ShutterSurroundings } from './ShutterScene'
 import { Stage } from './Stage'
 import { FarSide, Street } from './Street'
@@ -146,17 +146,11 @@ export function SlidingGate({ look, isOpen, drive, material }: { look: GateLook;
   const leaf = useRef<THREE.Group>(null)
   const pinion = useRef<THREE.Group>(null)
   const progress = useRef(0)
-  const leafWidth = w + 0.15
+  const { leafWidth, shut, run, parked, guideX, motorX, rackInset, track: ends } = slideLayout(w)
   // The leaf runs just behind the pillars.
   const z = 0.32
-  const run = w + 0.1
-  const motorX = w / 2 + 0.45
   const rackZ = z + PANEL_DEPTH / 2 + 0.012
   const pinionY = RACK_Y - 0.012 - 0.008 - PINION
-  const guideX = w / 2 + 0.12
-  // Where the leaf's leading and trailing edges come to rest.
-  const shut = -w / 2 - 0.05
-  const parked = shut + run + leafWidth
 
   useFrame((_, delta) => {
     if (!leaf.current) return
@@ -179,7 +173,7 @@ export function SlidingGate({ look, isOpen, drive, material }: { look: GateLook;
             [0.35, leafWidth - 0.35].flatMap((x) => [post(0.036, 0.014, x, 0.05, 0.009, 'z', 18), post(0.036, 0.014, x, 0.05, -0.009, 'z', 18), part([0.13, 0.03, 0.062], [x, 0.082, 0])])
           }
         />
-        {look.motorised && <Parts material={hardware.dark} deps={[leafWidth]} make={() => rackParts(leafWidth - 0.04, rackZ - z)} position={[0.02, 0, 0]} />}
+        {look.motorised && <Parts material={hardware.dark} deps={[leafWidth, rackInset]} make={() => rackParts(leafWidth - rackInset * 2, rackZ - z)} position={[rackInset, 0, 0]} />}
       </group>
 
       {/* Track, guide post and bracket, the catch on the closing pillar, and a stop at each end. */}
@@ -187,8 +181,7 @@ export function SlidingGate({ look, isOpen, drive, material }: { look: GateLook;
         material={hardware.steel}
         deps={[w, h]}
         make={() => {
-          const from = shut - 0.12
-          const to = parked + 0.16
+          const [from, to] = ends
           const track = to - from
           const catchY = GROUND_CLEARANCE + (h - GROUND_CLEARANCE) * 0.55
           return [
@@ -568,8 +561,6 @@ function Mechanism({ look, isOpen, drive }: { look: GateLook; isOpen: boolean; d
 /** Metres in front of the product at which the 2D elevation cuts the ground; inside what the camera draws (framing.ts). */
 const SECTION = 3
 
-const LABEL_PX = 24
-
 /** Metres on screen per drawn label height, so the size lines stay readable at any zoom and screen. */
 function useLabelScale() {
   const [scale, setScale] = useState(1)
@@ -577,7 +568,7 @@ function useLabelScale() {
     const lens = camera as THREE.PerspectiveCamera
     const perPixel = (2 * Math.tan((lens.fov * Math.PI) / 360) * camera.position.z) / size.height
     const next = (LABEL_PX * perPixel) / LABEL_HEIGHT
-    if (Math.abs(next / scale - 1) > 0.15) setScale(next)
+    if (Math.abs(next / scale - 1) > 0.04) setScale(next)
   })
   return scale
 }
@@ -586,32 +577,34 @@ function useLabelScale() {
 function Elevation({ look }: { look: GateLook }) {
   const { widthM: w, heightM: h, kind } = look
   const scale = useLabelScale()
+  const side = heightLineSide(look, useThree((s) => s.size.width))
   const paper = useMemo(() => new THREE.Color('#dfe9f0').multiplyScalar(2.6), [])
   const step = LABEL_HEIGHT * scale
   if (isShutterKind(kind)) {
     const { sill, face, guideW } = shutterLayout(look)
     const below = sill - (sill ? Math.max(0.16, step) : step * 1.3)
-    const x = w / 2 + guideW + step
+    const x = side * (w / 2 + guideW + step * 1.45)
     return (
-      <group>
+      <SizeLines>
         <Dimension from={[-w / 2, below]} to={[w / 2, below]} z={face} text={metres(w)} scale={scale} />
         <Dimension from={[x, sill]} to={[x, sill + h]} z={face} text={metres(h)} scale={scale} />
-      </group>
+      </SizeLines>
     )
   }
   const leaves = kind === 'swing' ? look.leaves : 1
   const behind = look.opensOut ? w / leaves + 0.6 : 1.2
-  // Beside the opening, on the side nothing slides across.
-  const side = kind === 'sliding' && look.slidesLeft ? 1 : -1
-  const x = side * (w / 2 + (kind === 'fence' ? step * 1.3 : gateLayout(look).post / 2))
+  // Outside the post, over the neighbouring fence: clear of hinges, latch and motor.
+  const x = side * (gateLayout(look).edge + step * 1.35)
   return (
     <group>
       <mesh position={[0, 20, -behind]}>
         <planeGeometry args={[400, 80]} />
         <meshBasicMaterial color={paper} fog={false} />
       </mesh>
-      <Dimension from={[-w / 2, -step * 1.5]} to={[w / 2, -step * 1.5]} z={0} text={metres(w)} scale={scale} />
-      <Dimension from={[x, 0]} to={[x, h]} z={0} text={metres(h)} scale={scale} />
+      <SizeLines>
+        <Dimension from={[-w / 2, -step * 1.3]} to={[w / 2, -step * 1.3]} z={0} text={metres(w)} scale={scale} />
+        <Dimension from={[x, 0]} to={[x, h]} z={0} text={metres(h)} scale={scale} />
+      </SizeLines>
     </group>
   )
 }
@@ -668,7 +661,7 @@ function gateViews(look: GateLook): Record<ViewName, CameraView> {
       ? look.widthM * 0.75 + 1
       : look.widthM * (look.kind === 'sliding' ? 1.6 : 1.25) + 1.2
   const radius = THREE.MathUtils.clamp(shutter ? span + 1.6 : span * 1.15 + 2.6, 4.4, 28)
-  const targetY = shutter ? (look.kind === 'shop' ? 0 : 0.9) + look.heightM / 2 : Math.min(1.1, look.heightM * 0.5)
+  const targetY = shutter ? shutterSill(look.kind, look.heightM) + look.heightM / 2 : Math.min(1.1, look.heightM * 0.5)
   const targetX = look.kind === 'sliding' ? look.widthM * 0.3 : 0
   const at = (theta: number, phi: number, r = radius): CameraView => {
     const p = new THREE.Vector3().setFromSphericalCoords(r, phi, theta)
@@ -729,7 +722,7 @@ export function GateScene({
       onReady={onReady}
       rig={rig}
       flat={flat}
-      focus={shutter ? [0, (look.kind === 'shop' ? 0 : 0.9) + look.heightM / 2, 0] : undefined}
+      focus={shutter ? [0, shutterSill(look.kind, look.heightM) + look.heightM / 2, 0] : undefined}
     >
       <SceneMaterialsProvider>
         <Contents look={look} isOpen={isOpen} drive={drive} tier={tier} flat={flat} />

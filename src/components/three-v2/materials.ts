@@ -140,7 +140,7 @@ export function useHouseMaterials(t: SceneTextures): HouseMaterials {
       ),
       mulch: new THREE.MeshStandardMaterial({ map: t.mulchColor, normalMap: t.mulchNormal, roughness: 1 }),
       bark: new THREE.MeshStandardMaterial({ color: '#b3a998', map: t.barkColor, normalMap: t.barkNormal, roughness: 0.85 }),
-      steel: reflect(new THREE.MeshStandardMaterial({ color: '#a7abb0', roughness: 0.42, metalness: 0.85 }), 1),
+      steel: reflect(new THREE.MeshStandardMaterial({ color: '#a7abb0', roughness: 0.42, metalness: 0.85 }), 0.8),
       darkSteel: reflect(new THREE.MeshStandardMaterial({ color: '#3b3e42', roughness: 0.6, metalness: 0.4 }), 0.5),
       rubber: new THREE.MeshStandardMaterial({ color: '#1d1e20', roughness: 0.85 }),
       lamp: new THREE.MeshStandardMaterial({ color: '#fff6e6', emissive: '#fff1d6', emissiveIntensity: 1.6, roughness: 0.4 }),

@@ -13,6 +13,12 @@ export const PILLAR = 0.4
 export const GATE_POST = 0.1
 export const FENCE_POST = 0.075
 
+/** Room the 2D height line and its label need beside what they measure, in pixels on screen. */
+export const LABEL_ROOM_PX = 72
+
+/** Viewers narrower than this have their 2D/3D switch top right rather than top left (designer.css). */
+export const NARROW_PX = 700
+
 /** The front of the block: footpath, verge, kerb, gutter, road, and the same again opposite. */
 export const STREET = {
   footpath: [-0.3, -1.5],
@@ -39,25 +45,70 @@ export interface GateLayout {
   runBack: [number, number] | null
 }
 
+/**
+ * Where a sliding gate's leaf, guide and motor stand. The leaf is longer
+ * than the opening: its tail stays behind the pillar when the gate is
+ * shut, so the top rail is always between the guide rollers and the rack
+ * is always on the pinion, ready to start it moving.
+ */
+export interface SlideLayout {
+  leafWidth: number
+  /** Leading edge of the leaf when shut, and how far it travels to open. */
+  shut: number
+  run: number
+  /** Trailing edge of the leaf when open. */
+  parked: number
+  guideX: number
+  motorX: number
+  /** The rack's inset from each end of the leaf. */
+  rackInset: number
+  track: [number, number]
+}
+
+const TAIL = 0.65
+
+export function slideLayout(w: number): SlideLayout {
+  const shut = -w / 2 - 0.05
+  const leafWidth = w / 2 + TAIL - shut
+  // Open, the leading edge is just clear of the opening.
+  const run = w + 0.1
+  const parked = shut + run + leafWidth
+  return { leafWidth, shut, run, parked, guideX: w / 2 + 0.16, motorX: w / 2 + 0.46, rackInset: 0.02, track: [shut - 0.12, parked + 0.16] }
+}
+
 export function gateLayout(look: Pick<GateLook, 'kind' | 'widthM'>): GateLayout {
   const w = look.widthM
   if (look.kind === 'fence') {
     // A short run sits in a block of ordinary width: side fences only a
     // metre apart would wall the camera in. A long one gets a deeper block,
     // so there is room to stand back and see all of it.
-    return { post: 0, edge: w / 2, runs: [0, 0], half: Math.max(w / 2, 3), depth: Math.min(60, Math.max(16, w * 2.4)), runBack: null }
+    return { post: 0, edge: w / 2, runs: [0, 0], half: Math.max(w / 2, 3), depth: Math.max(16, w * 2.7 + 2), runBack: null }
   }
   const post = look.kind === 'pedestrian' ? GATE_POST : PILLAR
   const edge = w / 2 + post
   const plain = Math.max(2.5, w * 0.6)
   const sliding = look.kind === 'sliding'
-  const back = sliding ? w + 0.8 : plain
+  const trackEnd = slideLayout(w).track[1]
+  const back = sliding ? trackEnd + 0.3 - edge : plain
   return {
     post,
     edge,
     runs: [plain, back],
     half: Math.max(8.5, edge + back + 0.6, edge + plain + 0.6),
     depth: Math.max(16, w * 2.4),
-    runBack: sliding ? [w / 2, w * 1.5 + 0.7] : null,
+    runBack: sliding ? [w / 2, trackEnd + 0.1] : null,
   }
+}
+
+/**
+ * Which side the 2D elevation's height line stands on (-1 left, 1 right):
+ * the latch side of a single leaf, or the side a gate does not slide to,
+ * so it never crosses hinges, a motor or a moving gate. A shutter has
+ * neither, so its line keeps away from the 2D/3D switch instead, which sits
+ * top right in a narrow viewer and top left in a wide one.
+ */
+export function heightLineSide(look: Pick<GateLook, 'kind' | 'leaves' | 'slidesLeft'>, viewerPx: number): -1 | 1 {
+  if (look.kind === 'sliding') return look.slidesLeft ? 1 : -1
+  if (look.kind === 'shutter' || look.kind === 'shop') return viewerPx < NARROW_PX ? -1 : 1
+  return look.kind === 'pedestrian' || (look.kind === 'swing' && look.leaves === 1) ? 1 : -1
 }

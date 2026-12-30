@@ -6,7 +6,7 @@ import { OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { smootherstep } from '@/components/three-v2/geometry'
 import { prefersReducedMotion } from '@/components/three-v2/quality'
-import { azimuthLimits, framingFor, maxRadius, type RigFraming } from './framing'
+import { azimuthLimits, FOV_3D, framingFor, maxRadius, type RigFraming } from './framing'
 
 /**
  * The designer's camera.
@@ -41,9 +41,6 @@ export class RigBus {
   }
 }
 
-// A wide lens from close in, like a phone photo from the driveway: the
-// door is large and the upper floor recedes behind it.
-const FOV_3D = 52
 const FOV_2D = 9
 const reducedMotion = prefersReducedMotion()
 
@@ -73,7 +70,7 @@ export function DesignerRig({ mode, framing, bus }: { mode: ViewMode; framing: R
 
   // The orbit pivots on the product (for a garage, a little above the door
   // so the house sits in frame with the door low in it).
-  const frame = framingFor(framing, size.width / Math.max(1, size.height))
+  const frame = framingFor(framing, size.width / Math.max(1, size.height), size.width)
   const [cx, cy, cz] = frame.centre
   const centre = useMemo(() => new THREE.Vector3(cx, cy, cz), [cx, cy, cz])
   // Whether the person has turned or zoomed the 3D view, or it is still the opening one.
@@ -91,7 +88,7 @@ export function DesignerRig({ mode, framing, bus }: { mode: ViewMode; framing: R
     // photo taken walking up to the house. The door takes about half the
     // width and two-fifths of the height; a narrow screen backs off far
     // enough to keep the whole door and both piers.
-    const radius = Math.min(distanceToFit(frame.fit3d[0], frame.fit3d[1], FOV_3D), maxRadius(frame))
+    const radius = frame.radius ?? Math.min(distanceToFit(frame.fit3d[0], frame.fit3d[1], FOV_3D), maxRadius(frame))
     const polar = Math.acos(THREE.MathUtils.clamp((frame.eye - centre.y) / radius, -0.5, 0.5))
     return { target: centre.clone(), spherical: new THREE.Spherical(radius, polar, rad(frame.azimuth)), fov: FOV_3D }
   }
@@ -354,7 +351,8 @@ export function DesignerRig({ mode, framing, bus }: { mode: ViewMode; framing: R
     if (current.current === '2d') {
       // Panning can't lose the house: the view centre stays over the facade.
       c.target.x = THREE.MathUtils.clamp(c.target.x, frame.panX[0], frame.panX[1])
-      c.target.y = THREE.MathUtils.clamp(c.target.y, 0.2, Math.max(frame.panMaxY, home2d().target.y))
+      const homeY = home2d().target.y
+      c.target.y = THREE.MathUtils.clamp(c.target.y, Math.min(0.2, homeY), Math.max(frame.panMaxY, homeY))
       c.target.z = 0
       setNear(Math.max(0.1, camera.position.z - frame.clipDepth))
     } else {
@@ -362,7 +360,7 @@ export function DesignerRig({ mode, framing, bus }: { mode: ViewMode; framing: R
       limitTurn(camera.position.distanceTo(centre))
     }
     c.update()
-    if (camera.position.y < 0.35) camera.position.y = 0.35
+    if (current.current === '3d' && camera.position.y < 0.35) camera.position.y = 0.35
   })
 
   return <OrbitControls ref={controls} makeDefault enableZoom zoomSpeed={0.7} rotateSpeed={0.42} panSpeed={0.9} enableDamping dampingFactor={0.1} />
